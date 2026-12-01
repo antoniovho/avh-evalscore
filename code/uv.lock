@@ -323,7 +323,7 @@ requires-dist = [
     { name = "jsonschema", specifier = ">=4.26,<5.0" },
     { name = "litellm", specifier = ">=1.63,<2.0" },
     { name = "mutmut", marker = "extra == 'dev'", specifier = ">=3.3,<4.0" },
-    { name = "openapi-contract-toolkit", marker = "extra == 'dev'", url = "https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.1.3/openapi_contract_toolkit-0.1.3-py3-none-any.whl" },
+    { name = "openapi-contract-toolkit", marker = "extra == 'dev'", url = "https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.2.0/openapi_contract_toolkit-0.2.0-py3-none-any.whl" },
     { name = "opyoid", specifier = ">=4.0.0" },
     { name = "pydantic-settings", specifier = ">=2.7,<3.0" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.0" },
@@ -2211,17 +2211,23 @@ wheels = [
 
 [[package]]
 name = "openapi-contract-toolkit"
-version = "0.1.3"
-source = { url = "https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.1.3/openapi_contract_toolkit-0.1.3-py3-none-any.whl" }
+version = "0.2.0"
+source = { url = "https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.2.0/openapi_contract_toolkit-0.2.0-py3-none-any.whl" }
 dependencies = [
     { name = "tomlkit" },
 ]
 wheels = [
-    { url = "https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.1.3/openapi_contract_toolkit-0.1.3-py3-none-any.whl", hash = "sha256:5c12fca2174ef023a1b92c91bc0da423225631658f1224681618952051fcebf8" },
+    { url = "https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.2.0/openapi_contract_toolkit-0.2.0-py3-none-any.whl", hash = "sha256:6055911a380ec304ee1718e4c30c9e3d1fe9a09053f5e3127cd7a30de6b31169" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "tomlkit", specifier = ">=0.13,<1.0" }]
+requires-dist = [
+    { name = "fastapi", marker = "extra == 'test'", specifier = ">=0.115,<1" },
+    { name = "httpx", marker = "extra == 'test'", specifier = ">=0.28,<1" },
+    { name = "pydantic", marker = "extra == 'test'", specifier = ">=2.10,<3" },
+    { name = "tomlkit", specifier = ">=0.13,<1.0" },
+]
+provides-extras = ["test"]
 
 [[package]]
 name = "opentelemetry-api"

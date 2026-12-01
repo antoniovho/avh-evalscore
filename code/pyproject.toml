@@ -28,7 +28,7 @@ dev = [
   "pytest-cov>=7.0,<8.0",
   "pytest-mock>=3.14,<4.0",
   "ruff>=0.9,<1.0",
-  "openapi-contract-toolkit @ https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.1.3/openapi_contract_toolkit-0.1.3-py3-none-any.whl",
+  "openapi-contract-toolkit @ https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.2.0/openapi_contract_toolkit-0.2.0-py3-none-any.whl",
 ]
 
 [tool.openapi-contracts]
@@ -49,7 +49,7 @@ generator = "python-fastapi"
 template-profile = "python-fastapi-http"
 output = "generated/avh_evalscore_server"
 package-name = "avh_evalscore_server"
-sourceFolder = ""
+sourceFolder = "."
 
 [build-system]
 requires = ["hatchling"]
