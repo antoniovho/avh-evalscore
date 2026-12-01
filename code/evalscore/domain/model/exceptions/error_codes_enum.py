@@ -1,0 +1,28 @@
+"""Stable error codes and default descriptions for Evalscore domain failures."""
+
+from enum import Enum
+
+
+class DomainError(Enum):
+    """One catalog entry per concrete domain exception."""
+
+    VALIDATION_ERROR = ("VALIDATION_ERROR", "A value violates a domain invariant")
+    ENTITY_NOT_FOUND = ("ENTITY_NOT_FOUND", "Entity not found")
+    INVALID_RUN_TRANSITION = (
+        "INVALID_RUN_TRANSITION",
+        "Invalid evaluation run state transition",
+    )
+    EVALUATION_CONFIGURATION_UNAVAILABLE = (
+        "EVALUATION_CONFIGURATION_UNAVAILABLE",
+        "Evaluation configuration is unavailable",
+    )
+
+    @property
+    def code(self) -> str:
+        """Return the stable machine-readable identifier."""
+        return self.value[0]
+
+    @property
+    def message(self) -> str:
+        """Return the default safe description."""
+        return self.value[1]
