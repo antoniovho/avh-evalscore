@@ -31,6 +31,8 @@ class TestTraceStep:
         assert dict(step.metadata) == {"tool": "github"}
 
     def test_when_step_finishes_before_it_starts_expect_validation_error(self) -> None:
+        finished_at = NOW - timedelta(seconds=1)
+
         with pytest.raises(ValidationError, match="cannot finish before"):
             TraceStep(
                 kind=TraceStepKind.MODEL,
@@ -38,7 +40,7 @@ class TestTraceStep:
                 input=None,
                 output=None,
                 started_at=NOW,
-                finished_at=NOW - timedelta(seconds=1),
+                finished_at=finished_at,
             )
 
 

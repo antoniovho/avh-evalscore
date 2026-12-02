@@ -67,9 +67,10 @@ class TestListEvaluationRunResultsUseCase:
             run_id=RUN_ID, offset=0, limit=20, min_score=0.8, max_score=0.2
         )
         find_page = mocker.spy(repository, "find_results_page")
+        use_case = ListEvaluationRunResultsUseCase(repository)
 
         with pytest.raises(error, match=message) as raised:
-            await ListEvaluationRunResultsUseCase(repository).execute(query)
+            await use_case.execute(query)
 
         assert str(raised.value) == message
         find_page.assert_not_awaited()

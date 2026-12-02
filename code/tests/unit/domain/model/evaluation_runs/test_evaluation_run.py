@@ -63,9 +63,10 @@ class TestEvaluationRun:
         evaluation_run = _a_created_evaluation_run()
         evaluation_run.status = status
         evaluation_run.finished_at = FIXED_TIME
+        cancelled_at = FIXED_TIME + timedelta(seconds=1)
 
         with pytest.raises(InvalidRunTransitionError) as raised:
-            evaluation_run.cancel(FIXED_TIME + timedelta(seconds=1))
+            evaluation_run.cancel(cancelled_at)
 
         assert str(raised.value) == f"cannot transition from {status} to CANCELLED"
         assert evaluation_run.status is status

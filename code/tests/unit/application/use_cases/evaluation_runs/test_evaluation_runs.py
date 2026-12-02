@@ -216,8 +216,10 @@ class TestGetEvaluationRunUseCase:
         assert retrieved_run.results == [result]
 
     async def test_when_run_does_not_exist_expect_not_found_error(self) -> None:
+        use_case = GetEvaluationRunUseCase(InMemoryEvaluationRunRepository())
+
         with pytest.raises(EntityNotFoundError) as raised:
-            await GetEvaluationRunUseCase(InMemoryEvaluationRunRepository()).execute(RUN_ID)
+            await use_case.execute(RUN_ID)
 
         assert str(raised.value) == f"evaluation run '{RUN_ID}' was not found"
 
