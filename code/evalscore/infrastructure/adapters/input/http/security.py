@@ -100,9 +100,7 @@ class JwtAuthenticator:
         for key in jwks.get("keys", []):
             if key.get("kid") == header["kid"] and key.get("kty") in {"RSA", "EC"}:
                 try:
-                    return get_default_algorithms()[header["alg"]].from_jwk(
-                        json.dumps(key)
-                    )
+                    return get_default_algorithms()[header["alg"]].from_jwk(json.dumps(key))
                 except (KeyError, jwt.PyJWTError, ValueError) as error:
                     raise AuthenticationError("invalid signing key") from error
         raise AuthenticationError("unknown signing key")
