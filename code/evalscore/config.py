@@ -1,6 +1,6 @@
 """Environment-driven configuration for Evalscore."""
 
-from pydantic import AnyHttpUrl, Field, SecretStr
+from pydantic import AnyHttpUrl, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -85,10 +85,30 @@ class AuthSettings(BaseSettings):
         extra="ignore",
     )
 
-    issuer: str
-    audience: str
-    jwks_url: AnyHttpUrl
+    mock_enabled: bool = False
+    mock_subject: str = Field(default="local-user", min_length=1)
+    issuer: str | None = None
+    audience: str | None = None
+    jwks_url: AnyHttpUrl | None = None
     jwks_cache_seconds: int = Field(default=300, ge=30, le=3600)
+
+    @model_validator(mode="after")
+    def require_oidc_settings_when_not_mocked(self) -> "AuthSettings":
+        """Allow local mock identity while requiring OIDC configuration elsewhere."""
+        if self.mock_enabled:
+            return self
+        missing = [
+            name
+            for name, value in {
+                "AUTH_ISSUER": self.issuer,
+                "AUTH_AUDIENCE": self.audience,
+                "AUTH_JWKS_URL": self.jwks_url,
+            }.items()
+            if value is None
+        ]
+        if missing:
+            raise ValueError(f"missing required OIDC settings: {', '.join(missing)}")
+        return self
 
 
 class WorkerSettings(BaseSettings):
