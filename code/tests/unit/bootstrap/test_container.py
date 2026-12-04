@@ -7,7 +7,7 @@ from evalscore.application.use_cases.evaluations.create_evaluation_use_case impo
     CreateEvaluationUseCase,
 )
 from evalscore.bootstrap import container
-from evalscore.infrastructure.adapters.output.persistence.database import (
+from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_database_configuration import (  # noqa: E501
     PostgresDatabaseConfiguration,
 )
 
