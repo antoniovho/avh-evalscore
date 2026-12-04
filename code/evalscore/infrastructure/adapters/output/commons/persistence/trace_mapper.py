@@ -52,8 +52,7 @@ def trace_from_payload(payload: Mapping[str, object] | None) -> EvaluationTrace 
                 },
             )
             for step in (
-                _as_mapping_value(raw_step, "trace step")
-                for raw_step in _as_list(payload, "steps")
+                _as_mapping_value(raw_step, "trace step") for raw_step in _as_list(payload, "steps")
             )
         )
     )
