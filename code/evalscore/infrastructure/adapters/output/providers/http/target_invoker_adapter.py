@@ -1,0 +1,116 @@
+import asyncio
+from datetime import datetime
+
+import httpx
+
+from evalscore.application.ports.output.providers.target_invoker_port import TargetInvokerPort
+from evalscore.config import ProviderProfilesSettings
+from evalscore.domain.model.evaluations.evaluation import (
+    Evaluation,
+)
+from evalscore.domain.model.evaluations.evaluation_case import EvaluationCase
+from evalscore.domain.model.traces.evaluation_trace import (
+    EvaluationTrace,
+    TargetInvocationResult,
+    TraceStep,
+    TraceStepKind,
+)
+
+
+class HttpTargetInvokerAdapter(TargetInvokerPort):
+    """Invoke a fixed profile endpoint and validate its normalized response envelope."""
+
+    def __init__(self, profiles: ProviderProfilesSettings) -> None:
+        self._profiles = profiles
+
+    async def invoke(
+        self,
+        evaluation: Evaluation,
+        evaluation_case: EvaluationCase,
+        cancellation: asyncio.Event,
+    ) -> TargetInvocationResult:
+        """Submit one case to the configured endpoint without following redirects."""
+        _raise_if_cancelled(cancellation)
+        try:
+            profile = self._profiles.http_target_profiles[evaluation.target.profile]
+        except KeyError as error:
+            raise RuntimeError(
+                f"HTTP target profile '{evaluation.target.profile}' is not configured"
+            ) from error
+        headers = {}
+        if profile.authorization is not None:
+            headers["Authorization"] = profile.authorization.get_secret_value()
+        payload = {
+            "kind": evaluation_case.kind.value,
+            "input": evaluation_case.input,
+            "messages": [
+                {"role": message.role, "content": message.content}
+                for message in evaluation_case.messages
+            ],
+            "expectedOutput": evaluation_case.expected_output,
+        }
+        timeout = httpx.Timeout(profile.timeout_seconds)
+        async with httpx.AsyncClient(follow_redirects=False, timeout=timeout) as client:
+            response = await client.post(str(profile.endpoint), json=payload, headers=headers)
+        response.raise_for_status()
+        _raise_if_cancelled(cancellation)
+        return _invocation_from_http_envelope(response.json())
+
+
+def _raise_if_cancelled(cancellation: asyncio.Event) -> None:
+    if cancellation.is_set():
+        raise asyncio.CancelledError
+
+
+def _invocation_from_http_envelope(payload: object) -> TargetInvocationResult:
+    if not isinstance(payload, dict):
+        raise RuntimeError("HTTP target returned an invalid response envelope")
+    output = payload.get("output")
+    if not isinstance(output, str) or not output:
+        raise RuntimeError("HTTP target response envelope requires a non-empty output")
+    trace_payload = payload.get("trace")
+    return TargetInvocationResult(output=output, trace=_trace_from_payload(trace_payload))
+
+
+def _trace_from_payload(payload: object) -> EvaluationTrace | None:
+    if payload is None:
+        return None
+    if not isinstance(payload, dict) or not isinstance(payload.get("steps"), list):
+        raise RuntimeError("HTTP target response trace must contain a steps array")
+    return EvaluationTrace(steps=tuple(_trace_step_from_payload(step) for step in payload["steps"]))
+
+
+def _trace_step_from_payload(payload: object) -> TraceStep:
+    if not isinstance(payload, dict):
+        raise RuntimeError("HTTP target trace step must be an object")
+    metadata = payload.get("metadata", {})
+    if not isinstance(metadata, dict) or not all(
+        isinstance(key, str) and isinstance(value, str) for key, value in metadata.items()
+    ):
+        raise RuntimeError("HTTP target trace step metadata must be a string map")
+    try:
+        return TraceStep(
+            kind=TraceStepKind(payload["kind"]),
+            name=_optional_string(payload, "name"),
+            input=_optional_string(payload, "input"),
+            output=_optional_string(payload, "output"),
+            started_at=datetime.fromisoformat(_required_string(payload, "startedAt")),
+            finished_at=datetime.fromisoformat(_required_string(payload, "finishedAt")),
+            metadata=metadata,
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise RuntimeError("HTTP target trace step is invalid") from error
+
+
+def _required_string(payload: dict[str, object], key: str) -> str:
+    value = payload.get(key)
+    if not isinstance(value, str):
+        raise ValueError(f"{key} must be a string")
+    return value
+
+
+def _optional_string(payload: dict[str, object], key: str) -> str | None:
+    value = payload.get(key)
+    if value is not None and not isinstance(value, str):
+        raise ValueError(f"{key} must be a string when present")
+    return value

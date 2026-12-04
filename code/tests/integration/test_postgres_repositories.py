@@ -1,0 +1,153 @@
+from datetime import UTC, datetime
+from uuid import uuid4
+
+import pytest
+
+from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResult
+from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
+from evalscore.domain.model.evaluations.evaluation import (
+    DeepEvalMetricKind,
+    Evaluation,
+    EvaluatorConfiguration,
+    TargetConfiguration,
+    TargetKind,
+)
+from evalscore.domain.model.evaluations.evaluation_case import (
+    EvaluationCase,
+    EvaluationCaseKind,
+    TrajectoryStepExpectation,
+)
+from evalscore.domain.model.traces.evaluation_trace import EvaluationTrace, TraceStep, TraceStepKind
+from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_database_configuration import (  # noqa: E501
+    PostgresDatabaseConfiguration,
+)
+from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_session_provider import (  # noqa: E501
+    PostgresSessionProvider,
+)
+from evalscore.infrastructure.adapters.output.evaluation_runs.persistence.evaluation_run_persistence_adapter import (  # noqa: E501
+    EvaluationRunPersistenceAdapter,
+)
+from evalscore.infrastructure.adapters.output.evaluation_runs.persistence.repositories.evaluation_run_repository import (  # noqa: E501
+    EvaluationRunRepository,
+)
+from evalscore.infrastructure.adapters.output.evaluations.persistence.evaluation_persistence_adapter import (  # noqa: E501
+    EvaluationPersistenceAdapter,
+)
+from evalscore.infrastructure.adapters.output.evaluations.persistence.repositories.evaluation_repository import (  # noqa: E501
+    EvaluationRepository,
+)
+
+NOW = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
+
+
+@pytest.mark.integration
+async def test_postgres_repositories_round_trip_authoring_run_and_trace(
+    integration_database: PostgresDatabaseConfiguration,
+) -> None:
+    database = integration_database
+    sessions = PostgresSessionProvider(database)
+    evaluation_repository = EvaluationPersistenceAdapter(EvaluationRepository(sessions))
+    run_repository = EvaluationRunPersistenceAdapter(EvaluationRunRepository(sessions))
+    evaluation = _evaluation()
+    evaluation_case = _trajectory_case(evaluation)
+    evaluation_run = EvaluationRun(
+        identifier=uuid4(),
+        evaluation_id=evaluation.identifier,
+        snapshot=evaluation,
+        status=EvaluationRunStatus.CREATED,
+        created_at=NOW,
+        case_snapshot=(evaluation_case,),
+    )
+
+    await evaluation_repository.save(evaluation)
+    await evaluation_repository.save_case(evaluation_case)
+    await run_repository.save(evaluation_run)
+    claimed = await run_repository.claim_next_created(NOW)
+
+    assert claimed is not None
+    assert claimed.status is EvaluationRunStatus.RUNNING
+    assert claimed.case_snapshot[0].expected_steps == evaluation_case.expected_steps
+
+    result = EvaluationResult(
+        identifier=uuid4(),
+        run_id=evaluation_run.identifier,
+        case_id=evaluation_case.identifier,
+        attempt=1,
+        output="Order ORD-123 is dispatched.",
+        score=1.0,
+        passed=True,
+        reasoning="The target used the expected tool.",
+        created_at=NOW,
+        trace=EvaluationTrace(
+            steps=(
+                TraceStep(
+                    kind=TraceStepKind.TOOL,
+                    name="get_order",
+                    input='{"orderId": "ORD-123"}',
+                    output='{"status": "dispatched"}',
+                    started_at=NOW,
+                    finished_at=NOW,
+                ),
+            )
+        ),
+        judge_trace=EvaluationTrace(
+            steps=(
+                TraceStep(
+                    kind=TraceStepKind.MODEL,
+                    name="openai/gpt-4.1-mini",
+                    input='{"prompt": "Judge the answer"}',
+                    output='{"score": 1}',
+                    started_at=NOW,
+                    finished_at=NOW,
+                    metadata={"role": "judge"},
+                ),
+            )
+        ),
+    )
+    await run_repository.save_result(result)
+
+    persisted_cases = await evaluation_repository.list_cases(evaluation.identifier)
+    persisted_results = await run_repository.list_results(evaluation_run.identifier)
+
+    assert persisted_cases == [evaluation_case]
+    assert persisted_results[0].trace == result.trace
+    assert persisted_results[0].judge_trace == result.judge_trace
+
+
+def _evaluation() -> Evaluation:
+    return Evaluation(
+        identifier=uuid4(),
+        name="Runtime trajectory",
+        description=None,
+        target=TargetConfiguration(
+            kind=TargetKind.HTTP,
+            profile="runtime",
+        ),
+        evaluator=EvaluatorConfiguration(
+            profile="judge",
+            model="openai/gpt-4.1-mini",
+            metric=DeepEvalMetricKind.G_EVAL,
+            criteria="The answer must be accurate.",
+            threshold=0.8,
+        ),
+        repetitions=1,
+        concurrency=1,
+        created_at=NOW,
+        updated_at=NOW,
+    )
+
+
+def _trajectory_case(evaluation: Evaluation) -> EvaluationCase:
+    return EvaluationCase(
+        identifier=uuid4(),
+        evaluation_id=evaluation.identifier,
+        kind=EvaluationCaseKind.TRAJECTORY,
+        input="Where is my order?",
+        messages=(),
+        expected_output="Order status.",
+        expected_steps=(TrajectoryStepExpectation(TraceStepKind.TOOL, "get_order"),),
+        forbidden_steps=(TrajectoryStepExpectation(TraceStepKind.AGENT, "billing"),),
+        strict_order=True,
+        created_at=NOW,
+        updated_at=NOW,
+    )

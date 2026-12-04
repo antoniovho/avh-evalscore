@@ -1,3 +1,4 @@
+import asyncio
 from typing import Protocol
 from uuid import UUID
 
@@ -18,6 +19,7 @@ class EvaluationEnginePort(Protocol):
         evaluation_case: EvaluationCase,
         output: str,
         attempt: int,
+        cancellation: asyncio.Event,
     ) -> EvaluationResult:
-        """Return a provider-neutral evaluation result."""
+        """Return a provider-neutral evaluation result unless cancellation is requested."""
         ...

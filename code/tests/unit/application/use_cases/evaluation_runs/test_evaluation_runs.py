@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 
 from evalscore.application.use_cases.evaluation_runs.cancel_evaluation_run_use_case import (
@@ -33,6 +35,7 @@ from tests.mothers.application import (
     AvailableEvaluationChecker,
     FixedClock,
     InMemoryEvaluationRepository,
+    InMemoryEvaluationRunCancellationRegistry,
     InMemoryEvaluationRunRepository,
     SequenceIdentifiers,
     StaticTargetInvokerResolver,
@@ -125,6 +128,7 @@ class TestProcessNextEvaluationRunUseCase:
             evaluation_engine,
             AvailableEvaluationChecker(),
             FixedClock(),
+            InMemoryEvaluationRunCancellationRegistry(),
         )
 
         processed_run = await use_case.execute()
@@ -163,6 +167,7 @@ class TestProcessNextEvaluationRunUseCase:
             StubEvaluationEngine(),
             AvailableEvaluationChecker(),
             FixedClock(),
+            InMemoryEvaluationRunCancellationRegistry(),
         )
 
         await use_case.execute()
@@ -191,6 +196,7 @@ class TestProcessNextEvaluationRunUseCase:
             StubEvaluationEngine(),
             UnavailableEvaluationChecker(),
             FixedClock(),
+            InMemoryEvaluationRunCancellationRegistry(),
         )
 
         processed_run = await use_case.execute()
@@ -199,6 +205,83 @@ class TestProcessNextEvaluationRunUseCase:
         assert evaluation_run.status is EvaluationRunStatus.FAILED
         assert processed_run is evaluation_run
 
+    async def test_when_active_run_is_cancelled_expect_provider_work_stops_promptly(self) -> None:
+        class BlockingTargetInvoker:
+            def __init__(self) -> None:
+                self.started = asyncio.Event()
+
+            async def invoke(self, *_: object) -> None:
+                self.started.set()
+                await asyncio.Event().wait()
+
+        evaluation = _an_evaluation(repetitions=1)
+        evaluation_repository = InMemoryEvaluationRepository()
+        await evaluation_repository.save(evaluation)
+        await evaluation_repository.save_case(_an_evaluation_case())
+        evaluation_run = _a_created_evaluation_run(evaluation)
+        run_repository = InMemoryEvaluationRunRepository([evaluation_run])
+        target_invoker = BlockingTargetInvoker()
+        cancellations = InMemoryEvaluationRunCancellationRegistry()
+        processor = ProcessNextEvaluationRunUseCase(
+            evaluation_repository,
+            run_repository,
+            StaticTargetInvokerResolver(target_invoker),
+            StubEvaluationEngine(),
+            AvailableEvaluationChecker(),
+            FixedClock(),
+            cancellations,
+        )
+
+        processing = asyncio.create_task(processor.execute())
+        await target_invoker.started.wait()
+        cancelled = await CancelEvaluationRunUseCase(
+            run_repository, FixedClock(), cancellations
+        ).execute(RUN_ID)
+
+        processed = await processing
+
+        assert cancelled.status is EvaluationRunStatus.CANCELLED
+        assert processed is cancelled
+        assert run_repository.results == []
+
+    async def test_when_another_replica_persists_cancellation_expect_worker_stops(self) -> None:
+        class BlockingTargetInvoker:
+            def __init__(self) -> None:
+                self.started = asyncio.Event()
+
+            async def invoke(self, *_: object) -> None:
+                self.started.set()
+                await asyncio.Event().wait()
+
+        evaluation = _an_evaluation(repetitions=1)
+        evaluation_repository = InMemoryEvaluationRepository()
+        await evaluation_repository.save(evaluation)
+        await evaluation_repository.save_case(_an_evaluation_case())
+        evaluation_run = _a_created_evaluation_run(evaluation)
+        run_repository = InMemoryEvaluationRunRepository([evaluation_run])
+        target_invoker = BlockingTargetInvoker()
+        processor = ProcessNextEvaluationRunUseCase(
+            evaluation_repository,
+            run_repository,
+            StaticTargetInvokerResolver(target_invoker),
+            StubEvaluationEngine(),
+            AvailableEvaluationChecker(),
+            FixedClock(),
+            InMemoryEvaluationRunCancellationRegistry(),
+        )
+
+        processing = asyncio.create_task(processor.execute())
+        await target_invoker.started.wait()
+        evaluation_run.cancel(FIXED_TIME)
+        await run_repository.save(evaluation_run)
+
+        async with asyncio.timeout(1):
+            processed = await processing
+
+        assert processed is evaluation_run
+        assert processed.status is EvaluationRunStatus.CANCELLED
+        assert run_repository.results == []
+
 
 class TestGetEvaluationRunUseCase:
     async def test_when_run_exists_expect_persisted_results_returned(self) -> None:
@@ -206,7 +289,7 @@ class TestGetEvaluationRunUseCase:
         evaluation_run = _a_created_evaluation_run(evaluation)
         run_repository = InMemoryEvaluationRunRepository([evaluation_run])
         result = await StubEvaluationEngine().evaluate(
-            RUN_ID, evaluation, _an_evaluation_case(), "A helpful answer", 1
+            RUN_ID, evaluation, _an_evaluation_case(), "A helpful answer", 1, asyncio.Event()
         )
         await run_repository.save_result(result)
 
@@ -230,10 +313,12 @@ class TestEvaluationRunResultsAndCancellation:
         evaluation_run = _a_created_evaluation_run(evaluation)
         run_repository = InMemoryEvaluationRunRepository([evaluation_run])
         result = await StubEvaluationEngine().evaluate(
-            RUN_ID, evaluation, _an_evaluation_case(), "A helpful answer", 1
+            RUN_ID, evaluation, _an_evaluation_case(), "A helpful answer", 1, asyncio.Event()
         )
         await run_repository.save_result(result)
 
-        cancelled = await CancelEvaluationRunUseCase(run_repository, FixedClock()).execute(RUN_ID)
+        cancelled = await CancelEvaluationRunUseCase(
+            run_repository, FixedClock(), InMemoryEvaluationRunCancellationRegistry()
+        ).execute(RUN_ID)
 
         assert cancelled.status is EvaluationRunStatus.CANCELLED
