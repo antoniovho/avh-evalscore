@@ -1,5 +1,3 @@
-from collections.abc import Sequence
-
 from sqlalchemy import Select, func
 
 from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_session_provider import (  # noqa: E501
@@ -12,7 +10,7 @@ async def read_page[Record](
     statement: Select[Record],
     offset: int,
     limit: int,
-) -> tuple[Sequence[Record], int]:
+) -> tuple[list[Record], int]:
     """Read the count and page from the same database snapshot."""
     async with session_provider.session() as session, session.begin():
         await session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
@@ -21,4 +19,4 @@ async def read_page[Record](
         )
         total = count.scalar_one()
         records = (await session.scalars(statement.offset(offset).limit(limit))).all()
-    return records, total
+    return list(records), total
