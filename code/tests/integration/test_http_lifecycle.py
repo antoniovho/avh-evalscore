@@ -1,0 +1,335 @@
+import asyncio
+from collections.abc import AsyncIterator
+from dataclasses import replace
+from uuid import UUID, uuid4
+
+import httpx
+import pytest
+import pytest_asyncio
+from opyoid import Injector, Module
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from evalscore.application.ports.output.providers.evaluation_availability_port import (
+    EvaluationAvailabilityPort,
+)
+from evalscore.application.ports.output.providers.evaluation_engine_port import EvaluationEnginePort
+from evalscore.application.ports.output.providers.target_invoker_port import TargetInvokerPort
+from evalscore.application.ports.output.providers.target_invoker_resolver_port import (
+    TargetInvokerResolverPort,
+)
+from evalscore.application.services.availability import EvaluationAvailability
+from evalscore.bootstrap import container
+from evalscore.domain.domain_module import DomainModule
+from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResult
+from evalscore.domain.model.evaluations.evaluation import Evaluation
+from evalscore.domain.model.evaluations.evaluation_case import EvaluationCase
+from evalscore.domain.model.traces.evaluation_trace import TargetInvocationResult
+from evalscore.infrastructure.adapters.input.http.security import (
+    AuthenticatedPrincipal,
+    JwtAuthenticator,
+)
+from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_database_configuration import (  # noqa: E501
+    PostgresDatabaseConfiguration,
+)
+from evalscore.infrastructure.infrastructure_module import DatabaseModule, SystemModule
+from evalscore.main import create_application
+from tests.mothers.evaluations import a_result, a_trace
+
+pytestmark = pytest.mark.integration
+
+
+class ControlledTarget:
+    def __init__(self) -> None:
+        self.block = False
+        self.started = asyncio.Event()
+        self.release = asyncio.Event()
+
+    def resolve(self, evaluation: Evaluation) -> TargetInvokerPort:
+        return self
+
+    async def invoke(
+        self, evaluation: Evaluation, evaluation_case: EvaluationCase, cancellation: asyncio.Event
+    ) -> TargetInvocationResult:
+        if self.block:
+            self.started.set()
+            await self.release.wait()
+        return TargetInvocationResult(output="Order ORD-123 is dispatched.", trace=a_trace())
+
+
+class StubJudge:
+    async def evaluate(
+        self,
+        run_id: UUID,
+        evaluation: Evaluation,
+        evaluation_case: EvaluationCase,
+        output: str,
+        attempt: int,
+        cancellation: asyncio.Event,
+    ) -> EvaluationResult:
+        return replace(
+            a_result(),
+            identifier=uuid4(),
+            run_id=run_id,
+            case_id=evaluation_case.identifier,
+            output=output,
+            attempt=attempt,
+        )
+
+
+class StubAvailability:
+    async def check(self, evaluation: Evaluation) -> EvaluationAvailability:
+        return EvaluationAvailability(checks=())
+
+
+@pytest_asyncio.fixture
+async def http_client(
+    integration_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[tuple[httpx.AsyncClient, ControlledTarget]]:
+    target = ControlledTarget()
+
+    class ExternalAdaptersModule(Module):
+        def configure(self) -> None:
+            self.bind(TargetInvokerResolverPort, to_instance=target)
+            self.bind(EvaluationEnginePort, to_instance=StubJudge())
+            self.bind(EvaluationAvailabilityPort, to_instance=StubAvailability())
+
+    url = integration_engine.url
+    for key, value in {
+        "DATABASE_HOST": url.host,
+        "DATABASE_PORT": str(url.port or 5432),
+        "DATABASE_NAME": url.database,
+        "DATABASE_USER": url.username,
+        "DATABASE_PASSWORD": url.password or "",
+        "AUTH_ISSUER": "https://issuer.example",
+        "AUTH_AUDIENCE": "evalscore",
+        "AUTH_JWKS_URL": "https://issuer.example/jwks",
+        "AUTH_MOCK_ENABLED": "false",
+        "WORKER_IDLE_POLL_SECONDS": "0.01",
+    }.items():
+        assert value is not None
+        monkeypatch.setenv(key, value)
+    injector = Injector([DomainModule, DatabaseModule, SystemModule, ExternalAdaptersModule])
+    monkeypatch.setattr(container, "_injector", injector)
+
+    async def authenticate(
+        self: JwtAuthenticator, authorization: str | None
+    ) -> AuthenticatedPrincipal:
+        return AuthenticatedPrincipal(
+            subject="integration-user", claims={"sub": "integration-user"}
+        )
+
+    monkeypatch.setattr(JwtAuthenticator, "authenticate", authenticate)
+    application = create_application()
+    try:
+        async with (
+            application.router.lifespan_context(application),
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=application),
+                base_url="https://evalscore.test",
+                headers={"Authorization": "Bearer integration-test"},
+            ) as client,
+        ):
+            try:
+                yield client, target
+            finally:
+                target.release.set()
+    finally:
+        target.release.set()
+        await injector.inject(PostgresDatabaseConfiguration).dispose()
+
+
+async def _wait_for_status(client: httpx.AsyncClient, run_id: str, status: str) -> dict:
+    async with asyncio.timeout(10):
+        while True:
+            response = await client.get(f"/v1/evaluation-runs/{run_id}")
+            assert response.status_code == 200, response.text
+            payload = response.json()
+            if payload["status"] == status:
+                return payload
+            assert payload["status"] not in {"FAILED", "CANCELLED"}, payload
+            await asyncio.sleep(0.01)
+
+
+@pytest.mark.parametrize(
+    ("target_payload", "metric", "criteria"),
+    [
+        ({"kind": "HTTP", "profile": "runtime"}, "G_EVAL", "The answer must be accurate."),
+        (
+            {"kind": "LITELLM", "profile": "runtime", "model": "openai/gpt-4.1-mini"},
+            "G_EVAL",
+            "The answer must be accurate.",
+        ),
+        (
+            {"kind": "AILLM_RUNTIME", "profile": "runtime", "model": "openai/gpt-4.1-mini"},
+            "ANSWER_RELEVANCY",
+            None,
+        ),
+        (
+            {"kind": "AILLM_RUNTIME", "profile": "runtime", "model": "openai/gpt-4.1-mini"},
+            "TOXICITY",
+            None,
+        ),
+    ],
+    ids=["http-g-eval", "litellm-g-eval", "aillm-answer-relevancy", "aillm-toxicity"],
+)
+async def test_http_authoring_execution_results_and_cancellation(
+    http_client, target_payload: dict[str, str], metric: str, criteria: str | None
+) -> None:
+    client, target = http_client
+
+    response = await client.post(
+        "/v1/evaluations",
+        json={
+            "name": "Order support",
+            "target": target_payload,
+            "evaluator": {
+                "profile": "judge",
+                "model": "openai/gpt-4.1-mini",
+                "metric": metric,
+                **({"criteria": criteria} if criteria is not None else {}),
+                "threshold": 0.8,
+            },
+            "repetitions": 1,
+            "concurrency": 1,
+        },
+    )
+    assert response.status_code == 201, response.text
+    evaluation = response.json()
+    assert evaluation["name"] == "Order support"
+    assert evaluation["target"] == target_payload
+    assert evaluation["evaluator"]["metric"] == metric
+    assert evaluation["evaluator"].get("criteria") == criteria
+    evaluation_id = evaluation["id"]
+    response = await client.get(f"/v1/evaluations/{evaluation_id}")
+    assert response.status_code == 200, response.text
+    assert response.json()["target"] == target_payload
+    assert response.json()["evaluator"]["metric"] == metric
+    response = await client.post(
+        f"/v1/evaluations/{evaluation_id}/cases",
+        json={
+            "kind": "TRAJECTORY",
+            "input": "Where is my order?",
+            "expectedOutput": "Order ORD-123 is dispatched.",
+            "trajectory": {
+                "expectedSteps": [{"kind": "TOOL", "name": "get_order"}],
+                "forbiddenSteps": [{"kind": "AGENT", "name": "billing"}],
+                "strictOrder": True,
+            },
+        },
+    )
+    assert response.status_code == 201, response.text
+    evaluation_case = response.json()
+    assert evaluation_case["kind"] == "TRAJECTORY"
+    case_id = evaluation_case["id"]
+    response = await client.post(f"/v1/evaluations/{evaluation_id}/runs")
+    assert response.status_code == 202, response.text
+    run_id = response.json()["id"]
+
+    completed = await _wait_for_status(client, run_id, "COMPLETED")
+
+    assert completed["snapshot"]["name"] == "Order support"
+    assert completed["snapshot"]["target"] == target_payload
+    assert completed["snapshot"]["evaluator"]["metric"] == metric
+    assert len(completed["results"]) == 1
+    assert completed["results"][0]["judgeTrace"]["steps"][0]["kind"] == "MODEL"
+    response = await client.get(f"/v1/evaluation-runs/{run_id}/results")
+    assert response.status_code == 200, response.text
+    results = response.json()
+    assert results["pagination"]["total"] == 1
+    result = results["data"][0]
+    assert result["caseId"] == case_id
+    assert result["score"] == 1.0
+    assert result["passed"] is True
+    assert result["trace"]["steps"][0]["name"] == "get_order"
+    assert result["judgeTrace"]["steps"][0]["input"] == '{"prompt": "Judge the answer"}'
+    assert result["judgeTrace"]["steps"][0]["output"] == '{"score": 1}'
+    assert result["judgeTrace"]["steps"][0]["metadata"] == {"role": "judge"}
+    assert result["trajectory"]["passed"] is True
+    for path in (
+        "/v1/evaluations",
+        f"/v1/evaluations/{evaluation_id}/cases",
+        f"/v1/evaluations/{evaluation_id}/runs",
+        f"/v1/evaluations/{evaluation_id}/cases/{case_id}/runs",
+    ):
+        response = await client.get(path)
+        assert response.status_code == 200, response.text
+        assert response.json()["pagination"]["total"] == 1
+    response = await client.patch(
+        f"/v1/evaluations/{evaluation_id}", json={"description": "Updated description"}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["description"] == "Updated description"
+    assert response.json()["name"] == "Order support"
+    assert response.json()["target"] == target_payload
+    assert response.json()["evaluator"]["metric"] == metric
+    response = await client.post(f"/v1/evaluation-runs/{run_id}/cancellations")
+    assert response.status_code == 409, response.text
+    assert response.headers["content-type"] == "application/problem+json"
+    target.block = True
+    response = await client.post(f"/v1/evaluations/{evaluation_id}/cases/{case_id}/runs")
+    assert response.status_code == 202, response.text
+    cancelled_id = response.json()["id"]
+    async with asyncio.timeout(10):
+        await target.started.wait()
+    response = await client.post(f"/v1/evaluation-runs/{cancelled_id}/cancellations")
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "CANCELLED"
+    target.release.set()
+    response = await client.get(f"/v1/evaluation-runs/{cancelled_id}")
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "CANCELLED"
+
+
+@pytest.mark.parametrize(
+    ("path", "expected_status"),
+    [
+        ("/v1/evaluations/not-a-uuid", 422),
+        ("/v1/evaluations/00000000-0000-0000-0000-000000000099", 404),
+    ],
+    ids=["invalid-identifier", "missing-evaluation"],
+)
+async def test_http_errors_use_problem_details(
+    http_client, path: str, expected_status: int
+) -> None:
+    client, _ = http_client
+
+    response = await client.get(path)
+
+    assert response.status_code == expected_status
+    assert response.headers["content-type"] == "application/problem+json"
+    assert response.json()["status"] == expected_status
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+
+
+@pytest.mark.parametrize(
+    ("target", "metric", "status"),
+    [
+        ({"kind": "HTTP", "profile": "runtime"}, "G_EVAL", 422),
+        ({"kind": "AILLM_RUNTIME", "profile": "runtime"}, "TOXICITY", 422),
+    ],
+    ids=["g-eval-requires-criteria", "aillm-requires-model"],
+)
+async def test_http_rejects_incomplete_configuration_without_persisting_evaluation(
+    http_client, target: dict[str, str], metric: str, status: int
+) -> None:
+    client, _ = http_client
+
+    response = await client.post(
+        "/v1/evaluations",
+        json={
+            "name": "Invalid configuration",
+            "target": target,
+            "evaluator": {
+                "profile": "judge",
+                "model": "openai/gpt-4.1-mini",
+                "metric": metric,
+                "threshold": 0.8,
+            },
+        },
+    )
+
+    assert response.status_code == status, response.text
+    assert response.headers["content-type"] == "application/problem+json"
+    response = await client.get("/v1/evaluations")
+    assert response.status_code == 200
+    assert response.json()["pagination"]["total"] == 0
