@@ -1,0 +1,166 @@
+from enum import Enum
+from typing import Any
+from uuid import UUID
+
+from avh_evalscore_server.models.evaluation_result import EvaluationResult as ApiEvaluationResult
+from avh_evalscore_server.models.evaluation_result_list_response import EvaluationResultListResponse
+from avh_evalscore_server.models.evaluation_run import EvaluationRun as ApiEvaluationRun
+from avh_evalscore_server.models.evaluation_run_list_response import EvaluationRunListResponse
+from avh_evalscore_server.models.pagination import Pagination
+
+from evalscore.application.queries.evaluation_runs import (
+    EvaluationResultPage,
+    EvaluationResultSortBy,
+    EvaluationRunPage,
+    EvaluationRunSortBy,
+    ListEvaluationCaseRunsQuery,
+    ListEvaluationRunResultsQuery,
+    ListEvaluationRunsQuery,
+)
+from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResult
+from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
+from evalscore.infrastructure.adapters.input.rest.common.api_value import enum_value, sort_order
+from evalscore.infrastructure.adapters.input.rest.evaluations.evaluation_mapper import (
+    EvaluationRestMapper,
+)
+from evalscore.infrastructure.adapters.input.rest.traces.trace_mapper import TraceRestMapper
+
+
+class EvaluationRunRestMapper:
+    """Map REST values for evaluationrun."""
+
+    @staticmethod
+    def to_list_evaluation_runs_query(
+        evaluation_id: UUID,
+        offset: int | None,
+        limit: int | None,
+        order: str | Enum | None,
+        sort_by: str | Enum | None,
+        status: str | Enum | None,
+    ) -> ListEvaluationRunsQuery:
+        return ListEvaluationRunsQuery(
+            evaluation_id=evaluation_id,
+            offset=0 if offset is None else offset,
+            limit=20 if limit is None else limit,
+            sort_by=_run_sort(sort_by),
+            order=sort_order(order),
+            status=_run_status(status),
+        )
+
+    @staticmethod
+    def to_list_evaluation_case_runs_query(
+        evaluation_id: UUID,
+        case_id: UUID,
+        offset: int | None,
+        limit: int | None,
+        order: str | Enum | None,
+        sort_by: str | Enum | None,
+        status: str | Enum | None,
+    ) -> ListEvaluationCaseRunsQuery:
+        return ListEvaluationCaseRunsQuery(
+            evaluation_id=evaluation_id,
+            case_id=case_id,
+            offset=0 if offset is None else offset,
+            limit=20 if limit is None else limit,
+            sort_by=_run_sort(sort_by),
+            order=sort_order(order),
+            status=_run_status(status),
+        )
+
+    @staticmethod
+    def to_list_evaluation_run_results_query(
+        run_id: UUID,
+        offset: int | None,
+        limit: int | None,
+        order: str | Enum | None,
+        sort_by: str | Enum | None,
+        passed: bool | None,
+        case_id: UUID | None,
+        min_score: float | None,
+        max_score: float | None,
+    ) -> ListEvaluationRunResultsQuery:
+        return ListEvaluationRunResultsQuery(
+            run_id=run_id,
+            offset=0 if offset is None else offset,
+            limit=20 if limit is None else limit,
+            sort_by=EvaluationResultSortBy(
+                enum_value(sort_by or EvaluationResultSortBy.CREATED_AT)
+            ),
+            order=sort_order(order),
+            passed=passed,
+            case_id=case_id,
+            min_score=min_score,
+            max_score=max_score,
+        )
+
+    @staticmethod
+    def to_evaluation_run(run: EvaluationRun) -> ApiEvaluationRun:
+        return ApiEvaluationRun.from_dict(
+            {
+                "id": str(run.identifier),
+                "evaluationId": str(run.evaluation_id),
+                "status": run.status.value,
+                "snapshot": EvaluationRestMapper.to_evaluation(run.snapshot).to_dict(),
+                "createdAt": run.created_at.isoformat(),
+                "startedAt": run.started_at.isoformat() if run.started_at else None,
+                "finishedAt": run.finished_at.isoformat() if run.finished_at else None,
+                "error": run.error,
+                "results": [
+                    EvaluationRunRestMapper.to_evaluation_result(result).to_dict()
+                    for result in run.results
+                ],
+            }
+        )
+
+    @staticmethod
+    def to_evaluation_result(result: EvaluationResult) -> ApiEvaluationResult:
+        payload: dict[str, Any] = {
+            "id": str(result.identifier),
+            "caseId": str(result.case_id),
+            "attempt": result.attempt,
+            "output": result.output,
+            "score": result.score,
+            "passed": result.passed,
+            "reasoning": result.reasoning,
+            "createdAt": result.created_at.isoformat(),
+        }
+        if result.trace is not None:
+            payload["trace"] = TraceRestMapper.to_trace(result.trace)
+        if result.judge_trace is not None:
+            payload["judgeTrace"] = TraceRestMapper.to_trace(result.judge_trace)
+        if result.trajectory_check is not None:
+            payload["trajectory"] = {
+                "traceAvailable": result.trajectory_check.trace_available,
+                "passed": result.trajectory_check.passed,
+                "missingExpectedSteps": [
+                    TraceRestMapper.to_step_expectation(step)
+                    for step in result.trajectory_check.missing_expected_steps
+                ],
+                "encounteredForbiddenSteps": [
+                    TraceRestMapper.to_step_expectation(step)
+                    for step in result.trajectory_check.encountered_forbidden_steps
+                ],
+            }
+        return ApiEvaluationResult.from_dict(payload)
+
+    @staticmethod
+    def to_evaluation_run_page(page: EvaluationRunPage) -> EvaluationRunListResponse:
+        return EvaluationRunListResponse(
+            data=[EvaluationRunRestMapper.to_evaluation_run(item) for item in page.data],
+            pagination=Pagination(offset=page.offset, limit=page.limit, total=page.total),
+        )
+
+    @staticmethod
+    def to_evaluation_result_page(page: EvaluationResultPage) -> EvaluationResultListResponse:
+        return EvaluationResultListResponse(
+            data=[EvaluationRunRestMapper.to_evaluation_result(item) for item in page.data],
+            pagination=Pagination(offset=page.offset, limit=page.limit, total=page.total),
+        )
+
+
+def _run_sort(value: str | Enum | None) -> EvaluationRunSortBy:
+    return EvaluationRunSortBy(enum_value(value or EvaluationRunSortBy.CREATED_AT))
+
+
+def _run_status(value: str | Enum | None) -> EvaluationRunStatus | None:
+    return EvaluationRunStatus(enum_value(value)) if value else None

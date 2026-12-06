@@ -1,7 +1,13 @@
 import asyncio
+import logging
+from collections.abc import Awaitable
+from uuid import UUID
 
 from evalscore.application.ports.input.evaluation_runs.process_next_evaluation_run_port import (
     ProcessNextEvaluationRunPort,
+)
+from evalscore.application.ports.output.evaluation_runs.evaluation_run_cancellation_port import (
+    EvaluationRunCancellationPort,
 )
 from evalscore.application.ports.output.persistence.evaluation_runs import (
     evaluation_run_repository_port as run_repository_port,
@@ -31,6 +37,10 @@ from evalscore.domain.model.exceptions.evaluation_configuration_unavailable_erro
     EvaluationConfigurationUnavailableError,
 )
 
+_CANCELLATION_POLL_INTERVAL_SECONDS = 0.5
+
+logger = logging.getLogger(__name__)
+
 
 class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
     """Claim and process one durable run without retaining HTTP request state."""
@@ -43,6 +53,7 @@ class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
         evaluation_engine: EvaluationEnginePort,
         availability: EvaluationAvailabilityPort,
         clock: ClockPort,
+        cancellations: EvaluationRunCancellationPort,
     ) -> None:
         self._evaluation_repository = evaluation_repository
         self._evaluation_run_repository = evaluation_run_repository
@@ -50,6 +61,7 @@ class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
         self._evaluation_engine = evaluation_engine
         self._availability = availability
         self._clock = clock
+        self._cancellations = cancellations
 
     async def execute(self, _: None = None) -> EvaluationRun | None:
         """Process the oldest available run and persist each normalized result."""
@@ -59,6 +71,10 @@ class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
         if evaluation_run.status is EvaluationRunStatus.CREATED:
             evaluation_run.start(self._clock.now())
             await self._evaluation_run_repository.save(evaluation_run)
+        cancellation = self._cancellations.register(evaluation_run.identifier)
+        cancellation_monitor = asyncio.create_task(
+            self._watch_persisted_cancellation(evaluation_run.identifier, cancellation)
+        )
         try:
             (await self._availability.check(evaluation_run.snapshot)).require_available()
             target_invoker = self._target_invoker_resolver.resolve(evaluation_run.snapshot)
@@ -76,24 +92,58 @@ class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
                         target_invoker,
                         self._evaluation_engine,
                         semaphore,
+                        cancellation,
                     )
                     for evaluation_case in evaluation_cases
                 )
             )
-            persisted_run = await self._evaluation_run_repository.find_by_id(
-                evaluation_run.identifier
-            )
-            if persisted_run is not None and persisted_run.status is EvaluationRunStatus.CANCELLED:
-                return persisted_run
+            if cancellation.is_set():
+                return await self._cancelled_run(evaluation_run)
             evaluation_run.complete(self._clock.now())
+            return await self._evaluation_run_repository.transition(
+                evaluation_run, (EvaluationRunStatus.RUNNING,)
+            )
         except EvaluationConfigurationUnavailableError as error:
             evaluation_run.fail(str(error), self._clock.now())
-            return await self._evaluation_run_repository.save(evaluation_run)
+            return await self._evaluation_run_repository.transition(
+                evaluation_run, (EvaluationRunStatus.RUNNING,)
+            )
         except Exception as error:
+            if cancellation.is_set():
+                return await self._cancelled_run(evaluation_run)
             evaluation_run.fail("evaluation run failed", self._clock.now())
-            await self._evaluation_run_repository.save(evaluation_run)
+            await self._evaluation_run_repository.transition(
+                evaluation_run, (EvaluationRunStatus.RUNNING,)
+            )
             raise error
-        return await self._evaluation_run_repository.save(evaluation_run)
+        finally:
+            cancellation_monitor.cancel()
+            await asyncio.gather(cancellation_monitor, return_exceptions=True)
+            self._cancellations.unregister(evaluation_run.identifier)
+
+    async def _cancelled_run(self, evaluation_run: EvaluationRun) -> EvaluationRun:
+        """Return the cancellation that won the lifecycle transition race."""
+        persisted_run = await self._evaluation_run_repository.find_by_id(evaluation_run.identifier)
+        return persisted_run if persisted_run is not None else evaluation_run
+
+    async def _watch_persisted_cancellation(
+        self, run_id: UUID, cancellation: asyncio.Event
+    ) -> None:
+        """Observe a cancellation persisted by another application replica."""
+        polling_failed = False
+        while not cancellation.is_set():
+            try:
+                evaluation_run = await self._evaluation_run_repository.find_by_id(run_id)
+            except Exception:
+                if not polling_failed:
+                    logger.exception("Failed to poll persisted cancellation for run '%s'.", run_id)
+                    polling_failed = True
+            else:
+                polling_failed = False
+                if evaluation_run is None or evaluation_run.status is EvaluationRunStatus.CANCELLED:
+                    cancellation.set()
+                    return
+            await asyncio.sleep(_CANCELLATION_POLL_INTERVAL_SECONDS)
 
     async def _process_case(
         self,
@@ -102,21 +152,61 @@ class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
         target_invoker: TargetInvokerPort,
         evaluation_engine: EvaluationEnginePort,
         semaphore: asyncio.Semaphore,
+        cancellation: asyncio.Event,
     ) -> None:
         for attempt in range(1, evaluation_run.snapshot.repetitions + 1):
+            if cancellation.is_set():
+                return
             async with semaphore:
-                invocation = await target_invoker.invoke(evaluation_run.snapshot, evaluation_case)
-                result: EvaluationResult = await evaluation_engine.evaluate(
-                    evaluation_run.identifier,
-                    evaluation_run.snapshot,
-                    evaluation_case,
-                    invocation.output,
-                    attempt,
+                invocation = await _await_cancellable(
+                    target_invoker.invoke(evaluation_run.snapshot, evaluation_case, cancellation),
+                    cancellation,
                 )
+                if invocation is None:
+                    return
+                result: EvaluationResult | None = await _await_cancellable(
+                    evaluation_engine.evaluate(
+                        evaluation_run.identifier,
+                        evaluation_run.snapshot,
+                        evaluation_case,
+                        invocation.output,
+                        attempt,
+                        cancellation,
+                    ),
+                    cancellation,
+                )
+                if result is None:
+                    return
             result_with_evidence = result.with_trace(invocation.trace)
             if evaluation_case.kind is EvaluationCaseKind.TRAJECTORY:
                 result_with_evidence = result_with_evidence.with_trajectory_check(
                     check_trajectory(evaluation_case, invocation.trace)
                 )
+            if cancellation.is_set():
+                return
             await self._evaluation_run_repository.save_result(result_with_evidence)
             evaluation_run.results.append(result_with_evidence)
+
+
+async def _await_cancellable[Result](
+    operation: Awaitable[Result], cancellation: asyncio.Event
+) -> Result | None:
+    """Await one provider call and cancel its task when the run is cancelled."""
+    if cancellation.is_set():
+        return None
+    operation_task = asyncio.ensure_future(operation)
+    cancellation_task = asyncio.create_task(cancellation.wait())
+    try:
+        done, _ = await asyncio.wait(
+            {operation_task, cancellation_task}, return_when=asyncio.FIRST_COMPLETED
+        )
+        if cancellation_task in done and cancellation.is_set():
+            operation_task.cancel()
+            await asyncio.gather(operation_task, return_exceptions=True)
+            return None
+        result = await operation_task
+        return None if cancellation.is_set() else result
+    finally:
+        if not cancellation_task.done():
+            cancellation_task.cancel()
+        await asyncio.gather(cancellation_task, return_exceptions=True)

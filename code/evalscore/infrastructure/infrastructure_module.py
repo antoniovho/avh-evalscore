@@ -1,0 +1,117 @@
+"""Opyoid bindings for Evalscore's outbound infrastructure adapters."""
+
+from opyoid import Module
+
+from evalscore.application.ports.output.evaluation_runs.evaluation_run_cancellation_port import (
+    EvaluationRunCancellationPort,
+)
+from evalscore.application.ports.output.persistence.evaluation_runs import (
+    evaluation_run_repository_port as run_repository_port,
+)
+from evalscore.application.ports.output.persistence.evaluations.evaluation_repository_port import (
+    EvaluationRepositoryPort,
+)
+from evalscore.application.ports.output.providers.evaluation_availability_port import (
+    EvaluationAvailabilityPort,
+)
+from evalscore.application.ports.output.providers.evaluation_engine_port import EvaluationEnginePort
+from evalscore.application.ports.output.providers.target_invoker_resolver_port import (
+    TargetInvokerResolverPort,
+)
+from evalscore.application.ports.output.system.clock_port import ClockPort
+from evalscore.application.ports.output.system.identifier_generator_port import (
+    IdentifierGeneratorPort,
+)
+from evalscore.config import PostgresDatabaseSettings, ProviderProfilesSettings
+from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_database_configuration import (  # noqa: E501
+    PostgresDatabaseConfiguration,
+)
+from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_session_provider import (  # noqa: E501
+    PostgresSessionProvider,
+)
+from evalscore.infrastructure.adapters.output.evaluation_runs.cancellation.evaluation_run_cancellation_registry import (  # noqa: E501
+    EvaluationRunCancellationRegistry,
+)
+from evalscore.infrastructure.adapters.output.evaluation_runs.persistence.evaluation_run_persistence_adapter import (  # noqa: E501
+    EvaluationRunPersistenceAdapter,
+)
+from evalscore.infrastructure.adapters.output.evaluation_runs.persistence.repositories.evaluation_run_repository import (  # noqa: E501
+    EvaluationRunRepository,
+)
+from evalscore.infrastructure.adapters.output.evaluations.persistence.evaluation_persistence_adapter import (  # noqa: E501
+    EvaluationPersistenceAdapter,
+)
+from evalscore.infrastructure.adapters.output.evaluations.persistence.repositories.evaluation_repository import (  # noqa: E501
+    EvaluationRepository,
+)
+from evalscore.infrastructure.adapters.output.providers.aillm_runtime import (
+    target_invoker_adapter as aillm_adapter,
+)
+from evalscore.infrastructure.adapters.output.providers.deepeval.evaluation_engine_adapter import (
+    DeepEvalEvaluationEngineAdapter,
+)
+from evalscore.infrastructure.adapters.output.providers.http.target_invoker_adapter import (
+    HttpTargetInvokerAdapter,
+)
+from evalscore.infrastructure.adapters.output.providers.litellm.availability_adapter import (
+    LiteLLMAvailabilityAdapter,
+)
+from evalscore.infrastructure.adapters.output.providers.litellm.target_invoker_adapter import (
+    LiteLLMTargetInvokerAdapter,
+)
+from evalscore.infrastructure.adapters.output.providers.target_invoker_resolver_adapter import (
+    ProviderTargetInvokerResolverAdapter,
+)
+from evalscore.infrastructure.adapters.output.system.system import (
+    SystemClock,
+    UUID4IdentifierGenerator,
+)
+
+
+class DatabaseModule(Module):
+    """Bind PostgreSQL settings and persistence adapters."""
+
+    def configure(self) -> None:
+        self.bind(PostgresDatabaseSettings, to_instance=PostgresDatabaseSettings())
+        self.bind(PostgresDatabaseConfiguration)
+        self.bind(PostgresSessionProvider)
+        self.bind(EvaluationRepository)
+        self.bind(EvaluationRunRepository)
+        self.bind(EvaluationRepositoryPort, to_class=EvaluationPersistenceAdapter)
+        self.bind(
+            run_repository_port.EvaluationRunRepositoryPort,
+            to_class=EvaluationRunPersistenceAdapter,
+        )
+
+
+class ProviderModule(Module):
+    """Bind target, judge, and availability adapters."""
+
+    def configure(self) -> None:
+        self.bind(ProviderProfilesSettings, to_instance=ProviderProfilesSettings())
+        self.bind(LiteLLMTargetInvokerAdapter)
+        self.bind(HttpTargetInvokerAdapter)
+        self.bind(aillm_adapter.AillmRuntimeTargetInvokerAdapter)
+        self.bind(TargetInvokerResolverPort, to_class=ProviderTargetInvokerResolverAdapter)
+        self.bind(EvaluationAvailabilityPort, to_class=LiteLLMAvailabilityAdapter)
+        self.bind(EvaluationEnginePort, to_class=DeepEvalEvaluationEngineAdapter)
+
+
+class SystemModule(Module):
+    """Bind process-local system services."""
+
+    def configure(self) -> None:
+        cancellations = EvaluationRunCancellationRegistry()
+        self.bind(EvaluationRunCancellationRegistry, to_instance=cancellations)
+        self.bind(EvaluationRunCancellationPort, to_instance=cancellations)
+        self.bind(ClockPort, to_class=SystemClock)
+        self.bind(IdentifierGeneratorPort, to_class=UUID4IdentifierGenerator)
+
+
+class InfrastructureModule(Module):
+    """Root module for all outbound infrastructure adapters."""
+
+    def configure(self) -> None:
+        self.install(DatabaseModule)
+        self.install(ProviderModule)
+        self.install(SystemModule)

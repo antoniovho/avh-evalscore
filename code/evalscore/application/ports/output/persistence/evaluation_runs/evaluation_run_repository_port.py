@@ -12,6 +12,7 @@ from evalscore.application.queries.evaluation_runs import (
 from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResult
 from evalscore.domain.model.evaluation_runs.evaluation_run import (
     EvaluationRun,
+    EvaluationRunStatus,
 )
 
 
@@ -24,6 +25,14 @@ class EvaluationRunRepositoryPort(Protocol):
 
     async def claim_next_created(self, started_at: datetime) -> EvaluationRun | None:
         """Atomically claim the next created run for processing."""
+        ...
+
+    async def transition(
+        self,
+        evaluation_run: EvaluationRun,
+        expected_statuses: tuple[EvaluationRunStatus, ...],
+    ) -> EvaluationRun | None:
+        """Persist a lifecycle transition only while its current state is expected."""
         ...
 
     async def find_by_id(self, identifier: UUID) -> EvaluationRun | None:
