@@ -59,11 +59,13 @@ class EvaluationsController(BaseEvaluationsApi):
         evaluation = await self._create.execute(command)
         return EvaluationRestMapper.to_evaluation(evaluation)
 
-    async def get_evaluation(self, evaluationId: UUID):
+    async def get_evaluation(self, evaluationId: UUID):  # NOSONAR: generated OpenAPI interface.
         return EvaluationRestMapper.to_evaluation(await self._get.execute(evaluationId))
 
     async def update_evaluation(
-        self, evaluationId: UUID, update_evaluation_request: UpdateEvaluationRequest
+        self,
+        evaluationId: UUID,  # NOSONAR: generated OpenAPI interface.
+        update_evaluation_request: UpdateEvaluationRequest,
     ):
         current = await self._get.execute(evaluationId)
         command = EvaluationRestMapper.to_update_evaluation_command(
@@ -72,7 +74,15 @@ class EvaluationsController(BaseEvaluationsApi):
         evaluation = await self._update.execute(evaluationId, command)
         return EvaluationRestMapper.to_evaluation(evaluation)
 
-    async def list_evaluation_cases(self, evaluationId, offset, limit, order, sort_by, kind):
+    async def list_evaluation_cases(
+        self,
+        evaluationId,  # NOSONAR: generated OpenAPI interface.
+        offset,
+        limit,
+        order,
+        sort_by,
+        kind,
+    ):
         query = EvaluationRestMapper.to_list_evaluation_cases_query(
             evaluationId, offset, limit, order, sort_by, kind
         )
@@ -80,7 +90,9 @@ class EvaluationsController(BaseEvaluationsApi):
         return EvaluationRestMapper.to_evaluation_case_page(page)
 
     async def create_evaluation_case(
-        self, evaluationId: UUID, create_evaluation_case_request: CreateEvaluationCaseRequest
+        self,
+        evaluationId: UUID,  # NOSONAR: generated OpenAPI interface.
+        create_evaluation_case_request: CreateEvaluationCaseRequest,
     ):
         command = EvaluationRestMapper.to_create_case_command(
             evaluationId, create_evaluation_case_request
@@ -88,15 +100,19 @@ class EvaluationsController(BaseEvaluationsApi):
         evaluation_case = await self._create_case.execute(command)
         return EvaluationRestMapper.to_evaluation_case(evaluation_case)
 
-    async def get_evaluation_case(self, evaluationId: UUID, caseId: UUID):
+    async def get_evaluation_case(
+        self,
+        evaluationId: UUID,  # NOSONAR: generated OpenAPI interface.
+        caseId: UUID,  # NOSONAR: generated OpenAPI interface.
+    ):
         return EvaluationRestMapper.to_evaluation_case(
             await self._get_case.execute(evaluationId, caseId)
         )
 
     async def update_evaluation_case(
         self,
-        evaluationId: UUID,
-        caseId: UUID,
+        evaluationId: UUID,  # NOSONAR: generated OpenAPI interface.
+        caseId: UUID,  # NOSONAR: generated OpenAPI interface.
         create_evaluation_case_request: CreateEvaluationCaseRequest,
     ):
         command = EvaluationRestMapper.to_update_case_command(create_evaluation_case_request)

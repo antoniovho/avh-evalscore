@@ -59,7 +59,8 @@ class TestLiteLLMTargetInvokerAdapter:
         assert step.kind is TraceStepKind.MODEL
         assert step.started_at == NOW
         assert step.finished_at == NOW
-        assert step.input is not None and step.output is not None
+        assert step.input is not None
+        assert step.output is not None
         assert json.loads(step.input) == {
             "model": "openai/gpt-4.1-mini",
             "messages": [{"role": "user", "content": evaluation_case.input}],
