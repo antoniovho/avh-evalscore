@@ -1,5 +1,3 @@
-from dataclasses import replace
-
 import httpx
 
 from evalscore.application.ports.output.providers.evaluation_availability_port import (
@@ -37,7 +35,13 @@ class LiteLLMAvailabilityAdapter(EvaluationAvailabilityPort):
             if cached is None:
                 cached = await self._check_model(role, profile_name, model)
                 cache[(profile_name, model)] = cached
-            return replace(cached, role=role)
+            return ModelAvailability(
+                role=role,
+                profile=cached.profile,
+                model=cached.model,
+                status=cached.status,
+                detail=cached.detail,
+            )
 
         checks = [
             await check_model(
