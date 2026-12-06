@@ -1,0 +1,284 @@
+from enum import Enum
+from typing import Any
+from uuid import UUID
+
+from avh_evalscore_server.models.create_evaluation_case_request import CreateEvaluationCaseRequest
+from avh_evalscore_server.models.create_evaluation_request import CreateEvaluationRequest
+from avh_evalscore_server.models.create_trajectory_evaluation_case_request import (
+    CreateTrajectoryEvaluationCaseRequest,
+)
+from avh_evalscore_server.models.evaluation import Evaluation as ApiEvaluation
+from avh_evalscore_server.models.evaluation_case import EvaluationCase as ApiEvaluationCase
+from avh_evalscore_server.models.evaluation_case_list_response import EvaluationCaseListResponse
+from avh_evalscore_server.models.evaluation_list_response import EvaluationListResponse
+from avh_evalscore_server.models.evaluator_configuration import (
+    EvaluatorConfiguration as ApiEvaluatorConfiguration,
+)
+from avh_evalscore_server.models.pagination import Pagination
+from avh_evalscore_server.models.target_configuration import (
+    TargetConfiguration as ApiTargetConfiguration,
+)
+from avh_evalscore_server.models.update_evaluation_request import UpdateEvaluationRequest
+
+from evalscore.application.commands.evaluations import (
+    CreateEvaluationCaseCommand,
+    CreateEvaluationCommand,
+    UpdateEvaluationCaseCommand,
+    UpdateEvaluationCommand,
+)
+from evalscore.application.queries.evaluations import (
+    EvaluationCasePage,
+    EvaluationCaseSortBy,
+    EvaluationPage,
+    EvaluationSortBy,
+    ListEvaluationCasesQuery,
+    ListEvaluationsQuery,
+)
+from evalscore.domain.model.evaluations.evaluation import (
+    DeepEvalMetricKind,
+    Evaluation,
+    EvaluatorConfiguration,
+    TargetConfiguration,
+    TargetKind,
+)
+from evalscore.domain.model.evaluations.evaluation_case import (
+    ConversationMessage,
+    EvaluationCase,
+    EvaluationCaseKind,
+    TrajectoryStepExpectation,
+)
+from evalscore.domain.model.exceptions.validation_error import ValidationError
+from evalscore.domain.model.traces.evaluation_trace import TraceStepKind
+from evalscore.infrastructure.adapters.input.rest.common.api_value import enum_value, sort_order
+from evalscore.infrastructure.adapters.input.rest.traces.trace_mapper import TraceRestMapper
+
+
+class EvaluationRestMapper:
+    """Map REST values for evaluation."""
+
+    @staticmethod
+    def to_create_evaluation_command(request: CreateEvaluationRequest) -> CreateEvaluationCommand:
+        return CreateEvaluationCommand(
+            name=request.name,
+            description=request.description,
+            target=EvaluationRestMapper._target_from_api(request.target),
+            evaluator=EvaluationRestMapper._evaluator_from_api(request.evaluator),
+            repetitions=_required(request.repetitions, "repetitions"),
+            concurrency=_required(request.concurrency, "concurrency"),
+        )
+
+    @staticmethod
+    def to_update_evaluation_command(
+        current: Evaluation, request: UpdateEvaluationRequest
+    ) -> UpdateEvaluationCommand:
+        fields = request.model_fields_set
+        return UpdateEvaluationCommand(
+            name=_required(request.name, "name") if "name" in fields else current.name,
+            description=request.description if "description" in fields else current.description,
+            target=(
+                EvaluationRestMapper._target_from_api(_required(request.target, "target"))
+                if "target" in fields
+                else current.target
+            ),
+            evaluator=(
+                EvaluationRestMapper._evaluator_from_api(_required(request.evaluator, "evaluator"))
+                if "evaluator" in fields
+                else current.evaluator
+            ),
+            repetitions=(
+                _required(request.repetitions, "repetitions")
+                if "repetitions" in fields
+                else current.repetitions
+            ),
+            concurrency=(
+                _required(request.concurrency, "concurrency")
+                if "concurrency" in fields
+                else current.concurrency
+            ),
+        )
+
+    @staticmethod
+    def to_create_case_command(
+        evaluation_id: UUID, request: CreateEvaluationCaseRequest
+    ) -> CreateEvaluationCaseCommand:
+        return CreateEvaluationCaseCommand(
+            evaluation_id=evaluation_id, **EvaluationRestMapper._case_fields(request)
+        )
+
+    @staticmethod
+    def to_update_case_command(request: CreateEvaluationCaseRequest) -> UpdateEvaluationCaseCommand:
+        return UpdateEvaluationCaseCommand(**EvaluationRestMapper._case_fields(request))
+
+    @staticmethod
+    def to_list_evaluations_query(
+        offset: int | None,
+        limit: int | None,
+        order: str | Enum | None,
+        sort_by: str | Enum | None,
+        name: str | None,
+        target_kind: str | Enum | None,
+    ) -> ListEvaluationsQuery:
+        return ListEvaluationsQuery(
+            offset=0 if offset is None else offset,
+            limit=20 if limit is None else limit,
+            sort_by=EvaluationSortBy(enum_value(sort_by or EvaluationSortBy.CREATED_AT)),
+            order=sort_order(order),
+            name=name,
+            target_kind=TargetKind(enum_value(target_kind)) if target_kind else None,
+        )
+
+    @staticmethod
+    def to_list_evaluation_cases_query(
+        evaluation_id: UUID,
+        offset: int | None,
+        limit: int | None,
+        order: str | Enum | None,
+        sort_by: str | Enum | None,
+        kind: str | Enum | None,
+    ) -> ListEvaluationCasesQuery:
+        return ListEvaluationCasesQuery(
+            evaluation_id=evaluation_id,
+            offset=0 if offset is None else offset,
+            limit=20 if limit is None else limit,
+            sort_by=EvaluationCaseSortBy(enum_value(sort_by or EvaluationCaseSortBy.CREATED_AT)),
+            order=sort_order(order),
+            kind=EvaluationCaseKind(enum_value(kind)) if kind else None,
+        )
+
+    @staticmethod
+    def to_evaluation(evaluation: Evaluation) -> ApiEvaluation:
+        return ApiEvaluation.from_dict(
+            {
+                "id": str(evaluation.identifier),
+                "name": evaluation.name,
+                "description": evaluation.description,
+                "target": {
+                    "kind": evaluation.target.kind.value,
+                    "profile": evaluation.target.profile,
+                    **(
+                        {"model": evaluation.target.model}
+                        if evaluation.target.kind in {TargetKind.LITELLM, TargetKind.AILLM_RUNTIME}
+                        else {}
+                    ),
+                },
+                "evaluator": {
+                    "profile": evaluation.evaluator.profile,
+                    "model": evaluation.evaluator.model,
+                    "metric": evaluation.evaluator.metric.value,
+                    "threshold": evaluation.evaluator.threshold,
+                    **(
+                        {"criteria": evaluation.evaluator.criteria}
+                        if evaluation.evaluator.criteria is not None
+                        else {}
+                    ),
+                },
+                "repetitions": evaluation.repetitions,
+                "concurrency": evaluation.concurrency,
+                "createdAt": evaluation.created_at.isoformat(),
+                "updatedAt": evaluation.updated_at.isoformat(),
+            }
+        )
+
+    @staticmethod
+    def to_evaluation_case(evaluation_case: EvaluationCase) -> ApiEvaluationCase:
+        payload: dict[str, Any] = {
+            "id": str(evaluation_case.identifier),
+            "kind": evaluation_case.kind.value,
+            "expectedOutput": evaluation_case.expected_output,
+            "createdAt": evaluation_case.created_at.isoformat(),
+            "updatedAt": evaluation_case.updated_at.isoformat(),
+        }
+        if evaluation_case.kind is EvaluationCaseKind.MULTI_TURN:
+            payload["messages"] = [
+                {"role": message.role, "content": message.content}
+                for message in evaluation_case.messages
+            ]
+        else:
+            payload["input"] = evaluation_case.input
+        if evaluation_case.kind is EvaluationCaseKind.TRAJECTORY:
+            trajectory: dict[str, Any] = {"strictOrder": evaluation_case.strict_order}
+            if evaluation_case.expected_steps:
+                trajectory["expectedSteps"] = [
+                    TraceRestMapper.to_step_expectation(step)
+                    for step in evaluation_case.expected_steps
+                ]
+            if evaluation_case.forbidden_steps:
+                trajectory["forbiddenSteps"] = [
+                    TraceRestMapper.to_step_expectation(step)
+                    for step in evaluation_case.forbidden_steps
+                ]
+            payload["trajectory"] = trajectory
+        return ApiEvaluationCase.from_dict(payload)
+
+    @staticmethod
+    def to_evaluation_page(page: EvaluationPage) -> EvaluationListResponse:
+        return EvaluationListResponse(
+            data=[EvaluationRestMapper.to_evaluation(item) for item in page.data],
+            pagination=Pagination(offset=page.offset, limit=page.limit, total=page.total),
+        )
+
+    @staticmethod
+    def to_evaluation_case_page(page: EvaluationCasePage) -> EvaluationCaseListResponse:
+        return EvaluationCaseListResponse(
+            data=[EvaluationRestMapper.to_evaluation_case(item) for item in page.data],
+            pagination=Pagination(offset=page.offset, limit=page.limit, total=page.total),
+        )
+
+    @staticmethod
+    def _target_from_api(target: ApiTargetConfiguration) -> TargetConfiguration:
+        value = _required(target.actual_instance, "target")
+        return TargetConfiguration(
+            kind=TargetKind(value.kind), profile=value.profile, model=getattr(value, "model", None)
+        )
+
+    @staticmethod
+    def _evaluator_from_api(evaluator: ApiEvaluatorConfiguration) -> EvaluatorConfiguration:
+        return EvaluatorConfiguration(
+            profile=evaluator.profile,
+            model=evaluator.model,
+            metric=DeepEvalMetricKind(enum_value(evaluator.metric)),
+            criteria=evaluator.criteria,
+            threshold=float(evaluator.threshold),
+        )
+
+    @staticmethod
+    def _case_fields(request: CreateEvaluationCaseRequest) -> dict[str, Any]:
+        case = _required(request.actual_instance, "case")
+        kind = EvaluationCaseKind(case.kind)
+        messages = tuple(
+            ConversationMessage(role=message.role, content=message.content)
+            for message in getattr(case, "messages", [])
+        )
+        expected_steps: tuple[TrajectoryStepExpectation, ...] = ()
+        forbidden_steps: tuple[TrajectoryStepExpectation, ...] = ()
+        strict_order = True
+        if isinstance(case, CreateTrajectoryEvaluationCaseRequest):
+            trajectory = case.trajectory
+            expected_steps = tuple(
+                EvaluationRestMapper._trajectory_step_from_api(step)
+                for step in (getattr(trajectory, "expected_steps", None) or [])
+            )
+            forbidden_steps = tuple(
+                EvaluationRestMapper._trajectory_step_from_api(step)
+                for step in (getattr(trajectory, "forbidden_steps", None) or [])
+            )
+            strict_order = getattr(trajectory, "strict_order", True)
+        return {
+            "kind": kind,
+            "input": getattr(case, "input", None),
+            "messages": messages,
+            "expected_output": getattr(case, "expected_output", None),
+            "expected_steps": expected_steps,
+            "forbidden_steps": forbidden_steps,
+            "strict_order": strict_order,
+        }
+
+    @staticmethod
+    def _trajectory_step_from_api(step: Any) -> TrajectoryStepExpectation:
+        return TrajectoryStepExpectation(kind=TraceStepKind(enum_value(step.kind)), name=step.name)
+
+
+def _required[T](value: T | None, field: str) -> T:
+    if value is None:
+        raise ValidationError(f"{field} cannot be null")
+    return value
