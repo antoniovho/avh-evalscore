@@ -29,8 +29,10 @@ class TestJwtAuthenticator:
         assert principal.claims == {"sub": "local-user"}
 
     async def test_when_local_mock_has_no_bearer_value_expect_authentication_error(self) -> None:
+        authenticator = MockJwtAuthenticator("local-user")
+
         with pytest.raises(AuthenticationError, match="missing authorization"):
-            await MockJwtAuthenticator("local-user").authenticate(None)
+            await authenticator.authenticate(None)
 
     def test_when_mock_auth_is_enabled_expect_mock_authenticator(self) -> None:
         authenticator = create_authenticator(AuthSettings(mock_enabled=True))

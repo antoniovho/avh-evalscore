@@ -1,10 +1,10 @@
 import json
 from uuid import UUID
 
-import httpx
 import pytest
 from fastapi import Body, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.testclient import TestClient
 
 from evalscore.domain.model.exceptions.entity_not_found_error import EntityNotFoundError
 from evalscore.infrastructure.adapters.input.rest.exceptions.exception_handler import (
@@ -19,7 +19,7 @@ class TestExceptionHandler:
     def exception_handler(self) -> ExceptionHandler:
         return ExceptionHandler(ExceptionMapper())
 
-    async def test_when_request_validation_fails_expect_problem_without_raw_input(
+    def test_when_request_validation_fails_expect_problem_without_raw_input(
         self, exception_handler: ExceptionHandler
     ) -> None:
         request = Request({"type": "http"})
@@ -27,7 +27,7 @@ class TestExceptionHandler:
             [{"type": "value_error", "loc": ("body",), "input": "sensitive-test-input"}]
         )
 
-        response = await exception_handler.request_validation_exception_handler(request, error)
+        response = exception_handler.request_validation_exception_handler(request, error)
 
         assert response.status_code == 422
         assert response.media_type == "application/problem+json"
@@ -40,7 +40,7 @@ class TestExceptionHandler:
         assert b"sensitive-test-input" not in response.body
 
     @pytest.mark.parametrize("use_custom_handler", [False, True], ids=["default", "injected"])
-    async def test_when_registered_domain_failure_occurs_expect_mapped_http_response(
+    def test_when_registered_domain_failure_occurs_expect_mapped_http_response(
         self, exception_handler: ExceptionHandler, use_custom_handler: bool
     ) -> None:
         application = FastAPI()
@@ -50,10 +50,8 @@ class TestExceptionHandler:
         async def get() -> None:
             raise EntityNotFoundError("evaluation", "missing")
 
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=application), base_url="http://test"
-        ) as client:
-            response = await client.get("/evaluations/missing")
+        client = TestClient(application, raise_server_exceptions=False)
+        response = client.get("/evaluations/missing")
 
         assert response.status_code == 404
         assert response.headers["content-type"] == "application/problem+json"
@@ -64,7 +62,7 @@ class TestExceptionHandler:
         assert body["detail"] == "evaluation 'missing' was not found"
         assert UUID(body["instance"].removeprefix("urn:uuid:"))
 
-    async def test_when_registered_request_validation_fails_expect_safe_http_problem(self) -> None:
+    def test_when_registered_request_validation_fails_expect_safe_http_problem(self) -> None:
         application = FastAPI()
         register_exception_handlers(application)
 
@@ -72,10 +70,8 @@ class TestExceptionHandler:
         async def validate(count: int = Body(...)) -> None:  # noqa: B008
             return None
 
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=application), base_url="http://test"
-        ) as client:
-            response = await client.post("/validated", json="sensitive-test-input")
+        client = TestClient(application, raise_server_exceptions=False)
+        response = client.post("/validated", json="sensitive-test-input")
 
         assert response.status_code == 422
         body = response.json()
@@ -86,7 +82,7 @@ class TestExceptionHandler:
         assert UUID(body["instance"].removeprefix("urn:uuid:"))
         assert "sensitive-test-input" not in response.text
 
-    async def test_when_unexpected_failure_occurs_expect_safe_internal_problem(
+    def test_when_unexpected_failure_occurs_expect_safe_internal_problem(
         self, exception_handler: ExceptionHandler
     ) -> None:
         application = FastAPI()
@@ -96,11 +92,8 @@ class TestExceptionHandler:
         async def unexpected() -> None:
             raise RuntimeError("sensitive failure")
 
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=application, raise_app_exceptions=False),
-            base_url="http://test",
-        ) as client:
-            response = await client.get("/unexpected")
+        client = TestClient(application, raise_server_exceptions=False)
+        response = client.get("/unexpected")
 
         assert response.status_code == 500
         assert response.headers["content-type"] == "application/problem+json"

@@ -35,7 +35,7 @@ class ExceptionHandler:
     def __init__(self, exception_mapper: ExceptionMapper) -> None:
         self._exception_mapper = exception_mapper
 
-    async def domain_exception_handler(self, request: Request, error: Exception) -> JSONResponse:
+    def domain_exception_handler(self, request: Request, error: Exception) -> JSONResponse:
         """Translate an expected domain failure into a safe problem response."""
         assert isinstance(error, DomainException)
         logger.info(
@@ -48,7 +48,7 @@ class ExceptionHandler:
         )
         return self._exception_mapper.domain_to_problem_response(request, error)
 
-    async def request_validation_exception_handler(
+    def request_validation_exception_handler(
         self, request: Request, error: Exception
     ) -> JSONResponse:
         """Return a safe problem response for malformed client input."""
@@ -60,9 +60,7 @@ class ExceptionHandler:
         )
         return self._exception_mapper.request_validation_to_problem_response(request)
 
-    async def unexpected_exception_handler(
-        self, request: Request, error: Exception
-    ) -> JSONResponse:
+    def unexpected_exception_handler(self, request: Request, error: Exception) -> JSONResponse:
         """Translate unknown exceptions without exposing implementation details."""
         logger.error("Unhandled exception raised at %s", _raise_location(error), exc_info=error)
         return build_problem_response(

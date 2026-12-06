@@ -86,7 +86,8 @@ class JwtAuthenticator:
     @staticmethod
     def _read_header(token: str) -> dict[str, str]:
         try:
-            header = jwt.get_unverified_header(token)
+            # The header selects a JWKS key only; jwt.decode verifies the signature below.
+            header = jwt.get_unverified_header(token)  # NOSONAR
         except jwt.PyJWTError as error:
             raise AuthenticationError("invalid access token") from error
         algorithm = header.get("alg")

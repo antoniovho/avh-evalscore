@@ -45,7 +45,14 @@ class EvaluationRunsController(BaseEvaluationRunsApi):
         self._cancel_run = injector.inject(CancelEvaluationRunPort)
 
     async def list_evaluation_case_runs(
-        self, evaluationId, caseId, offset, limit, order, sort_by, status
+        self,
+        evaluationId,  # NOSONAR
+        caseId,  # NOSONAR
+        offset,
+        limit,
+        order,
+        sort_by,
+        status,
     ):
         query = EvaluationRunRestMapper.to_list_evaluation_case_runs_query(
             evaluationId, caseId, offset, limit, order, sort_by, status
@@ -53,28 +60,46 @@ class EvaluationRunsController(BaseEvaluationRunsApi):
         page = await self._list_case_runs.execute(query)
         return EvaluationRunRestMapper.to_evaluation_run_page(page)
 
-    async def schedule_evaluation_case_run(self, evaluationId: UUID, caseId: UUID):
+    async def schedule_evaluation_case_run(
+        self,
+        evaluationId: UUID,  # NOSONAR
+        caseId: UUID,  # NOSONAR
+    ):
         return EvaluationRunRestMapper.to_evaluation_run(
             await self._schedule_case_run.execute(evaluationId, caseId)
         )
 
-    async def list_evaluation_runs(self, evaluationId, offset, limit, order, sort_by, status):
+    async def list_evaluation_runs(
+        self,
+        evaluationId,  # NOSONAR
+        offset,
+        limit,
+        order,
+        sort_by,
+        status,
+    ):
         query = EvaluationRunRestMapper.to_list_evaluation_runs_query(
             evaluationId, offset, limit, order, sort_by, status
         )
         page = await self._list_runs.execute(query)
         return EvaluationRunRestMapper.to_evaluation_run_page(page)
 
-    async def schedule_evaluation_run(self, evaluationId: UUID):
+    async def schedule_evaluation_run(
+        self,
+        evaluationId: UUID,  # NOSONAR
+    ):
         evaluation_run = await self._schedule_run.execute(evaluationId)
         return EvaluationRunRestMapper.to_evaluation_run(evaluation_run)
 
-    async def get_evaluation_run(self, runId: UUID):
+    async def get_evaluation_run(
+        self,
+        runId: UUID,  # NOSONAR
+    ):
         return EvaluationRunRestMapper.to_evaluation_run(await self._get_run.execute(runId))
 
     async def list_evaluation_run_results(
         self,
-        runId,
+        runId,  # NOSONAR
         offset,
         limit,
         order,
@@ -90,5 +115,8 @@ class EvaluationRunsController(BaseEvaluationRunsApi):
         page = await self._list_results.execute(query)
         return EvaluationRunRestMapper.to_evaluation_result_page(page)
 
-    async def cancel_evaluation_run(self, runId: UUID):
+    async def cancel_evaluation_run(
+        self,
+        runId: UUID,  # NOSONAR
+    ):
         return EvaluationRunRestMapper.to_evaluation_run(await self._cancel_run.execute(runId))

@@ -111,9 +111,10 @@ class TestPostgresEvaluationRepository:
         self, database, session
     ) -> None:
         session.commit.side_effect = RuntimeError("database unavailable")
+        evaluation = an_evaluation()
 
         with pytest.raises(RuntimeError, match="database unavailable"):
-            await _repository(database).save(an_evaluation())
+            await _repository(database).save(evaluation)
 
         session.__aexit__.assert_awaited_once()
 
@@ -140,11 +141,14 @@ class TestPostgresEvaluationRepository:
         page = await repository.find_page(ListEvaluationsQuery(offset=2, limit=1))
 
         assert page.data == (evaluation,)
-        assert (page.offset, page.limit, page.total) == (2, 1, 7)
+        assert page.offset == 2
+        assert page.limit == 1
+        assert page.total == 7
         sql = str(session.scalars.call_args.args[0])
         assert "ORDER BY" in sql
         assert "created_at DESC" in sql and "id DESC" in sql
-        assert "LIMIT" in sql and "OFFSET" in sql
+        assert "LIMIT" in sql
+        assert "OFFSET" in sql
         assert "LIMIT" not in str(session.execute.call_args.args[0])
 
     @pytest.mark.parametrize("order", list(SortOrder))

@@ -56,7 +56,9 @@ class TestLiteLLMTargetInvokerAdapter:
         assert result.output == "Order dispatched."
         assert result.trace is not None
         step = result.trace.steps[0]
-        assert (step.kind, step.started_at, step.finished_at) == (TraceStepKind.MODEL, NOW, NOW)
+        assert step.kind is TraceStepKind.MODEL
+        assert step.started_at == NOW
+        assert step.finished_at == NOW
         assert step.input is not None and step.output is not None
         assert json.loads(step.input) == {
             "model": "openai/gpt-4.1-mini",

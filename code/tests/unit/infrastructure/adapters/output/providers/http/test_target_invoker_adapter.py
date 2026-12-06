@@ -34,21 +34,21 @@ class TestHttpTraceEnvelope:
         assert invocation.trace.steps[0].name == "get_order"
 
     def test_when_runtime_trace_metadata_is_not_a_string_map_expect_error(self) -> None:
+        envelope = {
+            "output": "Order dispatched.",
+            "trace": {
+                "steps": [
+                    {
+                        "kind": "TOOL",
+                        "input": None,
+                        "output": None,
+                        "startedAt": NOW.isoformat(),
+                        "finishedAt": NOW.isoformat(),
+                        "metadata": {"retry": 1},
+                    }
+                ]
+            },
+        }
+
         with pytest.raises(RuntimeError, match="metadata"):
-            _invocation_from_http_envelope(
-                {
-                    "output": "Order dispatched.",
-                    "trace": {
-                        "steps": [
-                            {
-                                "kind": "TOOL",
-                                "input": None,
-                                "output": None,
-                                "startedAt": NOW.isoformat(),
-                                "finishedAt": NOW.isoformat(),
-                                "metadata": {"retry": 1},
-                            }
-                        ]
-                    },
-                }
-            )
+            _invocation_from_http_envelope(envelope)

@@ -38,9 +38,11 @@ class StubAsyncClient:
 
 class TestLiteLLMAvailabilityAdapter:
     async def test_when_catalogue_contains_judge_expect_available(self, monkeypatch) -> None:
-        StubAsyncClient.requests = []
-        StubAsyncClient.response = httpx.Response(
-            200, json={"data": [{"id": "openai/gpt-4.1-mini"}]}
+        monkeypatch.setattr(StubAsyncClient, "requests", [])
+        monkeypatch.setattr(
+            StubAsyncClient,
+            "response",
+            httpx.Response(200, json={"data": [{"id": "openai/gpt-4.1-mini"}]}),
         )
         monkeypatch.setattr(
             "evalscore.infrastructure.adapters.output.providers.litellm.availability_adapter.httpx.AsyncClient",
@@ -59,8 +61,12 @@ class TestLiteLLMAvailabilityAdapter:
         ]
 
     async def test_when_catalogue_omits_model_expect_unavailable(self, monkeypatch) -> None:
-        StubAsyncClient.requests = []
-        StubAsyncClient.response = httpx.Response(200, json={"data": [{"id": "openai/gpt-4o"}]})
+        monkeypatch.setattr(StubAsyncClient, "requests", [])
+        monkeypatch.setattr(
+            StubAsyncClient,
+            "response",
+            httpx.Response(200, json={"data": [{"id": "openai/gpt-4o"}]}),
+        )
         monkeypatch.setattr(
             "evalscore.infrastructure.adapters.output.providers.litellm.availability_adapter.httpx.AsyncClient",
             StubAsyncClient,
@@ -82,10 +88,14 @@ class TestLiteLLMAvailabilityAdapter:
     async def test_when_aillm_runtime_exposes_target_expect_both_models_available(
         self, monkeypatch
     ) -> None:
-        StubAsyncClient.requests = []
-        StubAsyncClient.response = httpx.Response(
-            200,
-            json={"data": [{"id": "openai/gpt-4.1-mini"}, {"id": "gemini-3.5-flash"}]},
+        monkeypatch.setattr(StubAsyncClient, "requests", [])
+        monkeypatch.setattr(
+            StubAsyncClient,
+            "response",
+            httpx.Response(
+                200,
+                json={"data": [{"id": "openai/gpt-4.1-mini"}, {"id": "gemini-3.5-flash"}]},
+            ),
         )
         monkeypatch.setattr(
             "evalscore.infrastructure.adapters.output.providers.litellm.availability_adapter.httpx.AsyncClient",

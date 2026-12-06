@@ -27,7 +27,8 @@ class TestReadPage:
         assert "count(" in count_statement
         assert "FROM avh_evalscore_v1.evaluations" in count_statement
         assert "ORDER BY" not in count_statement
-        assert "LIMIT" not in count_statement and "OFFSET" not in count_statement
+        assert "LIMIT" not in count_statement
+        assert "OFFSET" not in count_statement
         session.connection.assert_awaited_once_with(
             execution_options={"isolation_level": "REPEATABLE READ"}
         )

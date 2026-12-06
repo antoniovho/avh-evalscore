@@ -204,12 +204,7 @@ async def _await_cancellable[Result](
             operation_task.cancel()
             await asyncio.gather(operation_task, return_exceptions=True)
             return None
-        try:
-            result = await operation_task
-        except asyncio.CancelledError:
-            if cancellation.is_set():
-                return None
-            raise
+        result = await operation_task
         return None if cancellation.is_set() else result
     finally:
         if not cancellation_task.done():

@@ -95,61 +95,83 @@ class AillmRuntimeTargetInvokerAdapter(TargetInvokerPort):
                     )
 
                 messages.append(_aillm_history_message(message))
-                for call in calls:
-                    _raise_if_cancelled(cancellation)
-                    tool, tool_request = _aillm_tool_request(call, available_tools)
-                    tool_started_at = datetime.now(UTC)
-                    tool_response = await client.post(
-                        f"{str(profile.api_base).rstrip('/')}/mcp-rest/tools/call",
-                        json=tool_request,
-                        headers=headers,
-                    )
-                    tool_finished_at = datetime.now(UTC)
-                    _raise_if_cancelled(cancellation)
-                    tool_response.raise_for_status()
-                    tool_payload = tool_response.json()
-                    tool_content = _aillm_tool_content(tool_payload)
-                    steps.append(
-                        TraceStep(
-                            kind=TraceStepKind.TOOL,
-                            name=tool_request["name"],
-                            input=_trace_json(tool_request),
-                            output=_trace_json(tool_payload),
-                            started_at=tool_started_at,
-                            finished_at=tool_finished_at,
-                            metadata={"profile": evaluation.target.profile},
-                        )
-                    )
-                    call_id = call.get("id")
-                    if not isinstance(call_id, str) or not call_id:
-                        raise RuntimeError("AILLM Runtime returned a tool call without an id")
-                    messages.append(
-                        {"role": "tool", "tool_call_id": call_id, "content": tool_content}
-                    )
-                    discovered = _aillm_discovered_tools(
-                        tool_request["name"], tool_content, catalogue
-                    )
-                    if discovered:
-                        available_tools = discovered
-                        steps.append(
-                            TraceStep(
-                                kind=TraceStepKind.AGENT,
-                                name="available_tools_after_search",
-                                input=None,
-                                output=_trace_json(
-                                    {"tool_names": [tool["name"] for tool in discovered]}
-                                ),
-                                started_at=tool_finished_at,
-                                finished_at=tool_finished_at,
-                                metadata={"profile": evaluation.target.profile},
-                            )
-                        )
+                available_tools = await _aillm_invoke_tool_calls(
+                    client,
+                    profile,
+                    headers,
+                    evaluation.target.profile,
+                    calls,
+                    available_tools,
+                    catalogue,
+                    messages,
+                    steps,
+                    cancellation,
+                )
         raise RuntimeError("AILLM Runtime reached the configured maximum agent turns")
 
 
 def _raise_if_cancelled(cancellation: asyncio.Event) -> None:
     if cancellation.is_set():
         raise asyncio.CancelledError
+
+
+async def _aillm_invoke_tool_calls(
+    client: httpx.AsyncClient,
+    profile: AillmRuntimeProfile,
+    headers: dict[str, str],
+    profile_name: str,
+    calls: list[dict[str, object]],
+    available_tools: list[dict[str, object]],
+    catalogue: list[dict[str, object]],
+    messages: list[dict[str, object]],
+    steps: list[TraceStep],
+    cancellation: asyncio.Event,
+) -> list[dict[str, object]]:
+    """Invoke model-requested tools and update the conversation trace."""
+    for call in calls:
+        _raise_if_cancelled(cancellation)
+        _, tool_request = _aillm_tool_request(call, available_tools)
+        tool_started_at = datetime.now(UTC)
+        tool_response = await client.post(
+            f"{str(profile.api_base).rstrip('/')}/mcp-rest/tools/call",
+            json=tool_request,
+            headers=headers,
+        )
+        tool_finished_at = datetime.now(UTC)
+        _raise_if_cancelled(cancellation)
+        tool_response.raise_for_status()
+        tool_payload = tool_response.json()
+        tool_content = _aillm_tool_content(tool_payload)
+        steps.append(
+            TraceStep(
+                kind=TraceStepKind.TOOL,
+                name=tool_request["name"],
+                input=_trace_json(tool_request),
+                output=_trace_json(tool_payload),
+                started_at=tool_started_at,
+                finished_at=tool_finished_at,
+                metadata={"profile": profile_name},
+            )
+        )
+        call_id = call.get("id")
+        if not isinstance(call_id, str) or not call_id:
+            raise RuntimeError("AILLM Runtime returned a tool call without an id")
+        messages.append({"role": "tool", "tool_call_id": call_id, "content": tool_content})
+        discovered = _aillm_discovered_tools(tool_request["name"], tool_content, catalogue)
+        if discovered:
+            available_tools = discovered
+            steps.append(
+                TraceStep(
+                    kind=TraceStepKind.AGENT,
+                    name="available_tools_after_search",
+                    input=None,
+                    output=_trace_json({"tool_names": [tool["name"] for tool in discovered]}),
+                    started_at=tool_finished_at,
+                    finished_at=tool_finished_at,
+                    metadata={"profile": profile_name},
+                )
+            )
+    return available_tools
 
 
 async def _aillm_list_tools(
