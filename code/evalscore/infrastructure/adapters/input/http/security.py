@@ -134,9 +134,8 @@ class MockJwtAuthenticator:
     def __init__(self, subject: str) -> None:
         self._subject = subject
 
-    async def authenticate(  # NOSONAR: required by the asynchronous Authenticator protocol.
-        self, authorization: str | None
-    ) -> AuthenticatedPrincipal:
+    # This implementation must satisfy the asynchronous Authenticator protocol.
+    async def authenticate(self, authorization: str | None) -> AuthenticatedPrincipal:  # NOSONAR
         """Require bearer syntax while returning the configured local identity."""
         JwtAuthenticator._extract_bearer_token(authorization)
         return AuthenticatedPrincipal(subject=self._subject, claims={"sub": self._subject})

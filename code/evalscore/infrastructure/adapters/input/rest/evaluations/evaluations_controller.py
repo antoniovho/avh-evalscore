@@ -59,12 +59,12 @@ class EvaluationsController(BaseEvaluationsApi):
         evaluation = await self._create.execute(command)
         return EvaluationRestMapper.to_evaluation(evaluation)
 
-    async def get_evaluation(self, evaluationId: UUID):  # NOSONAR: generated OpenAPI interface.
+    async def get_evaluation(self, evaluationId: UUID):  # NOSONAR
         return EvaluationRestMapper.to_evaluation(await self._get.execute(evaluationId))
 
     async def update_evaluation(
         self,
-        evaluationId: UUID,  # NOSONAR: generated OpenAPI interface.
+        evaluationId: UUID,  # NOSONAR
         update_evaluation_request: UpdateEvaluationRequest,
     ):
         current = await self._get.execute(evaluationId)
@@ -76,7 +76,7 @@ class EvaluationsController(BaseEvaluationsApi):
 
     async def list_evaluation_cases(
         self,
-        evaluationId,  # NOSONAR: generated OpenAPI interface.
+        evaluationId,  # NOSONAR
         offset,
         limit,
         order,
@@ -91,7 +91,7 @@ class EvaluationsController(BaseEvaluationsApi):
 
     async def create_evaluation_case(
         self,
-        evaluationId: UUID,  # NOSONAR: generated OpenAPI interface.
+        evaluationId: UUID,  # NOSONAR
         create_evaluation_case_request: CreateEvaluationCaseRequest,
     ):
         command = EvaluationRestMapper.to_create_case_command(
@@ -102,8 +102,8 @@ class EvaluationsController(BaseEvaluationsApi):
 
     async def get_evaluation_case(
         self,
-        evaluationId: UUID,  # NOSONAR: generated OpenAPI interface.
-        caseId: UUID,  # NOSONAR: generated OpenAPI interface.
+        evaluationId: UUID,  # NOSONAR
+        caseId: UUID,  # NOSONAR
     ):
         return EvaluationRestMapper.to_evaluation_case(
             await self._get_case.execute(evaluationId, caseId)
@@ -111,8 +111,8 @@ class EvaluationsController(BaseEvaluationsApi):
 
     async def update_evaluation_case(
         self,
-        evaluationId: UUID,  # NOSONAR: generated OpenAPI interface.
-        caseId: UUID,  # NOSONAR: generated OpenAPI interface.
+        evaluationId: UUID,  # NOSONAR
+        caseId: UUID,  # NOSONAR
         create_evaluation_case_request: CreateEvaluationCaseRequest,
     ):
         command = EvaluationRestMapper.to_update_case_command(create_evaluation_case_request)
