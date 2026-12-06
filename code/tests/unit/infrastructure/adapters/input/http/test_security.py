@@ -185,9 +185,7 @@ class TestJwtAuthenticator:
         self, settings: AuthSettings, monkeypatch
     ) -> None:
         authenticator = JwtAuthenticator(settings)
-        authenticator._get_jwks = AsyncMock(
-            return_value={"keys": [{"kid": "key-1", "kty": "RSA"}]}
-        )
+        authenticator._get_jwks = AsyncMock(return_value={"keys": [{"kid": "key-1", "kty": "RSA"}]})
         monkeypatch.setattr(security, "get_default_algorithms", lambda: {})
 
         with pytest.raises(AuthenticationError, match="invalid signing key"):
