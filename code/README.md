@@ -21,16 +21,75 @@ Domain models are grouped by Evalscore functionality:
 The Opyoid composition module remains at `domain/domain_module.py`; application
 ports and use cases stay outside the pure model.
 
+The application layer follows the same functional grouping:
+
+- `application/commands/evaluations.py`: immutable creation and update inputs.
+- `application/queries/evaluations.py` and `application/queries/evaluation_runs.py`:
+  immutable `List*Query` inputs, sort enums, and typed page outputs.
+- `application/ports/input/evaluations/` and
+  `application/ports/input/evaluation_runs/`: one inbound `...Port` protocol per
+  file, implemented by the corresponding application use case.
+- `application/ports/output/persistence/evaluations/evaluation_repository_port.py` and
+  `application/ports/output/persistence/evaluation_runs/evaluation_run_repository_port.py`:
+  one cohesive repository contract per feature, retaining its related methods.
+- `application/ports/output/providers/` and `application/ports/output/system/`:
+  one outbound protocol per file for provider integrations, the clock, and
+  identifier generation. Infrastructure adapters implement these contracts.
+- `application/use_cases/evaluations/` and `application/use_cases/evaluation_runs/`:
+  one implementation per file, with explicit dependency injection.
+
+Ports remain in the application layer and are imported from their defining
+modules, without package-level re-exports. Separating files does not mean
+splitting cohesive repository contracts into one interface per operation.
+
+REST mappers build commands and query objects, including HTTP enum conversion
+and pagination defaults. Controllers only map inputs, delegate to application
+ports, and map responses. All five list use cases retain ownership/existence
+checks and query validation, then delegate their typed query to a paginated
+persistence port. PostgreSQL applies filters, whitelisted ordering, counts, and
+`OFFSET/LIMIT` before records are mapped to domain objects. Count and page reads
+share a short `REPEATABLE READ` transaction so concurrent writes cannot produce
+an inconsistent total. Stable tie ordering, null-date fallbacks, inclusive score
+bounds, and historical case-snapshot membership are preserved.
+
+Evaluation name filtering uses PostgreSQL `ILIKE` on the original `name`, treating
+SQL wildcard characters literally. As in the reference project's repositories,
+name ordering uses the mapped column directly and follows the database collation;
+creation time and identifier retain stable tie ordering. No derived name column
+is stored. Filtering follows PostgreSQL's locale rules, not Python's `str.casefold()`
+equivalences.
+
+Unpaged case/result reads remain available where scheduling, processing, and
+retrieving a complete run require them; public collection queries never use
+those reads to paginate in memory.
+Simple identifier-only operations do not require artificial command/query
+wrappers. `application/services/availability.py` contains availability values, not an
+application service. No application listing helpers or pass-through services
+are needed.
+
+Deterministic trajectory matching lives in
+`domain/model/evaluation_runs/trajectory_checker.py`. The processing use case
+orchestrates providers and persistence, then applies this pure domain rule.
+Ordered expectations consume distinct trace steps as a subsequence; unordered
+expectations check presence. Forbidden steps fail either mode, and a missing
+trace is an explicit failed check.
+
 Domain failures inherit from `DomainException` and expose a stable `code`, an
 `origin`, a safe `error_description`, and optional `provider_name` metadata.
 Provider metadata is separate from the exception message and is not included
 in HTTP problem responses. The `DomainError` catalog in
 `domain/model/exceptions/error_codes_enum.py` defines codes and default messages;
-`error_origin_enum.py` defines `USER`, `INTERNAL`, and `PROVIDER`. Existing
+missing-entity errors build contextual messages from the entity name,
+identifier, and optional scope instead of accepting a preformatted description.
+Invalid run transitions similarly build their message from the current and
+target statuses, including attempts to cancel terminal runs.
+`error_origin_enum.py` defines `USER`, `INTERNAL`, and `PROVIDER`. Domain
 validation, missing-entity, and run-transition failures are user-origin errors;
 unavailable evaluation providers are provider-origin errors. Custom descriptions
-remain the exception message. This classification stays inside the domain:
-HTTP problem bodies and their existing 400/404/409 status mapping are unchanged.
+remain the exception message. The REST mapper translates validation errors to
+422, missing entities to 404, run-transition conflicts to 409, provider failures
+to 502, and internal failures to 500. Only user-origin descriptions are exposed
+to clients; provider and internal failures receive generic details.
 
 DeepEval is the evaluation engine. It exposes `G_EVAL`, `ANSWER_RELEVANCY`,
 and `TOXICITY`. `G_EVAL` requires explicit `criteria`; the other metrics use
@@ -63,8 +122,9 @@ only from `PROVIDERS_AILLM_RUNTIME_PROFILES`.
 
 The public application mounts the generated `avh_evalscore_server` routers.
 `EvaluationsController` and `EvaluationRunsController` implement their base
-interfaces and delegate only to application ports; `EvaluationRestMapper` is
-the explicit boundary between generated transport types and domain values.
+interfaces and delegate only to application ports. `EvaluationRestMapper` and
+`EvaluationRunRestMapper` explicitly map their respective generated transport
+types to application inputs and domain values.
 The generated routers are mounted directly with FastAPI `include_router`.
 The generated `RootModel` types handle `oneOf` request and response JSON
 without exposing wrapper metadata, while native validation preserves omitted
@@ -72,8 +132,44 @@ fields in partial updates.
 
 REST exception handling lives in
 `infrastructure/adapters/input/rest/exceptions/`: `exception_handler.py` registers
-the domain and request-validation handlers, and `exception_mapper.py` builds
-their HTTP problem responses. The application factory only registers them.
+domain, request-validation, and unexpected-exception handlers. The mapper builds
+`application/problem+json` responses using the generated `ErrorDetails` model,
+problem types, and opaque occurrence URNs. Domain and request-validation logs
+include that occurrence identifier; unexpected failures log their traceback
+server-side and return a generic 500 response. Request-validation failures remain
+422 and never reflect raw input values. The application factory only registers
+the handlers.
+
+Infrastructure adapters follow the functional grouping without mixing input
+and output boundaries:
+
+- `infrastructure/adapters/input/rest/evaluations/`: evaluation and case
+  controllers and transport mapping.
+- `infrastructure/adapters/input/rest/evaluation_runs/`: run and result
+  controllers and transport mapping.
+- `infrastructure/adapters/input/rest/traces/`: shared trace and step-expectation
+  serialization.
+- `infrastructure/adapters/input/rest/common/`: generic incoming enum/order
+  conversion. Exception handling remains transverse in
+  `rest/exceptions/`, rather than belonging to either feature.
+- `infrastructure/adapters/output/persistence/evaluations/` and
+  `infrastructure/adapters/output/persistence/evaluation_runs/`: each feature's
+  `evaluation_repository.py` or `evaluation_run_repository.py` and persistence
+  mapper. Repository implementations retain their `Postgres...Repository` names.
+  Shared trace/value mapping lives in `persistence/common/`.
+- `infrastructure/adapters/output/providers/`: integrations grouped into
+  `litellm/`, `http/`, `aillm_runtime/`, and `deepeval/`. Integration classes use the
+  `Adapter` suffix and their modules use `_adapter.py`, such as
+  `LiteLLMTargetInvokerAdapter` in `litellm/target_invoker_adapter.py`. The
+  `ProviderTargetInvokerResolverAdapter` in `target_invoker_resolver_adapter.py`
+  selects between integrations; `providers/common/` holds shared configuration,
+  message preparation, and trace sanitization. Helpers, mappers, ORM models,
+  configuration, and system services keep names describing their own roles.
+
+Persistence `models.py` and `database.py` remain shared: ORM table registration,
+relationships, and session configuration belong to the same database boundary.
+Opyoid bindings and bootstrap reference the concrete functional modules.
+Unit tests mirror these adapter packages.
 
 A background worker runs in the ASGI process and claims scheduled evaluation
 runs from PostgreSQL.
@@ -115,7 +211,11 @@ uv run uvicorn evalscore.main:create_application --factory --host 127.0.0.1 --po
 The service exposes its command routes under `/v1`. Its interactive OpenAPI
 documentation is available at <http://127.0.0.1:8080/docs> and ReDoc at
 <http://127.0.0.1:8080/redoc>. Every API request requires a bearer token
-accepted by the configured JWT issuer, audience, and JWKS endpoint.
+accepted by the configured JWT issuer, audience, and JWKS endpoint. For local
+development without an OIDC provider, set `AUTH_MOCK_ENABLED=true`: bearer
+syntax is still required, but the token is not verified and requests use
+`AUTH_MOCK_SUBJECT` (default: `local-user`). Never enable this mode outside
+local development.
 
 `PROVIDERS_LITELLM_PROFILES`, `PROVIDERS_HTTP_TARGET_PROFILES`, and
 `PROVIDERS_AILLM_RUNTIME_PROFILES` are JSON maps. See `.env.example` for their
@@ -136,7 +236,7 @@ uv lock
 uv sync --extra dev
 ```
 
-The handwritten REST controllers and transport/domain mapper belong under
+The handwritten REST controllers and transport/domain mappers belong under
 `evalscore/infrastructure/adapters/input/rest/`; they consume the regenerated
 API base interfaces.
 
@@ -184,8 +284,8 @@ required-field validation, and HTTP error handlers can be run with:
 
 ```bash
 uv run mutmut run --max-children 2 \
-  'evalscore.infrastructure.adapters.input.rest.evaluation_mapper.*to_evaluation__mutmut_*' \
-  'evalscore.infrastructure.adapters.input.rest.evaluation_mapper.*x__required__mutmut_*' \
+  'evalscore.infrastructure.adapters.input.rest.evaluations.evaluation_mapper.*to_evaluation__mutmut_*' \
+  'evalscore.infrastructure.adapters.input.rest.evaluations.evaluation_mapper.*x__required__mutmut_*' \
   'evalscore.infrastructure.adapters.input.rest.exceptions.exception_handler.*' \
   'evalscore.infrastructure.adapters.input.rest.exceptions.exception_mapper.*'
 ```

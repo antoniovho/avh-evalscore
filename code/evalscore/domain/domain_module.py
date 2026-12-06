@@ -1,0 +1,127 @@
+"""Opyoid bindings for Evalscore's inbound application ports.
+
+Ports deliberately remain in ``application/ports``. This module follows the
+reference project's composition layout without moving that public boundary.
+"""
+
+from opyoid import Module
+
+from evalscore.application.ports.input.evaluation_runs.cancel_evaluation_run_port import (
+    CancelEvaluationRunPort,
+)
+from evalscore.application.ports.input.evaluation_runs.get_evaluation_run_port import (
+    GetEvaluationRunPort,
+)
+from evalscore.application.ports.input.evaluation_runs.list_evaluation_case_runs_port import (
+    ListEvaluationCaseRunsPort,
+)
+from evalscore.application.ports.input.evaluation_runs.list_evaluation_run_results_port import (
+    ListEvaluationRunResultsPort,
+)
+from evalscore.application.ports.input.evaluation_runs.list_evaluation_runs_port import (
+    ListEvaluationRunsPort,
+)
+from evalscore.application.ports.input.evaluation_runs.process_next_evaluation_run_port import (
+    ProcessNextEvaluationRunPort,
+)
+from evalscore.application.ports.input.evaluation_runs.schedule_evaluation_case_run_port import (
+    ScheduleEvaluationCaseRunPort,
+)
+from evalscore.application.ports.input.evaluation_runs.schedule_evaluation_run_port import (
+    ScheduleEvaluationRunPort,
+)
+from evalscore.application.ports.input.evaluations.create_evaluation_case_port import (
+    CreateEvaluationCasePort,
+)
+from evalscore.application.ports.input.evaluations.create_evaluation_port import (
+    CreateEvaluationPort,
+)
+from evalscore.application.ports.input.evaluations.get_evaluation_case_port import (
+    GetEvaluationCasePort,
+)
+from evalscore.application.ports.input.evaluations.get_evaluation_port import GetEvaluationPort
+from evalscore.application.ports.input.evaluations.list_evaluation_cases_port import (
+    ListEvaluationCasesPort,
+)
+from evalscore.application.ports.input.evaluations.list_evaluations_port import ListEvaluationsPort
+from evalscore.application.ports.input.evaluations.update_evaluation_case_port import (
+    UpdateEvaluationCasePort,
+)
+from evalscore.application.ports.input.evaluations.update_evaluation_port import (
+    UpdateEvaluationPort,
+)
+from evalscore.application.use_cases.evaluation_runs.cancel_evaluation_run_use_case import (
+    CancelEvaluationRunUseCase,
+)
+from evalscore.application.use_cases.evaluation_runs.get_evaluation_run_use_case import (
+    GetEvaluationRunUseCase,
+)
+from evalscore.application.use_cases.evaluation_runs.list_evaluation_case_runs_use_case import (
+    ListEvaluationCaseRunsUseCase,
+)
+from evalscore.application.use_cases.evaluation_runs.list_evaluation_run_results_use_case import (
+    ListEvaluationRunResultsUseCase,
+)
+from evalscore.application.use_cases.evaluation_runs.list_evaluation_runs_use_case import (
+    ListEvaluationRunsUseCase,
+)
+from evalscore.application.use_cases.evaluation_runs.process_next_evaluation_run_use_case import (
+    ProcessNextEvaluationRunUseCase,
+)
+from evalscore.application.use_cases.evaluation_runs.schedule_evaluation_case_run_use_case import (
+    ScheduleEvaluationCaseRunUseCase,
+)
+from evalscore.application.use_cases.evaluation_runs.schedule_evaluation_run_use_case import (
+    ScheduleEvaluationRunUseCase,
+)
+from evalscore.application.use_cases.evaluations.create_evaluation_case_use_case import (
+    CreateEvaluationCaseUseCase,
+)
+from evalscore.application.use_cases.evaluations.create_evaluation_use_case import (
+    CreateEvaluationUseCase,
+)
+from evalscore.application.use_cases.evaluations.get_evaluation_case_use_case import (
+    GetEvaluationCaseUseCase,
+)
+from evalscore.application.use_cases.evaluations.get_evaluation_use_case import GetEvaluationUseCase
+from evalscore.application.use_cases.evaluations.list_evaluation_cases_use_case import (
+    ListEvaluationCasesUseCase,
+)
+from evalscore.application.use_cases.evaluations.list_evaluations_use_case import (
+    ListEvaluationsUseCase,
+)
+from evalscore.application.use_cases.evaluations.update_evaluation_case_use_case import (
+    UpdateEvaluationCaseUseCase,
+)
+from evalscore.application.use_cases.evaluations.update_evaluation_use_case import (
+    UpdateEvaluationUseCase,
+)
+
+
+class EvaluationModule(Module):
+    """Bind evaluation authoring and execution ports to their use cases."""
+
+    def configure(self) -> None:
+        self.bind(CreateEvaluationPort, to_class=CreateEvaluationUseCase)
+        self.bind(CreateEvaluationCasePort, to_class=CreateEvaluationCaseUseCase)
+        self.bind(GetEvaluationPort, to_class=GetEvaluationUseCase)
+        self.bind(ListEvaluationsPort, to_class=ListEvaluationsUseCase)
+        self.bind(UpdateEvaluationPort, to_class=UpdateEvaluationUseCase)
+        self.bind(GetEvaluationCasePort, to_class=GetEvaluationCaseUseCase)
+        self.bind(ListEvaluationCasesPort, to_class=ListEvaluationCasesUseCase)
+        self.bind(UpdateEvaluationCasePort, to_class=UpdateEvaluationCaseUseCase)
+        self.bind(ScheduleEvaluationRunPort, to_class=ScheduleEvaluationRunUseCase)
+        self.bind(ScheduleEvaluationCaseRunPort, to_class=ScheduleEvaluationCaseRunUseCase)
+        self.bind(ProcessNextEvaluationRunPort, to_class=ProcessNextEvaluationRunUseCase)
+        self.bind(GetEvaluationRunPort, to_class=GetEvaluationRunUseCase)
+        self.bind(ListEvaluationRunsPort, to_class=ListEvaluationRunsUseCase)
+        self.bind(ListEvaluationCaseRunsPort, to_class=ListEvaluationCaseRunsUseCase)
+        self.bind(CancelEvaluationRunPort, to_class=CancelEvaluationRunUseCase)
+        self.bind(ListEvaluationRunResultsPort, to_class=ListEvaluationRunResultsUseCase)
+
+
+class DomainModule(Module):
+    """Root module for Evalscore's domain/application behaviour."""
+
+    def configure(self) -> None:
+        self.install(EvaluationModule)
