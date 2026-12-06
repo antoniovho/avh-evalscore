@@ -1,0 +1,101 @@
+"""Map REST failures to client-safe RFC 7807 responses."""
+
+from http import HTTPStatus
+from uuid import uuid4
+
+from avh_evalscore_server.models.error_details import ErrorDetails
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+from evalscore.domain.model.exceptions.domain_exception import DomainException
+from evalscore.domain.model.exceptions.entity_not_found_error import EntityNotFoundError
+from evalscore.domain.model.exceptions.error_origin_enum import ErrorOrigin
+from evalscore.domain.model.exceptions.evaluation_configuration_unavailable_error import (
+    EvaluationConfigurationUnavailableError,
+)
+from evalscore.domain.model.exceptions.invalid_run_transition_error import InvalidRunTransitionError
+from evalscore.domain.model.exceptions.validation_error import ValidationError
+
+_GENERIC_SERVER_ERROR_DETAIL = "An unexpected server error occurred."
+_GENERIC_PROVIDER_ERROR_DETAIL = "A dependent service error occurred."
+
+_EXCEPTION_STATUS_MAP: dict[type[DomainException], HTTPStatus] = {
+    EntityNotFoundError: HTTPStatus.NOT_FOUND,
+    InvalidRunTransitionError: HTTPStatus.CONFLICT,
+    ValidationError: HTTPStatus.UNPROCESSABLE_ENTITY,
+    EvaluationConfigurationUnavailableError: HTTPStatus.BAD_GATEWAY,
+}
+
+_ORIGIN_STATUS_MAP: dict[ErrorOrigin, HTTPStatus] = {
+    ErrorOrigin.USER: HTTPStatus.UNPROCESSABLE_ENTITY,
+    ErrorOrigin.INTERNAL: HTTPStatus.INTERNAL_SERVER_ERROR,
+    ErrorOrigin.PROVIDER: HTTPStatus.BAD_GATEWAY,
+}
+
+
+def problem_instance(request: Request) -> str:
+    """Return an opaque identifier shared by the response and server logs."""
+    instance = getattr(request.state, "problem_instance", None)
+    if instance is None:
+        instance = f"urn:uuid:{uuid4()}"
+        request.state.problem_instance = instance
+    return instance
+
+
+def build_problem_response(
+    request: Request,
+    http_status: int,
+    title: str,
+    detail: str,
+    problem_type: str = "about:blank",
+) -> JSONResponse:
+    """Build a contract-compliant RFC 7807 response."""
+    error_details = ErrorDetails(
+        type=problem_type,
+        status=http_status,
+        title=title,
+        detail=detail,
+        instance=problem_instance(request),
+    )
+    return JSONResponse(
+        status_code=http_status,
+        content=error_details.model_dump(by_alias=True),
+        media_type="application/problem+json",
+    )
+
+
+class ExceptionMapper:
+    """Map expected domain failures to client-safe problem responses."""
+
+    @staticmethod
+    def domain_to_problem_response(request: Request, error: DomainException) -> JSONResponse:
+        """Map an expected domain failure to its HTTP problem response."""
+        status = _EXCEPTION_STATUS_MAP.get(type(error), _ORIGIN_STATUS_MAP[error.origin])
+        return build_problem_response(
+            request,
+            status,
+            status.phrase,
+            ExceptionMapper._safe_detail(error),
+            problem_type=f"/problems/{error.code.lower().replace('_', '-')}",
+        )
+
+    @staticmethod
+    def request_validation_to_problem_response(request: Request) -> JSONResponse:
+        """Map request validation failures without reflecting input values."""
+        status = HTTPStatus.UNPROCESSABLE_ENTITY
+        return build_problem_response(
+            request,
+            status,
+            status.phrase,
+            "The request body or parameters are invalid.",
+            problem_type="/problems/request-validation",
+        )
+
+    @staticmethod
+    def _safe_detail(error: DomainException) -> str:
+        """Avoid exposing provider or internal failure details to clients."""
+        if error.origin is ErrorOrigin.USER:
+            return error.error_description
+        if error.origin is ErrorOrigin.PROVIDER:
+            return _GENERIC_PROVIDER_ERROR_DETAIL
+        return _GENERIC_SERVER_ERROR_DETAIL

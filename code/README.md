@@ -5,14 +5,98 @@ them asynchronously. The source OpenAPI contract is maintained in the
 [`antoniovho/app-devtools`](https://github.com/antoniovho/app-devtools)
 repository, under `apis/avh-evalscore/rest`.
 
-The architecture keeps pure domain models in `domain/`, input and output ports
+The architecture keeps pure domain models in `domain/model/`, input and output ports
 in `application/ports/`, use-case implementations in `application/use_cases/`,
 and integrations in `infrastructure/adapters/`. No company framework is used.
 
-DeepEval is the evaluation engine. It currently exposes its `G_EVAL` metric,
-configured with an LLM-as-a-judge model. The selected judge is supplied through
-DeepEval's LiteLLM integration, so it can be an OpenAI, Anthropic, Gemini,
-Azure, local, or LiteLLM Proxy model.
+Domain models are grouped by Evalscore functionality:
+
+- `domain/model/evaluations/`: evaluation definitions, target/judge configuration,
+  cases, and trajectory expectations.
+- `domain/model/evaluation_runs/`: evaluation runs, their lifecycle, results,
+  and trajectory checks.
+- `domain/model/traces/`: provider-neutral execution traces and invocation results.
+- `domain/model/exceptions/`: one exception per file, with direct module imports.
+
+The Opyoid composition module remains at `domain/domain_module.py`; application
+ports and use cases stay outside the pure model.
+
+The application layer follows the same functional grouping:
+
+- `application/commands/evaluations.py`: immutable creation and update inputs.
+- `application/queries/evaluations.py` and `application/queries/evaluation_runs.py`:
+  immutable `List*Query` inputs, sort enums, and typed page outputs.
+- `application/ports/input/evaluations/` and
+  `application/ports/input/evaluation_runs/`: one inbound `...Port` protocol per
+  file, implemented by the corresponding application use case.
+- `application/ports/output/persistence/evaluations/evaluation_repository_port.py` and
+  `application/ports/output/persistence/evaluation_runs/evaluation_run_repository_port.py`:
+  one cohesive repository contract per feature, retaining its related methods.
+- `application/ports/output/providers/` and `application/ports/output/system/`:
+  one outbound protocol per file for provider integrations, the clock, and
+  identifier generation. Infrastructure adapters implement these contracts.
+- `application/use_cases/evaluations/` and `application/use_cases/evaluation_runs/`:
+  one implementation per file, with explicit dependency injection.
+
+Ports remain in the application layer and are imported from their defining
+modules, without package-level re-exports. Separating files does not mean
+splitting cohesive repository contracts into one interface per operation.
+
+REST mappers build commands and query objects, including HTTP enum conversion
+and pagination defaults. Controllers only map inputs, delegate to application
+ports, and map responses. All five list use cases retain ownership/existence
+checks and query validation, then delegate their typed query to a paginated
+persistence port. PostgreSQL applies filters, whitelisted ordering, counts, and
+`OFFSET/LIMIT` before records are mapped to domain objects. Count and page reads
+share a short `REPEATABLE READ` transaction so concurrent writes cannot produce
+an inconsistent total. Stable tie ordering, null-date fallbacks, inclusive score
+bounds, and historical case-snapshot membership are preserved.
+
+Evaluation name filtering uses PostgreSQL `ILIKE` on the original `name`, treating
+SQL wildcard characters literally. As in the reference project's repositories,
+name ordering uses the mapped column directly and follows the database collation;
+creation time and identifier retain stable tie ordering. No derived name column
+is stored. Filtering follows PostgreSQL's locale rules, not Python's `str.casefold()`
+equivalences.
+
+Unpaged case/result reads remain available where scheduling, processing, and
+retrieving a complete run require them; public collection queries never use
+those reads to paginate in memory.
+Simple identifier-only operations do not require artificial command/query
+wrappers. `application/services/availability.py` contains availability values, not an
+application service. No application listing helpers or pass-through services
+are needed.
+
+Deterministic trajectory matching lives in
+`domain/model/evaluation_runs/trajectory_checker.py`. The processing use case
+orchestrates providers and persistence, then applies this pure domain rule.
+Ordered expectations consume distinct trace steps as a subsequence; unordered
+expectations check presence. Forbidden steps fail either mode, and a missing
+trace is an explicit failed check.
+
+Domain failures inherit from `DomainException` and expose a stable `code`, an
+`origin`, a safe `error_description`, and optional `provider_name` metadata.
+Provider metadata is separate from the exception message and is not included
+in HTTP problem responses. The `DomainError` catalog in
+`domain/model/exceptions/error_codes_enum.py` defines codes and default messages;
+missing-entity errors build contextual messages from the entity name,
+identifier, and optional scope instead of accepting a preformatted description.
+Invalid run transitions similarly build their message from the current and
+target statuses, including attempts to cancel terminal runs.
+`error_origin_enum.py` defines `USER`, `INTERNAL`, and `PROVIDER`. Domain
+validation, missing-entity, and run-transition failures are user-origin errors;
+unavailable evaluation providers are provider-origin errors. Custom descriptions
+remain the exception message. The REST mapper translates validation errors to
+422, missing entities to 404, run-transition conflicts to 409, provider failures
+to 502, and internal failures to 500. Only user-origin descriptions are exposed
+to clients; provider and internal failures receive generic details.
+
+DeepEval is the evaluation engine. It exposes `G_EVAL`, `ANSWER_RELEVANCY`,
+and `TOXICITY`. `G_EVAL` requires explicit `criteria`; the other metrics use
+DeepEval's built-in rubric. The selected judge is supplied through DeepEval's
+LiteLLM integration, so it can be an OpenAI, Anthropic, Gemini, Azure, local,
+or LiteLLM Proxy model. Evalscore persists a sanitized `judgeTrace` alongside
+the result whenever the judge invokes the model, making its score auditable.
 
 Provider profiles reference only runtime secrets. Evaluation definitions persist
 a profile name and model, never API keys or raw endpoints.
@@ -24,20 +108,71 @@ LiteLLM target, the selected target model. HTTP targets are reported as
 availability-unknown because their generic contract cannot expose an internal
 model catalogue.
 
-Every LiteLLM target invocation now persists a sanitized `MODEL` trace step:
+Every LiteLLM target invocation persists a sanitized `MODEL` trace step:
 the OpenAI-compatible request (`model` and `messages`) and normalized response
 (including any tool calls) are stored as evaluation evidence. HTTP targets can
 return their complete multi-step trace envelope, including `MODEL`, `TOOL`, and
 `AGENT` steps. This is the same request/response trace principle used by the
 local playground, but modelled as a provider-neutral domain artifact so that
 trajectory, tool-use, skills, and orchestration checks do not depend on a UI.
+An `AILLM_RUNTIME` target profile additionally performs the runtime's complete
+`tools/list → chat/completions → tools/call → chat/completions` loop and stores
+the resulting `AGENT`, `MODEL`, and `TOOL` evidence. Its virtual key is read
+only from `PROVIDERS_AILLM_RUNTIME_PROFILES`.
 
 The public application mounts the generated `avh_evalscore_server` routers.
 `EvaluationsController` and `EvaluationRunsController` implement their base
-interfaces and delegate only to application ports; `EvaluationRestMapper` is
-the explicit boundary between generated transport types and domain values. A
-background worker runs in the ASGI process and claims scheduled evaluation runs
-from PostgreSQL.
+interfaces and delegate only to application ports. `EvaluationRestMapper` and
+`EvaluationRunRestMapper` explicitly map their respective generated transport
+types to application inputs and domain values.
+The generated routers are mounted directly with FastAPI `include_router`.
+The generated `RootModel` types handle `oneOf` request and response JSON
+without exposing wrapper metadata, while native validation preserves omitted
+fields in partial updates.
+
+REST exception handling lives in
+`infrastructure/adapters/input/rest/exceptions/`: `exception_handler.py` registers
+domain, request-validation, and unexpected-exception handlers. The mapper builds
+`application/problem+json` responses using the generated `ErrorDetails` model,
+problem types, and opaque occurrence URNs. Domain and request-validation logs
+include that occurrence identifier; unexpected failures log their traceback
+server-side and return a generic 500 response. Request-validation failures remain
+422 and never reflect raw input values. The application factory only registers
+the handlers.
+
+Infrastructure adapters follow the functional grouping without mixing input
+and output boundaries:
+
+- `infrastructure/adapters/input/rest/evaluations/`: evaluation and case
+  controllers and transport mapping.
+- `infrastructure/adapters/input/rest/evaluation_runs/`: run and result
+  controllers and transport mapping.
+- `infrastructure/adapters/input/rest/traces/`: shared trace and step-expectation
+  serialization.
+- `infrastructure/adapters/input/rest/common/`: generic incoming enum/order
+  conversion. Exception handling remains transverse in
+  `rest/exceptions/`, rather than belonging to either feature.
+- `infrastructure/adapters/output/persistence/evaluations/` and
+  `infrastructure/adapters/output/persistence/evaluation_runs/`: each feature's
+  `evaluation_repository.py` or `evaluation_run_repository.py` and persistence
+  mapper. Repository implementations retain their `Postgres...Repository` names.
+  Shared trace/value mapping lives in `persistence/common/`.
+- `infrastructure/adapters/output/providers/`: integrations grouped into
+  `litellm/`, `http/`, `aillm_runtime/`, and `deepeval/`. Integration classes use the
+  `Adapter` suffix and their modules use `_adapter.py`, such as
+  `LiteLLMTargetInvokerAdapter` in `litellm/target_invoker_adapter.py`. The
+  `ProviderTargetInvokerResolverAdapter` in `target_invoker_resolver_adapter.py`
+  selects between integrations; `providers/common/` holds shared configuration,
+  message preparation, and trace sanitization. Helpers, mappers, ORM models,
+  configuration, and system services keep names describing their own roles.
+
+Persistence `models.py` and `database.py` remain shared: ORM table registration,
+relationships, and session configuration belong to the same database boundary.
+Opyoid bindings and bootstrap reference the concrete functional modules.
+Unit tests mirror these adapter packages.
+
+A background worker runs in the ASGI process and claims scheduled evaluation
+runs from PostgreSQL.
 
 ## Local setup
 
@@ -76,11 +211,16 @@ uv run uvicorn evalscore.main:create_application --factory --host 127.0.0.1 --po
 The service exposes its command routes under `/v1`. Its interactive OpenAPI
 documentation is available at <http://127.0.0.1:8080/docs> and ReDoc at
 <http://127.0.0.1:8080/redoc>. Every API request requires a bearer token
-accepted by the configured JWT issuer, audience, and JWKS endpoint.
+accepted by the configured JWT issuer, audience, and JWKS endpoint. For local
+development without an OIDC provider, set `AUTH_MOCK_ENABLED=true`: bearer
+syntax is still required, but the token is not verified and requests use
+`AUTH_MOCK_SUBJECT` (default: `local-user`). Never enable this mode outside
+local development.
 
-`PROVIDERS_LITELLM_PROFILES` and `PROVIDERS_HTTP_TARGET_PROFILES` are JSON maps.
-See `.env.example` for their shape; supply real credentials through the local
-environment or deployment secret store.
+`PROVIDERS_LITELLM_PROFILES`, `PROVIDERS_HTTP_TARGET_PROFILES`, and
+`PROVIDERS_AILLM_RUNTIME_PROFILES` are JSON maps. See `.env.example` for their
+shape; supply real credentials through the local environment or deployment
+secret store.
 
 ## Contract and generated server
 
@@ -96,9 +236,30 @@ uv lock
 uv sync --extra dev
 ```
 
-The handwritten REST controllers and transport/domain mapper belong under
+The handwritten REST controllers and transport/domain mappers belong under
 `evalscore/infrastructure/adapters/input/rest/`; they consume the regenerated
 API base interfaces.
+
+The pinned toolkit `0.2.0` includes native Pydantic v2 `RootModel` support
+for `oneOf` in its `python-fastapi-http` profile. No local toolkit override
+or request/response compatibility router is needed. After changing the toolkit
+dependency, run `uv sync --locked --extra dev` before generating so the installed
+version matches the lockfile.
+
+The generator uses `sourceFolder = "."` to keep the Python package at the
+generated project root. Unlike an empty string, this produces valid setuptools
+package-discovery paths and avoids an empty `egg_base` during packaging.
+Verify the generated package's source distribution and wheel with:
+
+```bash
+uv build generated/avh_evalscore_server
+```
+
+The pinned contract and generated server are `0.1.2`. The HTTP API accepts
+`AILLM_RUNTIME` targets with an explicit `profile` and `model`, as well as the
+`ANSWER_RELEVANCY` and `TOXICITY` metrics without `criteria`. `G_EVAL` still
+requires criteria. Execution results expose the persisted `judgeTrace`, both
+inside a run and through its results endpoint.
 
 ## Verification
 
@@ -111,5 +272,53 @@ make verify
 ```
 
 `make coverage` additionally produces terminal and XML coverage reports. The
-unit suite covers domain invariants, use cases, model availability checks, and
-the generated-transport boundary.
+unit suite covers domain invariants, use cases, model availability checks,
+Opyoid bindings, lazy bootstrap, configuration, session lifecycle, repository
+insert/update/read behavior, and the generated-transport boundary.
+
+Mutation testing is available through `make mutation`. It selects only unit
+tests and uses at most two worker processes. The development dependencies
+include `mutmut` 3.x and pin pytest to 8.x because the current mutation runner
+uses a pytest API removed in 9.x. A focused check of model-target serialization,
+required-field validation, and HTTP error handlers can be run with:
+
+```bash
+uv run mutmut run --max-children 2 \
+  'evalscore.infrastructure.adapters.input.rest.evaluations.evaluation_mapper.*to_evaluation__mutmut_*' \
+  'evalscore.infrastructure.adapters.input.rest.evaluations.evaluation_mapper.*x__required__mutmut_*' \
+  'evalscore.infrastructure.adapters.input.rest.exceptions.exception_handler.*' \
+  'evalscore.infrastructure.adapters.input.rest.exceptions.exception_mapper.*'
+```
+
+Focused mutation results do not represent the whole application's mutation
+coverage. Generated mutation workspaces are ignored under `mutants/`.
+
+Database integration tests are opt-in and refuse to run unless the configured
+database name ends in `_test`. Create a dedicated local database, then run:
+
+```bash
+cd resources/compose
+docker compose exec postgres createdb -U postgresqldba evalscore_test
+cd ../..
+export EVALSCORE_INTEGRATION_DATABASE_URL='postgresql+asyncpg://postgresqldba:admin@localhost:55435/evalscore_test'
+make integration
+```
+
+The integration fixture creates and removes `avh_evalscore_v1` inside that
+dedicated database for each test. Each scenario runs against both SQLAlchemy
+metadata and the versioned Compose initialization SQL. It never uses the
+development database named `evalscore`. The test database must be exclusive
+to this suite; do not run concurrent pytest processes against it.
+
+The integrations cover PostgreSQL constraints, immutable results, atomic
+concurrent run claims, and the complete HTTP lifecycle. HTTP tests start the
+real ASGI application's lifespan and worker, mount the generated FastAPI
+routers, and use real PostgreSQL repositories. They create an evaluation and
+trajectory case, execute a run, read results and traces, exercise pagination
+and partial updates, and cancel a running case execution. The lifecycle is
+verified with HTTP and LiteLLM targets and with AILLM Runtime targets using
+each built-in metric; run snapshots and `judgeTrace` are checked after
+persistence. Invalid configurations are rejected without creating an
+evaluation. JWT validation and
+external availability/target/judge adapters are replaced only in the tests;
+no LiteLLM, DeepEval, AILLM Runtime, or JWKS service is contacted.

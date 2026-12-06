@@ -14,11 +14,12 @@
 
 
 from __future__ import annotations
-from inspect import getfullargspec
-import json
-import pprint
-import re  # noqa: F401
 
+import pprint
+from typing import Any, ClassVar, ForwardRef, Union
+
+from pydantic import ConfigDict, RootModel, TypeAdapter, ValidationError, model_validator
+from pydantic_core import to_json
 
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, ValidationError, field_validator
@@ -26,141 +27,72 @@ from typing import Any, List, Optional
 from avh_evalscore_server.models.multi_turn_evaluation_case import MultiTurnEvaluationCase
 from avh_evalscore_server.models.single_turn_evaluation_case import SingleTurnEvaluationCase
 from avh_evalscore_server.models.trajectory_evaluation_case import TrajectoryEvaluationCase
-from typing import Union, Any, List, TYPE_CHECKING, Optional, Dict
-from typing_extensions import Literal
-from pydantic import StrictStr, Field
-try:
-    from typing import Self
-except ImportError:
-    from typing_extensions import Self
-
-EVALUATIONCASE_ONE_OF_SCHEMAS = ["MultiTurnEvaluationCase", "SingleTurnEvaluationCase", "TrajectoryEvaluationCase"]
-
-class EvaluationCase(BaseModel):
-    """
-    EvaluationCase
-    """
-    # data type: SingleTurnEvaluationCase
-    oneof_schema_1_validator: Optional[SingleTurnEvaluationCase] = None
-    # data type: MultiTurnEvaluationCase
-    oneof_schema_2_validator: Optional[MultiTurnEvaluationCase] = None
-    # data type: TrajectoryEvaluationCase
-    oneof_schema_3_validator: Optional[TrajectoryEvaluationCase] = None
-    actual_instance: Optional[Union[MultiTurnEvaluationCase, SingleTurnEvaluationCase, TrajectoryEvaluationCase]] = None
-    one_of_schemas: List[str] = Literal["MultiTurnEvaluationCase", "SingleTurnEvaluationCase", "TrajectoryEvaluationCase"]
-
-    model_config = {
-        "validate_assignment": True,
-        "protected_namespaces": (),
-    }
 
 
-    discriminator_value_class_map: Dict[str, str] = {
-    }
+class EvaluationCase(RootModel[Union["MultiTurnEvaluationCase", "SingleTurnEvaluationCase", "TrajectoryEvaluationCase"]]):
+    """EvaluationCase"""
 
-    def __init__(self, *args, **kwargs) -> None:
-        if args:
-            if len(args) > 1:
-                raise ValueError("If a position argument is used, only 1 is allowed to set `actual_instance`")
-            if kwargs:
-                raise ValueError("If a position argument is used, keyword arguments cannot be used.")
-            super().__init__(actual_instance=args[0])
-        else:
-            super().__init__(**kwargs)
+    model_config = ConfigDict(validate_assignment=True)
+    one_of_schemas: ClassVar[tuple[str, ...]] = ("MultiTurnEvaluationCase", "SingleTurnEvaluationCase", "TrajectoryEvaluationCase", )
 
-    @field_validator('actual_instance')
-    def actual_instance_must_validate_oneof(cls, v):
-        instance = EvaluationCase.model_construct()
-        error_messages = []
-        match = 0
-        # validate data type: SingleTurnEvaluationCase
-        if not isinstance(v, SingleTurnEvaluationCase):
-            error_messages.append(f"Error! Input type `{type(v)}` is not `SingleTurnEvaluationCase`")
-        else:
-            match += 1
-        # validate data type: MultiTurnEvaluationCase
-        if not isinstance(v, MultiTurnEvaluationCase):
-            error_messages.append(f"Error! Input type `{type(v)}` is not `MultiTurnEvaluationCase`")
-        else:
-            match += 1
-        # validate data type: TrajectoryEvaluationCase
-        if not isinstance(v, TrajectoryEvaluationCase):
-            error_messages.append(f"Error! Input type `{type(v)}` is not `TrajectoryEvaluationCase`")
-        else:
-            match += 1
-        if match > 1:
-            # more than 1 match
-            raise ValueError("Multiple matches found when setting `actual_instance` in EvaluationCase with oneOf schemas: MultiTurnEvaluationCase, SingleTurnEvaluationCase, TrajectoryEvaluationCase. Details: " + ", ".join(error_messages))
-        elif match == 0:
-            # no match
-            raise ValueError("No match found when setting `actual_instance` in EvaluationCase with oneOf schemas: MultiTurnEvaluationCase, SingleTurnEvaluationCase, TrajectoryEvaluationCase. Details: " + ", ".join(error_messages))
-        else:
-            return v
+    @model_validator(mode="before")
+    @classmethod
+    def validate_oneof(cls, value: Any) -> Any:
+        matches = []
+        for alternative in cls.one_of_schemas:
+            try:
+                adapter = TypeAdapter(ForwardRef(alternative))
+                strict = True if adapter.core_schema["type"] in {"int", "float", "str", "bool"} else None
+                matches.append(adapter.validate_python(value, strict=strict))
+            except ValidationError:
+                continue
+        if len(matches) != 1:
+            raise ValueError(f"Expected exactly one matching schema for {cls.__name__}; found {len(matches)}")
+        return matches[0]
+
+    @property
+    def actual_instance(self) -> Any:
+        return self.root
+
+    @actual_instance.setter
+    def actual_instance(self, value: Any) -> None:
+        self.root = value
 
     @classmethod
-    def from_dict(cls, obj: dict) -> Self:
-        return cls.from_json(json.dumps(obj))
+    def from_dict(cls, obj: Any) -> EvaluationCase:
+        return cls.model_validate(obj)
 
     @classmethod
-    def from_json(cls, json_str: str) -> Self:
-        """Returns the object represented by the json string"""
-        instance = cls.model_construct()
-        error_messages = []
-        match = 0
+    def from_json(cls, json_str: str) -> EvaluationCase:
+        return cls.model_validate_json(json_str)
 
-        # deserialize data into SingleTurnEvaluationCase
-        try:
-            instance.actual_instance = SingleTurnEvaluationCase.from_json(json_str)
-            match += 1
-        except (ValidationError, ValueError) as e:
-            error_messages.append(str(e))
-        # deserialize data into MultiTurnEvaluationCase
-        try:
-            instance.actual_instance = MultiTurnEvaluationCase.from_json(json_str)
-            match += 1
-        except (ValidationError, ValueError) as e:
-            error_messages.append(str(e))
-        # deserialize data into TrajectoryEvaluationCase
-        try:
-            instance.actual_instance = TrajectoryEvaluationCase.from_json(json_str)
-            match += 1
-        except (ValidationError, ValueError) as e:
-            error_messages.append(str(e))
-
-        if match > 1:
-            # more than 1 match
-            raise ValueError("Multiple matches found when deserializing the JSON string into EvaluationCase with oneOf schemas: MultiTurnEvaluationCase, SingleTurnEvaluationCase, TrajectoryEvaluationCase. Details: " + ", ".join(error_messages))
-        elif match == 0:
-            # no match
-            raise ValueError("No match found when deserializing the JSON string into EvaluationCase with oneOf schemas: MultiTurnEvaluationCase, SingleTurnEvaluationCase, TrajectoryEvaluationCase. Details: " + ", ".join(error_messages))
-        else:
-            return instance
+    def to_dict(self) -> Any:
+        if hasattr(self.root, "to_dict"):
+            return self.root.to_dict()
+        return self.model_dump(by_alias=True, exclude_none=True)
 
     def to_json(self) -> str:
-        """Returns the JSON representation of the actual instance"""
-        if self.actual_instance is None:
-            return "null"
-
-        to_json = getattr(self.actual_instance, "to_json", None)
-        if callable(to_json):
-            return self.actual_instance.to_json()
-        else:
-            return json.dumps(self.actual_instance)
-
-    def to_dict(self) -> Dict:
-        """Returns the dict representation of the actual instance"""
-        if self.actual_instance is None:
-            return None
-
-        to_dict = getattr(self.actual_instance, "to_dict", None)
-        if callable(to_dict):
-            return self.actual_instance.to_dict()
-        else:
-            # primitive type
-            return self.actual_instance
+        return to_json(self.to_dict()).decode()
 
     def to_str(self) -> str:
-        """Returns the string representation of the actual instance"""
-        return pprint.pformat(self.model_dump())
+        return pprint.pformat(self.to_dict())
+
+    @classmethod
+    def __get_pydantic_json_schema__(cls, core_schema: Any, handler: Any) -> dict[str, Any]:
+        schema = handler(core_schema)
+        if "anyOf" in schema:
+            schema["oneOf"] = schema.pop("anyOf")
+        elif "oneOf" not in schema:
+            schema = {"title": cls.__name__, "oneOf": [schema]}
+        references = dict(zip(cls.one_of_schemas, schema.get("oneOf", [])))
+        schema["discriminator"] = {
+            "propertyName": "kind",
+            "mapping": {
+                "MULTI_TURN": references["MultiTurnEvaluationCase"]["$ref"],
+                "SINGLE_TURN": references["SingleTurnEvaluationCase"]["$ref"],
+                "TRAJECTORY": references["TrajectoryEvaluationCase"]["$ref"],
+            },
+        }
+        return schema
 
 
