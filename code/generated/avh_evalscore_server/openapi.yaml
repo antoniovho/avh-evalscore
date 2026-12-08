@@ -5,7 +5,7 @@ info:
     name: Antonio Velasco Horcajada
   description: API for authoring and executing reproducible LLM evaluations.
   title: AVH Evalscore
-  version: 0.1.2
+  version: 0.1.3
 servers:
 - description: Local development server
   url: http://localhost:8080
@@ -1242,6 +1242,14 @@ paths:
         schema:
           $ref: "#/components/schemas/EvaluationResultPassedFilter"
         style: form
+      - description: Return only result attempts with this outcome.
+        explode: true
+        in: query
+        name: status
+        required: false
+        schema:
+          $ref: "#/components/schemas/EvaluationResultStatus"
+        style: form
       - description: Return only result attempts for this evaluation case.
         explode: true
         in: query
@@ -1529,6 +1537,15 @@ components:
       required: false
       schema:
         $ref: "#/components/schemas/EvaluationResultPassedFilter"
+      style: form
+    EvaluationResultStatusFilter:
+      description: Return only result attempts with this outcome.
+      explode: true
+      in: query
+      name: status
+      required: false
+      schema:
+        $ref: "#/components/schemas/EvaluationResultStatus"
       style: form
     EvaluationResultCaseIdFilter:
       description: Return only result attempts for this evaluation case.
@@ -2518,7 +2535,10 @@ components:
       title: EvaluationRunSortBy
       type: string
     EvaluationRunStatus:
-      description: Lifecycle state of an asynchronous evaluation run.
+      description: "Lifecycle state of an asynchronous evaluation run. COMPLETED means\
+        \ every attempt was processed, although some attempts may have an ERROR status.\
+        \ FAILED is reserved for run-level failures, such as unavailable configuration\
+        \ or infrastructure errors."
       enum:
       - CREATED
       - RUNNING
@@ -2528,16 +2548,49 @@ components:
       example: COMPLETED
       title: EvaluationRunStatus
       type: string
-    EvaluationResultScore:
-      description: A normalized evaluation result score.
-      maximum: 1
-      minimum: 0
-      title: EvaluationResultScore
-      type: number
-    EvaluationResultPassedFilter:
-      description: Whether an evaluation result attempt passed its configured threshold.
-      title: EvaluationResultPassedFilter
-      type: boolean
+    EvaluationRunSummary:
+      additionalProperties: false
+      description: Outcome counts of the result attempts persisted for a run.
+      example:
+        total: 0
+        passed: 0
+        failed: 0
+        errored: 0
+      properties:
+        total:
+          minimum: 0
+          title: total
+          type: integer
+        passed:
+          minimum: 0
+          title: passed
+          type: integer
+        failed:
+          minimum: 0
+          title: failed
+          type: integer
+        errored:
+          minimum: 0
+          title: errored
+          type: integer
+      required:
+      - errored
+      - failed
+      - passed
+      - total
+      title: EvaluationRunSummary
+      type: object
+    EvaluationResultStatus:
+      description: Outcome of one result attempt. PASSED and FAILED compare the score
+        with the configured threshold. ERROR means the attempt could not be evaluated
+        because the target invocation or the judge failed.
+      enum:
+      - PASSED
+      - FAILED
+      - ERROR
+      example: PASSED
+      title: EvaluationResultStatus
+      type: string
     TraceStep:
       additionalProperties: false
       example:
@@ -2692,10 +2745,13 @@ components:
         id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         attempt: 1
+        status: PASSED
         output: output
-        score: 0.6027456183070403
+        score: 0.23021358869347652
         passed: true
         reasoning: reasoning
+        errorCode: TARGET_INVOCATION_ERROR
+        errorMessage: errorMessage
         trace:
           steps:
           - kind: MODEL
@@ -2807,25 +2863,44 @@ components:
           minimum: 1
           title: attempt
           type: integer
+        status:
+          $ref: "#/components/schemas/EvaluationResultStatus"
         output:
           maxLength: 50000
           nullable: true
           title: output
           type: string
         score:
-          description: A normalized evaluation result score.
+          description: "Normalized score, or null when the attempt has an ERROR status."
           maximum: 1
           minimum: 0
-          title: EvaluationResultScore
+          nullable: true
+          title: score
           type: number
         passed:
-          description: Whether an evaluation result attempt passed its configured
-            threshold.
-          title: EvaluationResultPassedFilter
+          description: "Whether the attempt passed its threshold, or null for ERROR\
+            \ attempts."
+          nullable: true
+          title: passed
           type: boolean
         reasoning:
+          description: "Judge reasoning, or null when the attempt has an ERROR status."
           maxLength: 50000
+          nullable: true
           title: reasoning
+          type: string
+        errorCode:
+          description: Machine-readable failure code for ERROR attempts.
+          example: TARGET_INVOCATION_ERROR
+          maxLength: 100
+          nullable: true
+          title: errorCode
+          type: string
+        errorMessage:
+          description: "Safe, truncated failure explanation for ERROR attempts."
+          maxLength: 5000
+          nullable: true
+          title: errorMessage
           type: string
         trace:
           $ref: "#/components/schemas/EvaluationTrace"
@@ -2845,6 +2920,7 @@ components:
       - passed
       - reasoning
       - score
+      - status
       title: EvaluationResult
       type: object
     EvaluationRun:
@@ -2875,14 +2951,22 @@ components:
         startedAt: 2000-01-23T04:56:07.000+00:00
         finishedAt: 2000-01-23T04:56:07.000+00:00
         error: error
+        summary:
+          total: 0
+          passed: 0
+          failed: 0
+          errored: 0
         results:
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           attempt: 1
+          status: PASSED
           output: output
-          score: 0.6027456183070403
+          score: 0.23021358869347652
           passed: true
           reasoning: reasoning
+          errorCode: TARGET_INVOCATION_ERROR
+          errorMessage: errorMessage
           trace:
             steps:
             - kind: MODEL
@@ -2984,10 +3068,13 @@ components:
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           attempt: 1
+          status: PASSED
           output: output
-          score: 0.6027456183070403
+          score: 0.23021358869347652
           passed: true
           reasoning: reasoning
+          errorCode: TARGET_INVOCATION_ERROR
+          errorMessage: errorMessage
           trace:
             steps:
             - kind: MODEL
@@ -3115,6 +3202,8 @@ components:
           maxLength: 5000
           title: error
           type: string
+        summary:
+          $ref: "#/components/schemas/EvaluationRunSummary"
         results:
           description: Persisted result attempts available when the run is retrieved.
           items:
@@ -3158,14 +3247,22 @@ components:
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
           error: error
+          summary:
+            total: 0
+            passed: 0
+            failed: 0
+            errored: 0
           results:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
@@ -3267,10 +3364,13 @@ components:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
@@ -3394,14 +3494,22 @@ components:
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
           error: error
+          summary:
+            total: 0
+            passed: 0
+            failed: 0
+            errored: 0
           results:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
@@ -3503,10 +3611,13 @@ components:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
@@ -3630,14 +3741,22 @@ components:
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
           error: error
+          summary:
+            total: 0
+            passed: 0
+            failed: 0
+            errored: 0
           results:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
@@ -3739,10 +3858,13 @@ components:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
@@ -3866,14 +3988,22 @@ components:
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
           error: error
+          summary:
+            total: 0
+            passed: 0
+            failed: 0
+            errored: 0
           results:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
@@ -3975,10 +4105,13 @@ components:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
@@ -4102,14 +4235,22 @@ components:
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
           error: error
+          summary:
+            total: 0
+            passed: 0
+            failed: 0
+            errored: 0
           results:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
@@ -4211,10 +4352,13 @@ components:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
@@ -4341,6 +4485,16 @@ components:
       example: CREATED_AT
       title: EvaluationResultSortBy
       type: string
+    EvaluationResultPassedFilter:
+      description: Whether an evaluation result attempt passed its configured threshold.
+      title: EvaluationResultPassedFilter
+      type: boolean
+    EvaluationResultScore:
+      description: A normalized evaluation result score.
+      maximum: 1
+      minimum: 0
+      title: EvaluationResultScore
+      type: number
     EvaluationResultListResponse:
       additionalProperties: false
       example:
@@ -4348,10 +4502,13 @@ components:
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           attempt: 1
+          status: PASSED
           output: output
-          score: 0.6027456183070403
+          score: 0.23021358869347652
           passed: true
           reasoning: reasoning
+          errorCode: TARGET_INVOCATION_ERROR
+          errorMessage: errorMessage
           trace:
             steps:
             - kind: MODEL
@@ -4453,10 +4610,13 @@ components:
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           attempt: 1
+          status: PASSED
           output: output
-          score: 0.6027456183070403
+          score: 0.23021358869347652
           passed: true
           reasoning: reasoning
+          errorCode: TARGET_INVOCATION_ERROR
+          errorMessage: errorMessage
           trace:
             steps:
             - kind: MODEL
@@ -4558,10 +4718,13 @@ components:
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           attempt: 1
+          status: PASSED
           output: output
-          score: 0.6027456183070403
+          score: 0.23021358869347652
           passed: true
           reasoning: reasoning
+          errorCode: TARGET_INVOCATION_ERROR
+          errorMessage: errorMessage
           trace:
             steps:
             - kind: MODEL
@@ -4663,10 +4826,13 @@ components:
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           attempt: 1
+          status: PASSED
           output: output
-          score: 0.6027456183070403
+          score: 0.23021358869347652
           passed: true
           reasoning: reasoning
+          errorCode: TARGET_INVOCATION_ERROR
+          errorMessage: errorMessage
           trace:
             steps:
             - kind: MODEL
@@ -4768,10 +4934,13 @@ components:
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           attempt: 1
+          status: PASSED
           output: output
-          score: 0.6027456183070403
+          score: 0.23021358869347652
           passed: true
           reasoning: reasoning
+          errorCode: TARGET_INVOCATION_ERROR
+          errorMessage: errorMessage
           trace:
             steps:
             - kind: MODEL

@@ -26,10 +26,12 @@ avh_evalscore_server/models/evaluation_list_response.py
 avh_evalscore_server/models/evaluation_result.py
 avh_evalscore_server/models/evaluation_result_list_response.py
 avh_evalscore_server/models/evaluation_result_sort_by.py
+avh_evalscore_server/models/evaluation_result_status.py
 avh_evalscore_server/models/evaluation_run.py
 avh_evalscore_server/models/evaluation_run_list_response.py
 avh_evalscore_server/models/evaluation_run_sort_by.py
 avh_evalscore_server/models/evaluation_run_status.py
+avh_evalscore_server/models/evaluation_run_summary.py
 avh_evalscore_server/models/evaluation_sort_by.py
 avh_evalscore_server/models/evaluation_trace.py
 avh_evalscore_server/models/evaluator_configuration.py
