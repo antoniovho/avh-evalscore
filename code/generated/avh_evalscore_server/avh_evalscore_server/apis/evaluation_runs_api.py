@@ -29,6 +29,7 @@ from uuid import UUID
 from avh_evalscore_server.models.error_details import ErrorDetails
 from avh_evalscore_server.models.evaluation_result_list_response import EvaluationResultListResponse
 from avh_evalscore_server.models.evaluation_result_sort_by import EvaluationResultSortBy
+from avh_evalscore_server.models.evaluation_result_status import EvaluationResultStatus
 from avh_evalscore_server.models.evaluation_run import EvaluationRun
 from avh_evalscore_server.models.evaluation_run_list_response import EvaluationRunListResponse
 from avh_evalscore_server.models.evaluation_run_sort_by import EvaluationRunSortBy
@@ -200,6 +201,7 @@ async def list_evaluation_run_results(
     order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")] = Query('DESC', description="Direction applied to the selected sort field.", alias="order"),
     sort_by: Annotated[Optional[EvaluationResultSortBy], Field(description="Field used to order evaluation results.")] = Query('CREATED_AT', description="Field used to order evaluation results.", alias="sortBy"),
     passed: Annotated[Optional[bool], Field(description="Return only passing or failing result attempts.")] = Query(None, description="Return only passing or failing result attempts.", alias="passed"),
+    status: Annotated[Optional[EvaluationResultStatus], Field(description="Return only result attempts with this outcome.")] = Query(None, description="Return only result attempts with this outcome.", alias="status"),
     case_id: Annotated[Optional[Annotated[UUID, Field(strict=True)]], Field(description="Return only result attempts for this evaluation case.")] = Query(None, description="Return only result attempts for this evaluation case.", alias="caseId"),
     min_score: Annotated[Optional[Annotated[float, Field(le=1, ge=0)]], Field(description="Inclusive lower score bound.")] = Query(None, description="Inclusive lower score bound.", alias="minScore"),
     max_score: Annotated[Optional[Annotated[float, Field(le=1, ge=0)]], Field(description="Inclusive upper score bound.")] = Query(None, description="Inclusive upper score bound.", alias="maxScore"),
@@ -210,7 +212,7 @@ async def list_evaluation_run_results(
     """Returns a paginated list of result attempts produced by the requested run."""
     if not BaseEvaluationRunsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
-    return await BaseEvaluationRunsApi.subclasses[0]().list_evaluation_run_results(runId, offset, limit, order, sort_by, passed, case_id, min_score, max_score)
+    return await BaseEvaluationRunsApi.subclasses[0]().list_evaluation_run_results(runId, offset, limit, order, sort_by, passed, status, case_id, min_score, max_score)
 
 @router.post(
     "/v1/evaluation-runs/{runId}/cancellations",

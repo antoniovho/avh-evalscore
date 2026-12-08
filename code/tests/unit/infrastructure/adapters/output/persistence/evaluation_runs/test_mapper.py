@@ -12,7 +12,7 @@ from evalscore.infrastructure.adapters.output.evaluation_runs.persistence.mapper
 from evalscore.infrastructure.adapters.output.evaluations.persistence.mappers.evaluation_persistence_mapper import (  # noqa: E501
     evaluation_to_payload,
 )
-from tests.mothers.evaluations import a_result, a_run, a_trajectory_case
+from tests.mothers.evaluations import a_result, a_run, a_trajectory_case, an_errored_result
 
 
 class TestEvaluationRunPersistenceMapper:
@@ -42,3 +42,18 @@ class TestEvaluationRunPersistenceMapper:
         restored = result_from_record(record)
 
         assert restored == result
+
+    def test_when_errored_result_is_stored_expect_status_and_error_round_trip(self) -> None:
+        result = an_errored_result()
+
+        record = result_to_record(result)
+
+        assert (record.status, record.score, record.passed, record.reasoning) == (
+            "ERROR",
+            None,
+            None,
+            None,
+        )
+        assert record.error_code == "EVALUATION_ENGINE_ERROR"
+        assert record.error_message == "TimeoutError: judge did not answer"
+        assert result_from_record(record) == result

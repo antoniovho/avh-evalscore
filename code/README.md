@@ -74,6 +74,17 @@ Ordered expectations consume distinct trace steps as a subsequence; unordered
 expectations check presence. Forbidden steps fail either mode, and a missing
 trace is an explicit failed check.
 
+Each attempt is persisted with a status. `PASSED` and `FAILED` come from the
+judge verdict. When the target invocation or the judge raises, the attempt is
+stored as `ERROR` with an `error_code` (`TARGET_INVOCATION_ERROR` or
+`EVALUATION_ENGINE_ERROR`), a message bounded to 1,000 characters, no
+score/verdict/reasoning, and whatever target evidence was already gathered.
+A failing attempt never fails the run: the run finishes `COMPLETED` and its
+`summary` counts passed, failed and errored attempts. `FAILED` is reserved for
+run-level failures (unavailable configuration, persistence errors). Cases run in
+an `asyncio.TaskGroup`, so such a failure cancels every sibling case before the
+run is marked `FAILED`; no provider call outlives its run.
+
 Domain failures inherit from `DomainException` and expose a stable `code`, an
 `origin`, a safe `error_description`, and optional `provider_name` metadata.
 Provider metadata is separate from the exception message and is not included
@@ -255,11 +266,13 @@ Verify the generated package's source distribution and wheel with:
 uv build generated/avh_evalscore_server
 ```
 
-The pinned contract and generated server are `0.1.2`. The HTTP API accepts
+The pinned contract and generated server are `0.1.3`. The HTTP API accepts
 `AILLM_RUNTIME` targets with an explicit `profile` and `model`, as well as the
 `ANSWER_RELEVANCY` and `TOXICITY` metrics without `criteria`. `G_EVAL` still
 requires criteria. Execution results expose the persisted `judgeTrace`, both
-inside a run and through its results endpoint.
+inside a run and through its results endpoint. Results also expose `status`,
+`errorCode` and `errorMessage` (filterable by `status`), and runs expose a
+`summary` of attempt outcomes.
 
 ## Verification
 

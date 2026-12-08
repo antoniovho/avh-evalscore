@@ -17,8 +17,15 @@ from evalscore.application.queries.evaluation_runs import (
     ListEvaluationRunResultsQuery,
     ListEvaluationRunsQuery,
 )
-from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResult
-from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
+from evalscore.domain.model.evaluation_runs.evaluation_result import (
+    EvaluationResult,
+    EvaluationResultStatus,
+)
+from evalscore.domain.model.evaluation_runs.evaluation_run import (
+    EvaluationRun,
+    EvaluationRunStatus,
+    EvaluationRunSummary,
+)
 from evalscore.infrastructure.adapters.input.rest.common.api_value import enum_value, sort_order
 from evalscore.infrastructure.adapters.input.rest.evaluations.evaluation_mapper import (
     EvaluationRestMapper,
@@ -75,6 +82,7 @@ class EvaluationRunRestMapper:
         order: str | Enum | None,
         sort_by: str | Enum | None,
         passed: bool | None,
+        status: str | Enum | None,
         case_id: UUID | None,
         min_score: float | None,
         max_score: float | None,
@@ -88,6 +96,7 @@ class EvaluationRunRestMapper:
             ),
             order=sort_order(order),
             passed=passed,
+            status=EvaluationResultStatus(enum_value(status)) if status else None,
             case_id=case_id,
             min_score=min_score,
             max_score=max_score,
@@ -95,22 +104,23 @@ class EvaluationRunRestMapper:
 
     @staticmethod
     def to_evaluation_run(run: EvaluationRun) -> ApiEvaluationRun:
-        return ApiEvaluationRun.from_dict(
-            {
-                "id": str(run.identifier),
-                "evaluationId": str(run.evaluation_id),
-                "status": run.status.value,
-                "snapshot": EvaluationRestMapper.to_evaluation(run.snapshot).to_dict(),
-                "createdAt": run.created_at.isoformat(),
-                "startedAt": run.started_at.isoformat() if run.started_at else None,
-                "finishedAt": run.finished_at.isoformat() if run.finished_at else None,
-                "error": run.error,
-                "results": [
-                    EvaluationRunRestMapper.to_evaluation_result(result).to_dict()
-                    for result in run.results
-                ],
-            }
-        )
+        payload: dict[str, Any] = {
+            "id": str(run.identifier),
+            "evaluationId": str(run.evaluation_id),
+            "status": run.status.value,
+            "snapshot": EvaluationRestMapper.to_evaluation(run.snapshot).to_dict(),
+            "createdAt": run.created_at.isoformat(),
+            "startedAt": run.started_at.isoformat() if run.started_at else None,
+            "finishedAt": run.finished_at.isoformat() if run.finished_at else None,
+            "error": run.error,
+            "results": [
+                EvaluationRunRestMapper.to_evaluation_result(result).to_dict()
+                for result in run.results
+            ],
+        }
+        if run.summary is not None:
+            payload["summary"] = _summary(run.summary)
+        return ApiEvaluationRun.from_dict(payload)
 
     @staticmethod
     def to_evaluation_result(result: EvaluationResult) -> ApiEvaluationResult:
@@ -118,10 +128,13 @@ class EvaluationRunRestMapper:
             "id": str(result.identifier),
             "caseId": str(result.case_id),
             "attempt": result.attempt,
+            "status": result.status.value,
             "output": result.output,
             "score": result.score,
             "passed": result.passed,
             "reasoning": result.reasoning,
+            "errorCode": result.error_code.value if result.error_code is not None else None,
+            "errorMessage": result.error_message,
             "createdAt": result.created_at.isoformat(),
         }
         if result.trace is not None:
@@ -164,3 +177,12 @@ def _run_sort(value: str | Enum | None) -> EvaluationRunSortBy:
 
 def _run_status(value: str | Enum | None) -> EvaluationRunStatus | None:
     return EvaluationRunStatus(enum_value(value)) if value else None
+
+
+def _summary(summary: EvaluationRunSummary) -> dict[str, int]:
+    return {
+        "total": summary.total,
+        "passed": summary.passed,
+        "failed": summary.failed,
+        "errored": summary.errored,
+    }

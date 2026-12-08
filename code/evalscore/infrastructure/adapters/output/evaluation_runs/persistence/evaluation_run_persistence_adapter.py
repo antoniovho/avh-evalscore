@@ -10,10 +10,14 @@ from evalscore.application.queries.evaluation_runs import (
     ListEvaluationRunResultsQuery,
     ListEvaluationRunsQuery,
 )
-from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResult
+from evalscore.domain.model.evaluation_runs.evaluation_result import (
+    EvaluationResult,
+    EvaluationResultStatus,
+)
 from evalscore.domain.model.evaluation_runs.evaluation_run import (
     EvaluationRun,
     EvaluationRunStatus,
+    EvaluationRunSummary,
 )
 from evalscore.infrastructure.adapters.output.evaluation_runs.persistence.mappers.evaluation_run_persistence_mapper import (  # noqa: E501
     result_from_record,
@@ -58,8 +62,12 @@ class EvaluationRunPersistenceAdapter:
         self, query: ListEvaluationRunsQuery | ListEvaluationCaseRunsQuery
     ) -> EvaluationRunPage:
         records, total = await self._repository.find_page(query)
+        runs = tuple(run_from_record(record) for record in records)
+        counts = await self._repository.count_results_by_status([run.identifier for run in runs])
+        for run in runs:
+            run.summary = _summary(counts.get(run.identifier, {}))
         return EvaluationRunPage(
-            data=tuple(run_from_record(record) for record in records),
+            data=runs,
             offset=query.offset,
             limit=query.limit,
             total=total,
@@ -81,3 +89,11 @@ class EvaluationRunPersistenceAdapter:
     async def list_results(self, run_id: UUID) -> list[EvaluationResult]:
         records = await self._repository.list_results(run_id)
         return [result_from_record(record) for record in records]
+
+
+def _summary(counts: dict[str, int]) -> EvaluationRunSummary:
+    return EvaluationRunSummary(
+        passed=counts.get(EvaluationResultStatus.PASSED.value, 0),
+        failed=counts.get(EvaluationResultStatus.FAILED.value, 0),
+        errored=counts.get(EvaluationResultStatus.ERROR.value, 0),
+    )

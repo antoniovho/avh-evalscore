@@ -9,6 +9,7 @@ from uuid import UUID
 from avh_evalscore_server.models.error_details import ErrorDetails
 from avh_evalscore_server.models.evaluation_result_list_response import EvaluationResultListResponse
 from avh_evalscore_server.models.evaluation_result_sort_by import EvaluationResultSortBy
+from avh_evalscore_server.models.evaluation_result_status import EvaluationResultStatus
 from avh_evalscore_server.models.evaluation_run import EvaluationRun
 from avh_evalscore_server.models.evaluation_run_list_response import EvaluationRunListResponse
 from avh_evalscore_server.models.evaluation_run_sort_by import EvaluationRunSortBy
@@ -82,6 +83,7 @@ class BaseEvaluationRunsApi:
         order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")],
         sort_by: Annotated[Optional[EvaluationResultSortBy], Field(description="Field used to order evaluation results.")],
         passed: Annotated[Optional[bool], Field(description="Return only passing or failing result attempts.")],
+        status: Annotated[Optional[EvaluationResultStatus], Field(description="Return only result attempts with this outcome.")],
         case_id: Annotated[Optional[Annotated[UUID, Field(strict=True)]], Field(description="Return only result attempts for this evaluation case.")],
         min_score: Annotated[Optional[Annotated[float, Field(le=1, ge=0)]], Field(description="Inclusive lower score bound.")],
         max_score: Annotated[Optional[Annotated[float, Field(le=1, ge=0)]], Field(description="Inclusive upper score bound.")],

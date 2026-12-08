@@ -42,7 +42,7 @@ class EvaluationRunRepositoryPort(Protocol):
     async def find_page(
         self, query: ListEvaluationRunsQuery | ListEvaluationCaseRunsQuery
     ) -> EvaluationRunPage:
-        """Find a filtered page of suite or snapshotted-case runs and its total."""
+        """Find a filtered page of suite or snapshotted-case runs, with result summaries."""
         ...
 
     async def find_results_page(self, query: ListEvaluationRunResultsQuery) -> EvaluationResultPage:
