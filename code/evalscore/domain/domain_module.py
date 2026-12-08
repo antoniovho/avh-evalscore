@@ -9,6 +9,9 @@ from opyoid import Module
 from evalscore.application.ports.input.evaluation_runs.cancel_evaluation_run_port import (
     CancelEvaluationRunPort,
 )
+from evalscore.application.ports.input.evaluation_runs.get_evaluation_result_trace_port import (
+    GetEvaluationResultTracePort,
+)
 from evalscore.application.ports.input.evaluation_runs.get_evaluation_run_port import (
     GetEvaluationRunPort,
 )
@@ -52,6 +55,9 @@ from evalscore.application.ports.input.evaluations.update_evaluation_port import
 )
 from evalscore.application.use_cases.evaluation_runs.cancel_evaluation_run_use_case import (
     CancelEvaluationRunUseCase,
+)
+from evalscore.application.use_cases.evaluation_runs.get_evaluation_result_trace_use_case import (  # noqa: E501
+    GetEvaluationResultTraceUseCase,
 )
 from evalscore.application.use_cases.evaluation_runs.get_evaluation_run_use_case import (
     GetEvaluationRunUseCase,
@@ -118,6 +124,7 @@ class EvaluationModule(Module):
         self.bind(ListEvaluationCaseRunsPort, to_class=ListEvaluationCaseRunsUseCase)
         self.bind(CancelEvaluationRunPort, to_class=CancelEvaluationRunUseCase)
         self.bind(ListEvaluationRunResultsPort, to_class=ListEvaluationRunResultsUseCase)
+        self.bind(GetEvaluationResultTracePort, to_class=GetEvaluationResultTraceUseCase)
 
 
 class DomainModule(Module):

@@ -1,8 +1,10 @@
+from dataclasses import replace
 from datetime import UTC, datetime
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
+from evalscore.config import TraceSettings
 from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResult
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
 from evalscore.domain.model.evaluations.evaluation import (
@@ -36,6 +38,7 @@ from evalscore.infrastructure.adapters.output.evaluations.persistence.evaluation
 from evalscore.infrastructure.adapters.output.evaluations.persistence.repositories.evaluation_repository import (  # noqa: E501
     EvaluationRepository,
 )
+from tests.mothers.evaluations import RUN_ID, a_result, a_run, a_trajectory_case, an_evaluation
 
 NOW = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
 
@@ -47,7 +50,9 @@ async def test_postgres_repositories_round_trip_authoring_run_and_trace(
     database = integration_database
     sessions = PostgresSessionProvider(database)
     evaluation_repository = EvaluationPersistenceAdapter(EvaluationRepository(sessions))
-    run_repository = EvaluationRunPersistenceAdapter(EvaluationRunRepository(sessions))
+    run_repository = EvaluationRunPersistenceAdapter(
+        EvaluationRunRepository(sessions), TraceSettings()
+    )
     evaluation = _evaluation()
     evaluation_case = _trajectory_case(evaluation)
     evaluation_run = EvaluationRun(
@@ -112,6 +117,35 @@ async def test_postgres_repositories_round_trip_authoring_run_and_trace(
     assert persisted_cases == [evaluation_case]
     assert persisted_results[0].trace == result.trace
     assert persisted_results[0].judge_trace == result.judge_trace
+
+
+@pytest.mark.integration
+async def test_postgres_results_keep_full_content_up_to_the_storage_limit(
+    integration_database: PostgresDatabaseConfiguration,
+) -> None:
+    sessions = PostgresSessionProvider(integration_database)
+    evaluations = EvaluationPersistenceAdapter(EvaluationRepository(sessions))
+    full = EvaluationRunPersistenceAdapter(EvaluationRunRepository(sessions), TraceSettings())
+    capped = EvaluationRunPersistenceAdapter(
+        EvaluationRunRepository(sessions), TraceSettings(max_field_chars=10_000)
+    )
+    await evaluations.save(an_evaluation())
+    await evaluations.save_case(a_trajectory_case())
+    await full.save(a_run())
+    long_result = replace(a_result(), output="o" * 60_000)
+    capped_result = replace(long_result, identifier=UUID(int=100), attempt=2)
+    await full.save_result(long_result)
+    await capped.save_result(capped_result)
+
+    stored = await full.find_result(RUN_ID, long_result.identifier)
+    stored_capped = await full.find_result(RUN_ID, capped_result.identifier)
+    other_run = await full.find_result(UUID(int=99), long_result.identifier)
+
+    assert stored == long_result
+    assert stored_capped is not None
+    assert len(stored_capped.output or "") == 10_000
+    assert stored_capped.output_truncated is True
+    assert other_run is None
 
 
 def _evaluation() -> Evaluation:

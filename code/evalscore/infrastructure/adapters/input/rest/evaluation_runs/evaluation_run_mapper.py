@@ -4,6 +4,7 @@ from uuid import UUID
 
 from avh_evalscore_server.models.evaluation_result import EvaluationResult as ApiEvaluationResult
 from avh_evalscore_server.models.evaluation_result_list_response import EvaluationResultListResponse
+from avh_evalscore_server.models.evaluation_result_trace import EvaluationResultTrace
 from avh_evalscore_server.models.evaluation_run import EvaluationRun as ApiEvaluationRun
 from avh_evalscore_server.models.evaluation_run_list_response import EvaluationRunListResponse
 from avh_evalscore_server.models.pagination import Pagination
@@ -31,6 +32,9 @@ from evalscore.infrastructure.adapters.input.rest.evaluations.evaluation_mapper 
     EvaluationRestMapper,
 )
 from evalscore.infrastructure.adapters.input.rest.traces.trace_mapper import TraceRestMapper
+
+# Listings return bounded previews; the trace endpoint returns the complete content.
+LISTING_PREVIEW_CHARS = 5000
 
 
 class EvaluationRunRestMapper:
@@ -124,12 +128,14 @@ class EvaluationRunRestMapper:
 
     @staticmethod
     def to_evaluation_result(result: EvaluationResult) -> ApiEvaluationResult:
+        result = result.bounded(LISTING_PREVIEW_CHARS)
         payload: dict[str, Any] = {
             "id": str(result.identifier),
             "caseId": str(result.case_id),
             "attempt": result.attempt,
             "status": result.status.value,
             "output": result.output,
+            "outputTruncated": result.output_truncated,
             "score": result.score,
             "passed": result.passed,
             "reasoning": result.reasoning,
@@ -155,6 +161,19 @@ class EvaluationRunRestMapper:
                 ],
             }
         return ApiEvaluationResult.from_dict(payload)
+
+    @staticmethod
+    def to_evaluation_result_trace(result: EvaluationResult) -> EvaluationResultTrace:
+        payload: dict[str, Any] = {
+            "resultId": str(result.identifier),
+            "output": result.output,
+            "outputTruncated": result.output_truncated,
+        }
+        if result.trace is not None:
+            payload["trace"] = TraceRestMapper.to_trace(result.trace)
+        if result.judge_trace is not None:
+            payload["judgeTrace"] = TraceRestMapper.to_trace(result.judge_trace)
+        return EvaluationResultTrace.from_dict(payload)
 
     @staticmethod
     def to_evaluation_run_page(page: EvaluationRunPage) -> EvaluationRunListResponse:

@@ -163,6 +163,16 @@ class InMemoryEvaluationRunRepository:
     async def list_results(self, run_id: UUID) -> list[EvaluationResult]:
         return [result for result in self.results if result.run_id == run_id]
 
+    async def find_result(self, run_id: UUID, result_id: UUID) -> EvaluationResult | None:
+        return next(
+            (
+                result
+                for result in self.results
+                if result.run_id == run_id and result.identifier == result_id
+            ),
+            None,
+        )
+
     async def find_page(
         self, query: ListEvaluationRunsQuery | ListEvaluationCaseRunsQuery
     ) -> EvaluationRunPage:

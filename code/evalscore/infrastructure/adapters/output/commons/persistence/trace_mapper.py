@@ -24,6 +24,7 @@ def trace_to_payload(trace: EvaluationTrace | None) -> dict[str, object] | None:
                 "started_at": step.started_at.isoformat(),
                 "finished_at": step.finished_at.isoformat(),
                 "metadata": dict(step.metadata),
+                "truncated": step.truncated,
             }
             for step in trace.steps
         ]
@@ -50,6 +51,7 @@ def trace_from_payload(payload: Mapping[str, object] | None) -> EvaluationTrace 
                     for key, value in _as_mapping(step, "metadata").items()
                     if isinstance(key, str) and isinstance(value, str)
                 },
+                truncated=step.get("truncated") is True,
             )
             for step in (
                 _as_mapping_value(raw_step, "trace step") for raw_step in _as_list(payload, "steps")

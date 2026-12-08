@@ -30,6 +30,7 @@ from avh_evalscore_server.models.error_details import ErrorDetails
 from avh_evalscore_server.models.evaluation_result_list_response import EvaluationResultListResponse
 from avh_evalscore_server.models.evaluation_result_sort_by import EvaluationResultSortBy
 from avh_evalscore_server.models.evaluation_result_status import EvaluationResultStatus
+from avh_evalscore_server.models.evaluation_result_trace import EvaluationResultTrace
 from avh_evalscore_server.models.evaluation_run import EvaluationRun
 from avh_evalscore_server.models.evaluation_run_list_response import EvaluationRunListResponse
 from avh_evalscore_server.models.evaluation_run_sort_by import EvaluationRunSortBy
@@ -213,6 +214,32 @@ async def list_evaluation_run_results(
     if not BaseEvaluationRunsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseEvaluationRunsApi.subclasses[0]().list_evaluation_run_results(runId, offset, limit, order, sort_by, passed, status, case_id, min_score, max_score)
+
+@router.get(
+    "/v1/evaluation-runs/{runId}/results/{resultId}/trace",
+    responses={
+        200: {"model": EvaluationResultTrace, "description": "Complete result trace"},
+        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
+        404: {"model": ErrorDetails, "description": "The requested resource was not found."},
+        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
+        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+    },
+    status_code=200,
+    tags=["Evaluation Runs"],
+    summary="Get the complete trace of a result attempt",
+    response_model_by_alias=True,
+)
+async def get_evaluation_run_result_trace(
+    runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")] = Path(..., description="UUID of the evaluation run."),
+    resultId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation result attempt.")] = Path(..., description="UUID of the evaluation result attempt."),
+    token_bearerAuth: TokenModel = Security(
+        get_token_bearerAuth
+    ),
+) -> EvaluationResultTrace:
+    """Returns the complete persisted output, target trace, and judge trace of one result attempt. Listings only return previews of this content."""
+    if not BaseEvaluationRunsApi.subclasses:
+        raise HTTPException(status_code=500, detail="Not implemented")
+    return await BaseEvaluationRunsApi.subclasses[0]().get_evaluation_run_result_trace(runId, resultId)
 
 @router.post(
     "/v1/evaluation-runs/{runId}/cancellations",

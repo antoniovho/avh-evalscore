@@ -37,6 +37,8 @@ from tests.mothers.evaluations import a_result, a_trace
 
 pytestmark = pytest.mark.integration
 
+LONG_OUTPUT = "Order ORD-123 is dispatched. " + "x" * 60_000
+
 
 class ControlledTarget:
     def __init__(self) -> None:
@@ -53,7 +55,11 @@ class ControlledTarget:
         if self.block:
             self.started.set()
             await self.release.wait()
-        return TargetInvocationResult(output="Order ORD-123 is dispatched.", trace=a_trace())
+        trace = a_trace()
+        long_step = replace(trace.steps[0], output="y" * 60_000)
+        return TargetInvocationResult(
+            output=LONG_OUTPUT, trace=replace(trace, steps=(long_step, *trace.steps[1:]))
+        )
 
 
 class StubJudge:
@@ -245,6 +251,20 @@ async def test_http_authoring_execution_results_and_cancellation(
     assert result["judgeTrace"]["steps"][0]["output"] == '{"score": 1}'
     assert result["judgeTrace"]["steps"][0]["metadata"] == {"role": "judge"}
     assert result["trajectory"]["passed"] is True
+    assert len(result["output"]) == 5000
+    assert result["outputTruncated"] is True
+    assert len(result["trace"]["steps"][0]["output"]) == 5000
+    assert result["trace"]["steps"][0]["truncated"] is True
+    response = await client.get(f"/v1/evaluation-runs/{run_id}/results/{result['id']}/trace")
+    assert response.status_code == 200, response.text
+    complete = response.json()
+    assert complete["output"] == LONG_OUTPUT
+    assert complete["outputTruncated"] is False
+    assert complete["trace"]["steps"][0]["output"] == "y" * 60_000
+    assert complete["trace"]["steps"][0]["truncated"] is False
+    assert complete["judgeTrace"]["steps"][0]["metadata"] == {"role": "judge"}
+    response = await client.get(f"/v1/evaluation-runs/{run_id}/results/{uuid4()}/trace")
+    assert response.status_code == 404, response.text
     for path in (
         "/v1/evaluations",
         f"/v1/evaluations/{evaluation_id}/cases",

@@ -36,11 +36,11 @@ generator-command = "npx --yes @openapitools/openapi-generator-cli@2.41.0"
 generator-version = "7.27.0"
 
 [tool.openapi-contracts.contracts.avh-evalscore]
-version = "0.1.3"
+version = "0.1.4"
 repository = "antoniovho/app-devtools"
 tag = "avh-evalscore-api-v{version}"
 artifact = "avh-evalscore-api-{version}.yml"
-sha256 = "754826fcebbf2d07d66f18e449d86c467870a7115c86c9ce0b86c7f3da0dd53f"
+sha256 = "8b947b7049b3f3af12935d75272887efc24413938fc25b4bddfc400ec3f97c3f"
 output = "contracts/open_api/avh-evalscore-api.yml"
 
 [tool.openapi-contracts.generators.rest.server.avh-evalscore-server]

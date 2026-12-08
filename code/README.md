@@ -135,6 +135,16 @@ An `AILLM_RUNTIME` target profile additionally performs the runtime's complete
 the resulting `AGENT`, `MODEL`, and `TOOL` evidence. Its virtual key is read
 only from `PROVIDERS_AILLM_RUNTIME_PROFILES`.
 
+Target outputs, target traces, and judge traces are persisted in full after
+credential redaction. A storage safety limit (`TRACE_MAX_FIELD_CHARS`, default
+1,000,000 characters per output or step input/output) cuts larger values with a
+`…[truncated]` marker and flags them (`output_truncated`, step `truncated`).
+A trace may contain at most 1,000 steps; an HTTP target returning more produces
+an `ERROR` attempt. Run and result listings return previews of at most 5,000
+characters per field with the same flags, and
+`GET /v1/evaluation-runs/{runId}/results/{resultId}/trace` returns the complete
+persisted output and traces of one attempt.
+
 The public application mounts the generated `avh_evalscore_server` routers.
 `EvaluationsController` and `EvaluationRunsController` implement their base
 interfaces and delegate only to application ports. `EvaluationRestMapper` and
@@ -270,13 +280,14 @@ Verify the generated package's source distribution and wheel with:
 uv build generated/avh_evalscore_server
 ```
 
-The pinned contract and generated server are `0.1.3`. The HTTP API accepts
+The pinned contract and generated server are `0.1.4`. The HTTP API accepts
 `AILLM_RUNTIME` targets with an explicit `profile` and `model`, as well as the
 `ANSWER_RELEVANCY` and `TOXICITY` metrics without `criteria`. `G_EVAL` still
 requires criteria. Execution results expose the persisted `judgeTrace`, both
 inside a run and through its results endpoint. Results also expose `status`,
 `errorCode` and `errorMessage` (filterable by `status`), and runs expose a
-`summary` of attempt outcomes.
+`summary` of attempt outcomes. Listings return 5,000-character previews of
+outputs and trace steps; the trace endpoint returns their complete content.
 
 ## Verification
 

@@ -130,6 +130,23 @@ class TestEvaluationResult:
         assert result.status is EvaluationResultStatus.ERROR
         assert result.reasoning is None
 
+    def test_when_result_is_bounded_expect_output_and_both_traces_bounded(self) -> None:
+        result = replace(a_result(), output="o" * 30)
+
+        bounded = result.bounded(20)
+
+        assert bounded.output == "o" * 8 + "…[truncated]"
+        assert bounded.output_truncated is True
+        assert bounded.trace is not None and bounded.trace.steps[0].truncated is True
+        assert bounded.judge_trace is not None and bounded.judge_trace.steps[0].truncated is True
+
+    def test_when_stored_output_was_truncated_expect_flag_kept_after_bounding(self) -> None:
+        result = replace(an_errored_result(), output="short", output_truncated=True, trace=None)
+
+        bounded = result.bounded(20)
+
+        assert (bounded.output, bounded.output_truncated) == ("short", True)
+
 
 def _a_target_error(error: Exception) -> EvaluationResult:
     return EvaluationResult.errored(

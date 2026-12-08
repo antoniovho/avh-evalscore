@@ -7,10 +7,9 @@ from uuid import UUID
 
 from evalscore.domain.model.evaluations.evaluation_case import TrajectoryStepExpectation
 from evalscore.domain.model.exceptions.validation_error import ValidationError
-from evalscore.domain.model.traces.evaluation_trace import EvaluationTrace
+from evalscore.domain.model.traces.evaluation_trace import EvaluationTrace, bound_text
 
 MAX_ERROR_MESSAGE_LENGTH = 1000
-_TRUNCATION_MARKER = "…[truncated]"
 
 
 class EvaluationResultStatus(StrEnum):
@@ -56,6 +55,7 @@ class EvaluationResult:
     judge_trace: EvaluationTrace | None = None
     error_code: EvaluationResultErrorCode | None = None
     error_message: str | None = None
+    output_truncated: bool = False
 
     def __post_init__(self) -> None:
         if self.attempt < 1:
@@ -121,6 +121,19 @@ class EvaluationResult:
         if self.error_message is not None:
             raise ValidationError("an evaluated result cannot have an error message")
 
+    def bounded(self, max_chars: int) -> "EvaluationResult":
+        """Return the result with output and traces bounded to ``max_chars`` per field."""
+        output, output_cut = bound_text(self.output, max_chars)
+        return replace(
+            self,
+            output=output,
+            output_truncated=self.output_truncated or output_cut,
+            trace=self.trace.bounded(max_chars) if self.trace is not None else None,
+            judge_trace=(
+                self.judge_trace.bounded(max_chars) if self.judge_trace is not None else None
+            ),
+        )
+
     def with_trace(self, trace: EvaluationTrace | None) -> "EvaluationResult":
         """Return the immutable result enriched with target execution evidence."""
         return replace(self, trace=trace)
@@ -160,6 +173,5 @@ def _error_message(error: BaseException) -> str:
     """Describe a failure by type and message, bounded to the persisted maximum."""
     detail = str(error).strip()
     message = f"{type(error).__name__}: {detail}" if detail else type(error).__name__
-    if len(message) <= MAX_ERROR_MESSAGE_LENGTH:
-        return message
-    return message[: MAX_ERROR_MESSAGE_LENGTH - len(_TRUNCATION_MARKER)] + _TRUNCATION_MARKER
+    bounded, _ = bound_text(message, MAX_ERROR_MESSAGE_LENGTH)
+    return bounded or message

@@ -122,3 +122,16 @@ class WorkerSettings(BaseSettings):
     )
 
     idle_poll_seconds: float = Field(default=1.0, gt=0, le=60)
+
+
+class TraceSettings(BaseSettings):
+    """Storage safety limits for persisted target outputs and traces."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        env_prefix="TRACE_",
+        extra="ignore",
+    )
+
+    max_field_chars: int = Field(default=1_000_000, ge=10_000, le=50_000_000)
