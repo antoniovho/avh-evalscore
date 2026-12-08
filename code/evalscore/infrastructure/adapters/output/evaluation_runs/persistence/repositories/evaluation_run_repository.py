@@ -173,6 +173,14 @@ class EvaluationRunRepository:
                 await session.commit()
             return persisted
 
+    async def find_result(self, run_id: UUID, result_id: UUID) -> EvaluationResultRecord | None:
+        statement = select(EvaluationResultRecord).where(
+            EvaluationResultRecord.id == result_id,
+            EvaluationResultRecord.run_id == run_id,
+        )
+        async with self._session_provider.session() as session:
+            return await session.scalar(statement)
+
     async def list_results(self, run_id: UUID) -> list[EvaluationResultRecord]:
         statement = (
             select(EvaluationResultRecord)

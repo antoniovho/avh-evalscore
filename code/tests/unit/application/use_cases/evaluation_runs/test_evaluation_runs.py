@@ -7,6 +7,9 @@ import pytest
 from evalscore.application.use_cases.evaluation_runs.cancel_evaluation_run_use_case import (
     CancelEvaluationRunUseCase,
 )
+from evalscore.application.use_cases.evaluation_runs.get_evaluation_result_trace_use_case import (  # noqa: E501
+    GetEvaluationResultTraceUseCase,
+)
 from evalscore.application.use_cases.evaluation_runs.get_evaluation_run_use_case import (
     GetEvaluationRunUseCase,
 )
@@ -444,6 +447,42 @@ class TestGetEvaluationRunUseCase:
             await use_case.execute(RUN_ID)
 
         assert str(raised.value) == f"evaluation run '{RUN_ID}' was not found"
+
+
+class TestGetEvaluationResultTraceUseCase:
+    async def test_when_result_belongs_to_run_expect_complete_result(self) -> None:
+        evaluation = _an_evaluation(repetitions=1)
+        run_repository = InMemoryEvaluationRunRepository([_a_created_evaluation_run(evaluation)])
+        result = await StubEvaluationEngine().evaluate(
+            RUN_ID, evaluation, _an_evaluation_case(), "x" * 60_000, 1, asyncio.Event()
+        )
+        await run_repository.save_result(result)
+
+        found = await GetEvaluationResultTraceUseCase(run_repository).execute(
+            RUN_ID, result.identifier
+        )
+
+        assert found is result
+
+    async def test_when_run_does_not_exist_expect_run_not_found_error(self) -> None:
+        use_case = GetEvaluationResultTraceUseCase(InMemoryEvaluationRunRepository())
+
+        with pytest.raises(EntityNotFoundError) as raised:
+            await use_case.execute(RUN_ID, OTHER_CASE_ID)
+
+        assert str(raised.value) == f"evaluation run '{RUN_ID}' was not found"
+
+    async def test_when_result_is_not_in_run_expect_scoped_not_found_error(self) -> None:
+        evaluation = _an_evaluation(repetitions=1)
+        run_repository = InMemoryEvaluationRunRepository([_a_created_evaluation_run(evaluation)])
+        use_case = GetEvaluationResultTraceUseCase(run_repository)
+
+        with pytest.raises(EntityNotFoundError) as raised:
+            await use_case.execute(RUN_ID, OTHER_CASE_ID)
+
+        assert str(raised.value) == (
+            f"evaluation result '{OTHER_CASE_ID}' was not found in evaluation run '{RUN_ID}'."
+        )
 
 
 class TestEvaluationRunResultsAndCancellation:

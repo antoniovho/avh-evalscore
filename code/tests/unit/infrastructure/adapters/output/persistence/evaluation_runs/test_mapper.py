@@ -57,3 +57,12 @@ class TestEvaluationRunPersistenceMapper:
         assert record.error_code == "EVALUATION_ENGINE_ERROR"
         assert record.error_message == "TimeoutError: judge did not answer"
         assert result_from_record(record) == result
+
+    def test_when_truncated_result_is_stored_expect_flags_round_trip(self) -> None:
+        result = a_result().bounded(20)
+
+        record = result_to_record(result)
+
+        assert record.output_truncated is True
+        assert record.trace is not None and record.trace["steps"][0]["truncated"] is True
+        assert result_from_record(record) == result

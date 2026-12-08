@@ -20,6 +20,7 @@ from evalscore.application.queries.evaluations import (
     ListEvaluationsQuery,
 )
 from evalscore.application.queries.pagination import SortOrder
+from evalscore.config import TraceSettings
 from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResultStatus
 from evalscore.domain.model.evaluation_runs.evaluation_run import (
     EvaluationRunStatus,
@@ -71,7 +72,7 @@ async def repositories(integration_database: PostgresDatabaseConfiguration):
     sessions = PostgresSessionProvider(integration_database)
     return (
         EvaluationPersistenceAdapter(EvaluationRepository(sessions)),
-        EvaluationRunPersistenceAdapter(EvaluationRunRepository(sessions)),
+        EvaluationRunPersistenceAdapter(EvaluationRunRepository(sessions), TraceSettings()),
     )
 
 

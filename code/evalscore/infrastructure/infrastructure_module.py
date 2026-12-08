@@ -22,7 +22,7 @@ from evalscore.application.ports.output.system.clock_port import ClockPort
 from evalscore.application.ports.output.system.identifier_generator_port import (
     IdentifierGeneratorPort,
 )
-from evalscore.config import PostgresDatabaseSettings, ProviderProfilesSettings
+from evalscore.config import PostgresDatabaseSettings, ProviderProfilesSettings, TraceSettings
 from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_database_configuration import (  # noqa: E501
     PostgresDatabaseConfiguration,
 )
@@ -73,6 +73,7 @@ class DatabaseModule(Module):
 
     def configure(self) -> None:
         self.bind(PostgresDatabaseSettings, to_instance=PostgresDatabaseSettings())
+        self.bind(TraceSettings, to_instance=TraceSettings())
         self.bind(PostgresDatabaseConfiguration)
         self.bind(PostgresSessionProvider)
         self.bind(EvaluationRepository)

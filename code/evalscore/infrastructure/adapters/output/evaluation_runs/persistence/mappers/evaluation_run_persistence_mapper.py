@@ -72,6 +72,7 @@ def result_from_record(record: EvaluationResultRecord) -> EvaluationResult:
             EvaluationResultErrorCode(record.error_code) if record.error_code is not None else None
         ),
         error_message=record.error_message,
+        output_truncated=record.output_truncated,
     )
 
 
@@ -103,6 +104,7 @@ def result_to_record(result: EvaluationResult) -> EvaluationResultRecord:
         case_id=result.case_id,
         attempt=result.attempt,
         output=result.output,
+        output_truncated=result.output_truncated,
         status=result.status.value,
         score=result.score,
         passed=result.passed,

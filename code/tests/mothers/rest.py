@@ -5,6 +5,9 @@ from uuid import UUID
 from evalscore.application.ports.input.evaluation_runs.cancel_evaluation_run_port import (
     CancelEvaluationRunPort,
 )
+from evalscore.application.ports.input.evaluation_runs.get_evaluation_result_trace_port import (
+    GetEvaluationResultTracePort,
+)
 from evalscore.application.ports.input.evaluation_runs.get_evaluation_run_port import (
     GetEvaluationRunPort,
 )
@@ -80,6 +83,7 @@ def _install_injector(monkeypatch, overrides: dict[object, object]) -> None:
         ScheduleEvaluationRunPort,
         GetEvaluationRunPort,
         ListEvaluationRunResultsPort,
+        GetEvaluationResultTracePort,
         CancelEvaluationRunPort,
     )
     bindings = {port: overrides.get(port, _UseCase()) for port in ports}

@@ -50,7 +50,11 @@ class EvaluationRunRepositoryPort(Protocol):
         ...
 
     async def save_result(self, result: EvaluationResult) -> EvaluationResult:
-        """Persist one immutable evaluation result."""
+        """Persist one immutable evaluation result within the storage safety limits."""
+        ...
+
+    async def find_result(self, run_id: UUID, result_id: UUID) -> EvaluationResult | None:
+        """Find one complete persisted result of a run."""
         ...
 
     async def list_results(self, run_id: UUID) -> list[EvaluationResult]:

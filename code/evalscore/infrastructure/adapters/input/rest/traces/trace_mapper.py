@@ -21,6 +21,7 @@ class TraceRestMapper:
                     "startedAt": step.started_at.isoformat(),
                     "finishedAt": step.finished_at.isoformat(),
                     "metadata": dict(step.metadata),
+                    "truncated": step.truncated,
                 }
                 for step in trace.steps
             ]

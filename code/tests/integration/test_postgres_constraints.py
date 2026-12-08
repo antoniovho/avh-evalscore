@@ -4,6 +4,7 @@ from dataclasses import replace
 import pytest
 from sqlalchemy.exc import IntegrityError
 
+from evalscore.config import TraceSettings
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRunStatus
 from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_database_configuration import (  # noqa: E501
     PostgresDatabaseConfiguration,
@@ -37,7 +38,7 @@ async def test_concurrent_claims_only_return_pending_run_once(
     database = integration_database
     sessions = PostgresSessionProvider(database)
     evaluations = EvaluationPersistenceAdapter(EvaluationRepository(sessions))
-    runs = EvaluationRunPersistenceAdapter(EvaluationRunRepository(sessions))
+    runs = EvaluationRunPersistenceAdapter(EvaluationRunRepository(sessions), TraceSettings())
     await evaluations.save(an_evaluation())
     await evaluations.save_case(a_trajectory_case())
     await runs.save(a_run())
@@ -82,7 +83,7 @@ async def test_result_constraints_reject_invalid_persisted_values(
     database = integration_database
     sessions = PostgresSessionProvider(database)
     evaluations = EvaluationPersistenceAdapter(EvaluationRepository(sessions))
-    runs = EvaluationRunPersistenceAdapter(EvaluationRunRepository(sessions))
+    runs = EvaluationRunPersistenceAdapter(EvaluationRunRepository(sessions), TraceSettings())
     await evaluations.save(an_evaluation())
     await evaluations.save_case(a_trajectory_case())
     await runs.save(a_run())
@@ -103,7 +104,7 @@ async def test_result_attempt_cannot_be_duplicated_with_different_identifier(
     database = integration_database
     sessions = PostgresSessionProvider(database)
     evaluations = EvaluationPersistenceAdapter(EvaluationRepository(sessions))
-    runs = EvaluationRunPersistenceAdapter(EvaluationRunRepository(sessions))
+    runs = EvaluationRunPersistenceAdapter(EvaluationRunRepository(sessions), TraceSettings())
     await evaluations.save(an_evaluation())
     await evaluations.save_case(a_trajectory_case())
     await runs.save(a_run())

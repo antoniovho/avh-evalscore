@@ -18,6 +18,7 @@ class TestTraceRestMapper:
                     "startedAt": NOW.isoformat(),
                     "finishedAt": NOW.isoformat(),
                     "metadata": {},
+                    "truncated": False,
                 }
             ]
         }

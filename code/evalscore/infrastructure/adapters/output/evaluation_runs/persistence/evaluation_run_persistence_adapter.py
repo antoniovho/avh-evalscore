@@ -10,6 +10,7 @@ from evalscore.application.queries.evaluation_runs import (
     ListEvaluationRunResultsQuery,
     ListEvaluationRunsQuery,
 )
+from evalscore.config import TraceSettings
 from evalscore.domain.model.evaluation_runs.evaluation_result import (
     EvaluationResult,
     EvaluationResultStatus,
@@ -33,8 +34,9 @@ from evalscore.infrastructure.adapters.output.evaluation_runs.persistence.reposi
 class EvaluationRunPersistenceAdapter:
     """Adapt the Evaluation Run persistence port to its PostgreSQL repository."""
 
-    def __init__(self, repository: EvaluationRunRepository) -> None:
+    def __init__(self, repository: EvaluationRunRepository, trace_settings: TraceSettings) -> None:
         self._repository = repository
+        self._max_field_chars = trace_settings.max_field_chars
 
     async def save(self, evaluation_run: EvaluationRun) -> EvaluationRun:
         record = await self._repository.save(run_to_record(evaluation_run))
@@ -83,8 +85,13 @@ class EvaluationRunPersistenceAdapter:
         )
 
     async def save_result(self, result: EvaluationResult) -> EvaluationResult:
-        record = await self._repository.save_result(result_to_record(result))
+        bounded = result.bounded(self._max_field_chars)
+        record = await self._repository.save_result(result_to_record(bounded))
         return result_from_record(record)
+
+    async def find_result(self, run_id: UUID, result_id: UUID) -> EvaluationResult | None:
+        record = await self._repository.find_result(run_id, result_id)
+        return result_from_record(record) if record is not None else None
 
     async def list_results(self, run_id: UUID) -> list[EvaluationResult]:
         records = await self._repository.list_results(run_id)

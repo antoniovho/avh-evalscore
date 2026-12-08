@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS avh_evalscore_v1.evaluation_results (
     case_id          uuid            NOT NULL,
     attempt          integer         NOT NULL,
     output           text            NULL,
+    output_truncated boolean         NOT NULL DEFAULT false,
     status           varchar(16)     NOT NULL,
     score            double precision NULL,
     passed           boolean         NULL,

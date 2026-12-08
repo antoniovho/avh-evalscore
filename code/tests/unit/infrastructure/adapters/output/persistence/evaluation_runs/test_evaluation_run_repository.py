@@ -6,6 +6,7 @@ from pytest_mock import MockerFixture
 from sqlalchemy.dialects import postgresql
 
 from evalscore.application.queries.evaluation_runs import ListEvaluationRunsQuery
+from evalscore.config import TraceSettings
 from evalscore.domain.model.evaluation_runs.evaluation_run import (
     EvaluationRunStatus,
     EvaluationRunSummary,
@@ -31,7 +32,7 @@ from tests.mothers.evaluations import (
 
 def _repository(database) -> EvaluationRunPersistenceAdapter:
     return EvaluationRunPersistenceAdapter(
-        evaluation_run_repository.EvaluationRunRepository(database)
+        evaluation_run_repository.EvaluationRunRepository(database), TraceSettings()
     )
 
 
@@ -171,3 +172,37 @@ class TestPostgresEvaluationRunRepository:
 
         assert results == [result]
         assert session.scalars.call_args.args[0].compile().params == {"run_id_1": result.run_id}
+
+    async def test_when_result_exceeds_storage_limit_expect_bounded_flagged_record(
+        self, database, session
+    ) -> None:
+        repository = EvaluationRunPersistenceAdapter(
+            evaluation_run_repository.EvaluationRunRepository(database),
+            TraceSettings(max_field_chars=10_000),
+        )
+        result = replace(a_result(), output="o" * 20_000)
+
+        saved = await repository.save_result(result)
+
+        record = session.add.call_args.args[0]
+        assert len(record.output) == 10_000
+        assert record.output_truncated is True
+        assert record.trace["steps"][0]["truncated"] is False
+        assert saved.output_truncated is True
+
+    @pytest.mark.parametrize("exists", [False, True], ids=["missing", "persisted"])
+    async def test_when_result_is_queried_expect_run_scoped_domain_result(
+        self, database, session, exists: bool
+    ) -> None:
+        repository = _repository(database)
+        result = a_result()
+        await repository.save_result(result)
+        session.scalar.return_value = session.add.call_args.args[0] if exists else None
+
+        found = await repository.find_result(result.run_id, result.identifier)
+
+        assert found == (result if exists else None)
+        assert session.scalar.call_args.args[0].compile().params == {
+            "id_1": result.identifier,
+            "run_id_1": result.run_id,
+        }

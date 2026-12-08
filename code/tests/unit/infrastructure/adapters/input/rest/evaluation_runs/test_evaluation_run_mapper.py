@@ -31,7 +31,13 @@ from evalscore.domain.model.evaluation_runs.evaluation_run import (
     EvaluationRunStatus,
     EvaluationRunSummary,
 )
+from evalscore.domain.model.traces.evaluation_trace import (
+    EvaluationTrace,
+    TraceStep,
+    TraceStepKind,
+)
 from evalscore.infrastructure.adapters.input.rest.evaluation_runs.evaluation_run_mapper import (
+    LISTING_PREVIEW_CHARS,
     EvaluationRunRestMapper,
 )
 from tests.mothers.evaluations import RUN_ID, a_result, a_run, an_errored_result
@@ -205,3 +211,54 @@ class TestEvaluationRunRestMapper:
         response = EvaluationRunRestMapper.to_evaluation_run(run).to_dict()
 
         assert response.get("summary") == expected
+
+    def test_when_listed_result_has_long_output_and_step_expect_flagged_previews(self) -> None:
+        long_step = TraceStep(
+            kind=TraceStepKind.TOOL,
+            name="search",
+            input="i" * 60_000,
+            output="short",
+            started_at=NOW,
+            finished_at=NOW,
+        )
+        result = replace(a_result(), output="o" * 60_000, trace=EvaluationTrace(steps=(long_step,)))
+
+        response = EvaluationRunRestMapper.to_evaluation_result(result).to_dict()
+
+        step = response["trace"]["steps"][0]
+        assert len(response["output"]) == LISTING_PREVIEW_CHARS
+        assert response["outputTruncated"] is True
+        assert len(step["input"]) == LISTING_PREVIEW_CHARS
+        assert (step["output"], step["truncated"]) == ("short", True)
+        assert response["judgeTrace"]["steps"][0]["truncated"] is False
+
+    def test_when_listed_result_fits_preview_expect_content_unchanged(self) -> None:
+        result = a_result()
+
+        response = EvaluationRunRestMapper.to_evaluation_result(result).to_dict()
+
+        assert response["output"] == result.output
+        assert response["outputTruncated"] is False
+        assert response["trace"]["steps"][0]["truncated"] is False
+
+    def test_when_result_trace_is_mapped_expect_complete_content_and_storage_flags(self) -> None:
+        result = replace(a_result(), output="o" * 60_000, output_truncated=True)
+
+        response = EvaluationRunRestMapper.to_evaluation_result_trace(result).to_dict()
+
+        assert response["resultId"] == result.identifier
+        assert response["output"] == "o" * 60_000
+        assert response["outputTruncated"] is True
+        assert response["trace"]["steps"][0]["input"] == '{"orderId": "ORD-123"}'
+        assert response["judgeTrace"]["steps"][0]["metadata"] == {"role": "judge"}
+
+    def test_when_result_trace_has_no_evidence_expect_only_output_fields(self) -> None:
+        result = replace(an_errored_result(), output=None, trace=None)
+
+        response = EvaluationRunRestMapper.to_evaluation_result_trace(result).to_dict()
+
+        assert response == {
+            "resultId": result.identifier,
+            "output": None,
+            "outputTruncated": False,
+        }
