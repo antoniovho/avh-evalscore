@@ -102,9 +102,13 @@ remain the exception message. The REST mapper translates validation errors to
 to 502, and internal failures to 500. Only user-origin descriptions are exposed
 to clients; provider and internal failures receive generic details.
 
-DeepEval is the evaluation engine. It exposes `G_EVAL`, `ANSWER_RELEVANCY`,
-and `TOXICITY`. `G_EVAL` requires explicit `criteria`; the other metrics use
-DeepEval's built-in rubric. The selected judge is supplied through DeepEval's
+DeepEval is the evaluation engine, pinned to the 4.3 minor because metric
+semantics and internals change between minors. It exposes `G_EVAL`,
+`ANSWER_RELEVANCY`, and `TOXICITY`. `G_EVAL` requires explicit `criteria`; the
+other metrics use DeepEval's built-in rubric. Every metric scores in the same
+direction: 1 is a pass and `threshold` is the minimum passing score. Since
+DeepEval 4.3 this also applies to `TOXICITY` (a threshold of 0.8 means "at most
+20% violations"). The selected judge is supplied through DeepEval's
 LiteLLM integration, so it can be an OpenAI, Anthropic, Gemini, Azure, local,
 or LiteLLM Proxy model. Evalscore persists a sanitized `judgeTrace` alongside
 the result whenever the judge invokes the model, making its score auditable.
