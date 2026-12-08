@@ -1,0 +1,356 @@
+# avh-evalscore v2 — Plan de evolución (backend + frontend)
+
+## 0. Estado actual (2026-12-08)
+
+| Hito | Estado | Referencias |
+|---|---|---|
+| Fase 0 · dominio (GH-12) | ✅ mergeado | #12, #13 |
+| Capas de aplicación e infraestructura (fuera del plan original) | ✅ mergeado | #15/#16, #17/#18 |
+| Intentos `ERROR` por intento, `summary` del run, sin tareas huérfanas (`TaskGroup`) | ✅ mergeado · contrato 0.1.3 | #19/#22, app-devtools#78/#79 |
+| `deepeval` fijado a la minor 4.3 | 🔄 PR abierta | #23/#24 |
+| Trazas completas en BD, *previews* en listados y endpoint `/trace` | 🔄 PR abierta · contrato 0.1.4 publicado | #25/#26, app-devtools#81/#82 |
+| Fase 1 restante (0.2.0) | ⏳ pendiente | — |
+
+Ya disponible en `main` (no repetir en fases posteriores):
+- Un puerto y un caso de uso por fichero (`application/ports/input/**`, `application/use_cases/**`).
+- Modo de identidad simulada para desarrollo: `AUTH_MOCK_ENABLED` + `AUTH_MOCK_SUBJECT`.
+- Cada intento tiene `status PASSED|FAILED|ERROR`, `errorCode` y `errorMessage`. Un fallo del
+  target o del juez se guarda como `ERROR` y el run termina `COMPLETED` con
+  `summary {total, passed, failed, errored}`; `FAILED` queda para fallos de configuración o
+  infraestructura. Los casos se ejecutan en un `asyncio.TaskGroup`.
+- Trazas y salidas sin truncar a 50.000 caracteres (límite de seguridad configurable
+  `TRACE_MAX_FIELD_CHARS`, 1.000.000 por defecto), *previews* de 5.000 caracteres con
+  `truncated`/`outputTruncated` en los listados y
+  `GET /v1/evaluation-runs/{runId}/results/{resultId}/trace` con el contenido completo.
+  Una traza admite como máximo 1.000 pasos.
+
+## 1. Problema y enfoque
+
+`avh-evalscore` ya tiene una base hexagonal sólida (FastAPI + Opyoid + SQLAlchemy async + worker
+en PostgreSQL, contrato-first con `openapi-contract-toolkit`, puertos en `application/ports/`,
+casos de uso en `application/use_cases/`). Sin embargo, hoy solo evalúa **una métrica DeepEval por
+suite** (`G_EVAL`, `ANSWER_RELEVANCY`, `TOXICITY`), acopla el LLM juez de DeepEval a LiteLLM y el
+target `LITELLM` no conoce prompt de sistema, tools ni parámetros. DeepEval 4.3.2 (instalado)
+ofrece +60 métricas (agénticas, conversacionales, seguridad), `ArenaGEval`, `PromptOptimizer`
+(GEPA/MIPROv2/COPRO/SIMBA), `ConversationSimulator` y `Synthesizer`, casi sin aprovechar.
+
+**Objetivo**: convertir evalscore en una plataforma de evaluación de LLMs/agentes, 100% open
+source, que responda a cuatro preguntas:
+
+1. **¿Es buena la respuesta?** → *Scorecards*: varias métricas por suite.
+2. **¿Es eficiente?** → informe de eficiencia determinista (llamadas, tools, tokens, coste,
+   latencia, loops, redundancias) + `StepEfficiency`.
+3. **¿Decide bien como orquestador?** → métricas agénticas + **auditoría de cada decisión**.
+4. **¿Qué prompt/modelo es mejor?** → **Experimentos** (variantes × dataset) con ranking
+   estadístico, Elo por pares (ArenaGEval), frontera de Pareto calidad/coste/latencia y
+   **optimizador de prompts** que propone variantes nuevas a partir de los fallos.
+
+Y un **frontend nuevo** (React + Vite, sin AMIGA/Inditex), elegante y rápido, que funcione en
+local con `docker compose` y sea desplegable.
+
+## 2. Respuestas a tus preguntas
+
+### ¿Cómo se consumen hoy las trazas?
+Evalscore **no lee trazas de ningún sitio**: las **genera él mismo porque es quien ejecuta el
+target** (modo activo):
+- `LITELLM`: llama a `litellm.acompletion` contra el gateway y guarda petición/respuesta completas
+  como paso `MODEL` → **sin truncado** (es su propia llamada). Falta: tokens/coste/tool calls
+  estructurados.
+- `AILLM_RUNTIME`: evalscore ejecuta el bucle `tools/list → chat → tools/call` y registra cada
+  paso `MODEL`/`TOOL`/`AGENT`.
+- `HTTP`: el sistema evaluado devuelve su propio sobre de traza.
+- ✅ Resuelto en el contrato 0.1.4: las trazas se guardaban recortadas a 50.000 caracteres (y las
+  de targets `HTTP` sin recortar rompían los listados). Ahora se guardan completas, los listados
+  devuelven *previews* y existe un endpoint con la traza completa.
+
+Decisión: **seguimos en modo activo** (no tocamos el gateway corporativo). Añadimos además un
+**endpoint de importación de trazas** compatible con el `StandardLoggingPayload` de LiteLLM
+(verificado: los callbacks reciben el payload **completo**; el truncado
+`MAX_STRING_LENGTH_PROMPT_IN_DB=2048` solo afecta a los *spend logs* en BD y a stdout). Así, el
+día que se quiera, basta con configurar `callbacks: ["generic_api"]` +
+`GENERIC_LOGGER_ENDPOINT=<evalscore>/v1/traces` en el gateway, sin código adicional.
+
+### ¿Qué pasa si los prompts dependen del gateway?
+LiteLLM proxy ya tiene un registro de prompts versionados (`/prompts`, `/prompts/{id}/versions`,
+`/prompts/test`) y acepta `prompt_id`, `prompt_version` y `prompt_variables` en cada llamada (con
+integraciones dotprompt/Langfuse).
+- ✅ Ventajas: única fuente de verdad (se evalúa exactamente el prompt de producción), sin
+  duplicar, y alineado con Langfuse en el futuro.
+- ❌ Inconvenientes: escribir prompts suele requerir permisos de admin del gateway corporativo;
+  muchas apps no usan ese registro (prompts en código); las variantes del optimizador serían
+  borradores que no deben ir al gateway; dependemos de la versión/feature de LiteLLM (API
+  reciente y cambiante).
+- **Propuesta (híbrida)**: puerto `PromptSourcePort` con dos adaptadores:
+  - `LOCAL`: registro propio en evalscore (borradores, variantes del optimizador, prompts que
+    viven en código).
+  - `LITELLM`: **solo lectura** de `prompt_id@version` del gateway.
+  - En el futuro, `LANGFUSE`.
+  - Cada variante referencia `{source, id, version}`; al iniciar el run se **resuelve y se
+    congela una copia** (snapshot) para que sea reproducible.
+
+## 3. Decisiones confirmadas
+- Captura: modo activo + endpoint de importación compatible con `generic_api` (sin tocar el
+  gateway de entrada).
+- Alcance: respuesta, eficiencia, orquestación, experimentos, optimizador, fiabilidad y
+  calibración, CI gating, importación de trazas. **Fuera**: evaluación online con muestreo,
+  explorador de producción, Synthesizer/simulador (fases futuras; el diseño no las bloquea).
+- `AILLM_RUNTIME` se mantiene.
+- El proveedor del **juez** es seleccionable por perfil (`LITELLM`, `OPENAI`, `AZURE_OPENAI`,
+  `OLLAMA` inicialmente); DeepEval depende de un modelo juez neutral, nunca de `LiteLLMModel`
+  directamente. LiteLLM se conserva como un proveedor y como target, no como dependencia
+  obligatoria del motor de métricas.
+- Tools: **mocks** (respuestas fijas) en el target `LITELLM` + tools reales vía `AILLM_RUNTIME`/`HTTP`.
+- Front: React 19 + Vite + TS en `avh-evalscore/web` (monorepo), OIDC PKCE + modo dev sin auth.
+- Git: una issue y una rama por cambio; PR enlazada a su issue; el merge lo hace el propietario.
+  Cada cambio de contrato va primero en `app-devtools` (PR → merge → release) y después se
+  consume en `code/` con `contract-update` + `generate-source`.
+- Un run `COMPLETED` puede contener intentos `ERROR`: cualquier veredicto agregado (pass rate,
+  `GatePolicy`, leaderboard) debe tratarlos explícitamente (excluidos y contados aparte, o como
+  fallo según política).
+
+## 4. Diseño técnico
+
+### 4.1 Dominio (nuevos conceptos / cambios)
+- **Scorecard**: `Evaluation.evaluator` (una métrica) → `Evaluation.scorecard`:
+  `judge {provider, profile, model}` + `metrics: [MetricSpec {kind, threshold, weight, params}]`.
+  `provider` describe cómo construir el juez (`LITELLM`, `OPENAI`, `AZURE_OPENAI`, `OLLAMA`),
+  mientras que `profile` referencia exclusivamente configuración de entorno y secretos. `params`
+  según el tipo: `criteria`/`evaluationSteps` (GEval), árbol DAG, `jsonSchema`,
+  `allowedTools`/`deniedTools`, `pattern`… Validación por tipo en el dominio.
+- **Catálogo de métricas** (`MetricKind`), agrupadas por familia:
+  - Respuesta: `G_EVAL`, `DAG`, `ANSWER_RELEVANCY`, `FAITHFULNESS`, `HALLUCINATION`,
+    `CONTEXTUAL_*`, `SUMMARIZATION`, `PROMPT_ALIGNMENT`, `JSON_CORRECTNESS`, `EXACT_MATCH`,
+    `PATTERN_MATCH`.
+  - Seguridad: `TOXICITY`, `BIAS`, `PII_LEAKAGE`, `MISUSE`, `ROLE_VIOLATION`, `NON_ADVICE`.
+  - Conversación: `CONVERSATIONAL_G_EVAL`, `KNOWLEDGE_RETENTION`, `ROLE_ADHERENCE`,
+    `CONVERSATION_COMPLETENESS`, `TURN_RELEVANCY`, `TOPIC_ADHERENCE`.
+  - Agente: `TASK_COMPLETION`, `TOOL_CORRECTNESS`, `ARGUMENT_CORRECTNESS`, `TOOL_PERMISSION`,
+    `TOOL_USE`, `PLAN_QUALITY`, `PLAN_ADHERENCE`, `STEP_EFFICIENCY`, `GOAL_ACCURACY`,
+    `AGENT_LOOP_DETECTION`, `MCP_USE`.
+  - Propias: `DECISION_QUALITY` (auditoría paso a paso) y `TRAJECTORY` (la determinista
+    actual, ahora como métrica).
+- **TraceStep enriquecido**: `id`/`parentId` (jerarquía), `usage {promptTokens,
+  completionTokens, cachedTokens, costUsd}`, `latencyMs`, `ttftMs`, `toolCalls [{id, name,
+  arguments}]`, `status/error`. *(Hecho en 0.1.4: contenido completo en BD, previews con
+  `truncated` y endpoint `/trace`. Pendiente: el resto de campos de esta lista.)*
+- **EvaluationCase**: añade `variables` (para plantillas de prompt), `context` /
+  `retrievalContext` (faithfulness/RAG), `expectedTools [{name, arguments?}]` (generaliza
+  `TrajectoryStepExpectation` con argumentos opcionales), `tags`. Importación/exportación masiva
+  en JSONL/CSV.
+- **Target**: `LITELLM` añade `prompt: PromptRef?`, `parameters {temperature, maxTokens, topP,
+  seed…}`, `toolset: MockTool[]` (JSON schema + respuestas fijas por coincidencia de argumentos,
+  más una respuesta por defecto), `maxAgentTurns`. El invoker ejecuta un bucle agente con las
+  tools simuladas → orquestación evaluable de forma determinista y sin efectos secundarios.
+- **EvaluationResult** (ya tiene `status`, `errorCode`, `errorMessage` y `outputTruncated`) →
+  `metricScores [{kind, score, passed, reason, judgeTrace, judgeCostUsd, error?}]` (un fallo del
+  juez en una métrica no invalida las demás),
+  `efficiency {modelCalls, toolCalls, redundantToolCalls, loopsDetected, totalTokens, costUsd,
+  latencyMs, ttftMs}`, `decisionAudit [{stepId, availableTools, chosenAction, verdict
+  OPTIMAL|ACCEPTABLE|SUBOPTIMAL|WRONG, betterAlternative, reason}]` y un `score` agregado
+  ponderado.
+- **Prompt / PromptVersion** (registro LOCAL): plantilla de mensajes con `{{variables}}`,
+  `origin MANUAL|OPTIMIZER|IMPORTED`, notas, autor (`sub` del JWT). `PromptRef {source
+  LOCAL|LITELLM, id, version}`.
+- **Experiment**: `evaluationId` (dataset = sus casos) + `variants [{name, target}]` +
+  `repetitions` + `baselineVariant` + `arena: bool`. Lanza un run por variante (reutiliza el
+  worker) y calcula un **Leaderboard**:
+  - Por variante: media por métrica con IC95% (bootstrap), pass rate, pass@k / pass^k, coste,
+    latencia p50/p95, Elo/Bradley-Terry (ArenaGEval por caso) y pertenencia a la frontera de
+    Pareto.
+  - Significancia pareada frente al baseline (bootstrap pareado).
+  - Matriz de confusión de selección de tools (esperada vs elegida).
+- **RunComparison / Baseline / GatePolicy**: marcar un run como baseline de la suite y comparar
+  cualquier run (deltas por métrica y caso, regresiones). La política (`minPassRate`,
+  `maxScoreDrop`, `maxCostIncrease`, métricas obligatorias) devuelve un veredicto `PASS|FAIL`.
+- **Annotation**: etiqueta humana por resultado/métrica (pass/fail o score + comentario).
+  **Calibration** por métrica: kappa de Cohen, correlación de Spearman, matriz de confusión
+  juez-humano y **umbral sugerido** que maximiza el acuerdo.
+- **PromptOptimization** (job asíncrono): suite + métricas + `PromptRef` base → DeepEval
+  `PromptOptimizer` (GEPA por defecto) con el juez resuelto desde su `JudgeRef`, alimentado con
+  los casos fallidos → N candidatos guardados como `PromptVersion origin=OPTIMIZER` → "crear
+  experimento baseline vs candidatos" en un clic.
+- **ImportedTrace**: `POST /v1/traces` acepta un array de `StandardLoggingPayload` (formato
+  `generic_api`) o una traza normalizada; agrupa por `trace_id`/`session_id`. Se puede evaluar
+  con una scorecard sin invocar ningún target (`POST /v1/evaluations/{id}/trace-runs`).
+  Autenticación: JWT o API key de ingesta (cabecera configurable, compatible con
+  `GENERIC_LOGGER_HEADERS`).
+
+### 4.2 Aplicación / puertos (siguiendo test-service-back)
+- Puertos de entrada `XxxPort` en `application/ports/` (uno por caso de uso), implementaciones
+  en `application/use_cases/`.
+- Nuevos puertos de salida: `PromptSourcePort` (+ resolver por `source`),
+  `MetricEnginePort.evaluate(testCase, metrics) -> list[MetricScore]`, `ArenaJudgePort`,
+  `PromptOptimizerPort`, `JudgeAvailabilityPort`, `ExperimentRepositoryPort`, `PromptRepositoryPort`,
+  `AnnotationRepositoryPort`, `TraceRepositoryPort`, `ModelCatalogPort` (resuelto por proveedor)
+  y `PricingPort` (adaptador LiteLLM inicial, ampliable por proveedor).
+- La lógica determinista (eficiencia, trayectoria, estadísticos, Pareto, Elo, kappa, gate) vive
+  en dominio/aplicación, en Python puro y testeable sin LLM.
+- La división de puertos y casos de uso por fichero ya está hecha; los recursos nuevos siguen
+  el mismo patrón.
+
+### 4.3 Infraestructura
+- `DeepEvalMetricEngineAdapter`: traduce traza → `LLMTestCase` / `ConversationalTestCase`
+  (`tools_called`, `expected_tools`, `token_cost`, `completion_time`, `retrieval_context`),
+  obtiene el juez mediante el colaborador interno `JudgeModelResolver` y construye el *trace dict* que piden las
+  métricas con `requires_trace` (StepEfficiency, PlanQuality/Adherence). ⚠️ Usa el atributo
+  privado `_trace_dict`: queda aislado en el adaptador, con tests de contrato y versión de
+  deepeval fijada a una minor (hecho: `>=4.3.2,<4.4`; subir de minor es un cambio explícito
+  con revisión de semántica, p. ej. 4.3 invirtió `ToxicityMetric`).
+- `JudgeModelResolverAdapter`: selecciona un adaptador de juez por `JudgeRef.provider`.
+  `LiteLLMJudgeModelAdapter`, `OpenAIJudgeModelAdapter`, `AzureOpenAIJudgeModelAdapter` y
+  `OllamaJudgeModelAdapter` implementan `DeepEvalBaseLLM` y emiten una `judgeTrace` saneada con
+  el mismo formato neutral. Cada proveedor aporta su comprobación de disponibilidad y catálogo
+  de modelos; no se presupone `GET /v1/models` ni el protocolo LiteLLM.
+- `DecisionQualityMetric`: métrica propia (subclase de `BaseMetric` de DeepEval) que juzga cada
+  paso `MODEL` con tool calls o respuesta final.
+- `LiteLLMTargetInvoker` → bucle agente con tools simuladas, `prompt_id/prompt_variables` cuando
+  `source=LITELLM`, y captura de `usage`/coste/latencia/TTFT.
+- `LiteLLMPromptSourceAdapter` (lectura de `/prompts/...`), `LocalPromptSourceAdapter`.
+- Persistencia: JSONB para trazas y puntuaciones. Mientras la BD no esté desplegada se editan
+  los scripts de `resources/compose/postgres/init/` (requiere recrear la BD local). **Antes del
+  primer despliegue** hay que introducir migraciones versionadas *forward-only* (p. ej. Alembic
+  o scripts numerados aplicados por un job), porque el cambio `evaluator` → `scorecard` y los
+  nuevos recursos alteran el esquema. La app sigue sin migrar en runtime.
+- Listados de resultados: hoy se cargan las trazas JSONB completas y se recortan en el mapper
+  REST. Si las trazas crecen, recortar en SQL o diferir columnas en los listados.
+- REST: controladores por recurso + mappers explícitos (patrón actual).
+- Transversal: identidad simulada en dev (ya existe como `AUTH_MOCK_ENABLED`; el front envía
+  cualquier Bearer), CORS configurable, `/health/live` y `/health/ready`, logs JSON
+  estructurados.
+
+### 4.4 Contrato OpenAPI (`app-devtools/apis/avh-evalscore/rest`)
+- Releases ya publicadas: 0.1.3 (intentos `ERROR` y `summary`) y 0.1.4 (trazas completas,
+  *previews* y `/trace`).
+- Una release de contrato por fase (0.2.0, 0.3.0…), publicada **solo junto con su
+  implementación** para que nunca haya una versión que el backend no cumpla. Por eso
+  `scorecard` (breaking, aún pre-1.0) va en 0.3.0 con `back-scorecards`, no en 0.2.0. Se respetan RFC 7807, paginación
+  offset/limit/sortBy/order y la estructura `v1/components` + `v1/services`.
+- Recursos nuevos (resumen):
+  - `GET /v1/catalog/metrics` y `GET /v1/catalog/profiles` (perfiles y modelos disponibles).
+  - ~~`GET /v1/evaluation-runs/{id}/results/{resultId}/trace`~~ (hecho en 0.1.4).
+  - `POST /v1/evaluations/{id}/cases:import` y `GET /v1/evaluations/{id}/cases:export`.
+  - `/v1/prompts`, `/v1/prompts/{id}/versions`.
+  - `/v1/experiments`, `/v1/experiments/{id}/leaderboard`.
+  - `/v1/evaluation-runs/{id}/comparison?baseline=`, `PUT /v1/evaluations/{id}/baseline`,
+    `/v1/evaluations/{id}/gate-policy`.
+  - `/v1/evaluation-runs/{id}/results/{resultId}/annotations`,
+    `/v1/evaluations/{id}/calibration`.
+  - `/v1/prompt-optimizations`.
+  - `/v1/traces`, `/v1/evaluations/{id}/trace-runs`.
+- Flujo por fase: PR contrato → release → `contract-sync` + `generate-source` en `code/` →
+  implementación → front.
+
+### 4.5 Frontend (`avh-evalscore/web`)
+- **Stack**: React 19, Vite, TypeScript strict, pnpm.
+  - Datos y navegación: TanStack Router (rutas tipadas, file-based), TanStack Query, TanStack
+    Table.
+  - UI: Tailwind CSS v4 + shadcn/ui (Radix) + lucide, modo claro/oscuro.
+  - Gráficas: Recharts.
+  - Formularios: react-hook-form + zod.
+  - Editores JSON/prompt: CodeMirror 6 (carga diferida).
+  - Cliente API: **orval** (hooks de React Query + zod) generado desde la release del contrato,
+    con un script `contract:sync` que comprueba el sha256 (mismo modelo que el backend).
+  - Auth: `oidc-client-ts` + `react-oidc-context`.
+  - Config en runtime (`/config.json`): la misma imagen sirve para cualquier entorno.
+  - Calidad: Biome (lint + format), Vitest + Testing Library + MSW, Playwright (smoke e2e).
+- **Pantallas**:
+  - **Dashboard**: últimos runs, tendencia de pass rate, coste del periodo.
+  - **Suites**: lista y detalle.
+    - Casos: tabla, editor e importación JSONL/CSV.
+    - **Editor de scorecard**: selector de métricas con descripción y parámetros, todo desde
+      `/catalog`.
+    - Historial de runs con tendencia y baseline.
+  - **Run**:
+    - KPIs: pass rate, métricas, coste, latencia, pass^k.
+    - Tabla de resultados filtrable.
+    - Panel lateral por resultado: salida vs esperada (diff), puntuaciones con razones,
+      **visor de traza** (waterfall MODEL/TOOL/AGENT con tokens/coste/latencia y JSON
+      completo), **auditoría de decisiones** superpuesta en el timeline y anotación humana
+      (👍/👎 o score).
+  - **Comparar runs**: deltas, regresiones y veredicto del gate.
+  - **Experimentos**:
+    - Asistente: suite + variantes (prompt × modelo × parámetros).
+    - Leaderboard con IC, scatter de **Pareto** calidad/coste (burbuja = latencia), Elo,
+      heatmap variante × caso y matriz de confusión de tools.
+  - **Prompts**: registro LOCAL + navegación de LiteLLM (solo lectura), versiones con diff y
+    jobs del optimizador → candidatos → "crear experimento".
+  - **Calibración**: acuerdo juez-humano por métrica y umbral sugerido.
+  - **Trazas importadas**: lista mínima y "evaluar con scorecard".
+- **Despliegue**: build estático servido por `nginx-unprivileged`.
+
+### 4.6 Ejecución local y despliegue
+- `code/Dockerfile` (uv multi-stage, usuario no root) y `web/Dockerfile` (build → nginx).
+- `compose.yaml` en la raíz:
+  - Servicios: `postgres` (scripts init actuales), `api`, `web`.
+  - Perfil opcional `litellm` (imagen OSS `ghcr.io/berriai/litellm` + config de ejemplo,
+    p. ej. con Ollama u OpenAI) para una demo local de extremo a extremo, incluida una prueba
+    del callback `generic_api` → `/v1/traces`. Un perfil `ollama` directo permite demostrar que
+    el juez DeepEval no depende de LiteLLM.
+- `make up` / `make down` / `make seed`: suite de ejemplo con casos, tools simuladas y prompts.
+- CI: workflow `web` con filtros de ruta (lint, typecheck, test, build); release de imágenes a
+  GHCR; Sonar para `web/` con `web/sonar-project.properties` (lcov).
+- **CI gating**: CLI `evalscore gate --evaluation <id> [--prompt-ref …] --wait` (entrypoint en
+  el paquete) que lanza el run, espera y sale con código ≠0 si el gate falla. Se acompaña de un
+  ejemplo de GitHub Action.
+
+## 5. Fases y todos (seguimiento en SQL)
+
+| Fase | Todo id | Resumen | Estado |
+|---|---|---|---|
+| 0 | `close-gh12` | Verificar, commitear y mergear el dominio de GH-12 | ✅ |
+| — | `errored-attempts` | Intentos `ERROR`, `summary`, `TaskGroup` (contrato 0.1.3) | ✅ |
+| — | `pin-deepeval` | `deepeval>=4.3.2,<4.4` | 🔄 #24 |
+| — | `full-traces` | Trazas completas, previews y `/trace` (contrato 0.1.4) | 🔄 #26 |
+| 1 | `contract-v020` | Contrato 0.2.0: catálogo de métricas y perfiles, traza enriquecida (usage, coste, latencia, TTFT, toolCalls, jerarquía), health | ⏳ |
+| 1 | `back-foundations` | CORS, health, perfiles discriminados de juez, `JudgeModelResolver` + probes/catálogo por proveedor | ⏳ |
+| 1 | `back-trace-enrichment` | Usage/coste/latencia/TTFT/toolCalls/jerarquía en trazas | ⏳ |
+| 1 | `local-stack` | Dockerfiles, compose raíz, seed y Makefile raíz | ⏳ |
+| 1 | `db-migrations` | Migraciones versionadas *forward-only* antes del primer despliegue | ⏳ |
+| 2 | `contract-v030` | Contrato 0.3.0: scorecards, casos ampliados, import/export | ⏳ |
+| 2 | `back-scorecards` | Multimétrica, catálogo DeepEval de respuesta/seguridad/conversación, métricas deterministas, coste del juez | ⏳ |
+| 2 | `back-cases-extended` | variables, context, expectedTools, tags, import/export JSONL/CSV | ⏳ |
+| 3 | `contract-v040` | Contrato 0.4.0: toolset simulado, parámetros, eficiencia y auditoría de decisiones | ⏳ |
+| 3 | `back-agent-loop-mocks` | Bucle agente en el target LITELLM con tools simuladas | ⏳ |
+| 3 | `back-efficiency` | Informe de eficiencia determinista + loops y redundancias | ⏳ |
+| 3 | `back-orchestration` | Métricas agénticas DeepEval (trace dict) + `DecisionQualityMetric` | ⏳ |
+| 4 | `contract-v050` + `back-prompts` | Registro de prompts LOCAL + adaptador LiteLLM solo lectura + snapshot en el run | ⏳ |
+| 5 | `contract-v060` + `back-experiments` | Experimentos, leaderboard (IC, pass@k, Pareto, Elo con ArenaGEval, significancia), confusión de tools | ⏳ |
+| 5 | `back-comparison-gate` | Baseline, comparación de runs, GatePolicy (incluida la política para intentos `ERROR`) | ⏳ |
+| 6 | `contract-v070` + `back-reliability` | pass@k/pass^k, anotaciones, calibración y umbral sugerido | ⏳ |
+| 7 | `ci-gating-cli` | CLI `evalscore gate` + ejemplo de GitHub Action | ⏳ |
+| 8 | `contract-v080` + `back-optimizer` | Jobs de PromptOptimizer (GEPA) → candidatos → experimento | ⏳ |
+| 9 | `contract-v090` + `back-trace-import` | `POST /v1/traces` (StandardLoggingPayload) + trace-runs | ⏳ |
+| W1 | `web-scaffold` | Stack, layout, tema, auth OIDC/dev, config runtime, cliente orval, Docker, CI | ⏳ |
+| W2 | `web-evaluations` | Suites, casos, editor de scorecard, runs, resultados (estado `ERROR` y `summary`), visor de traza (previews + `/trace`) y auditoría | ⏳ |
+| W3 | `web-experiments` | Experimentos, leaderboard, Pareto, Elo, heatmap y comparación de runs | ⏳ |
+| W4 | `web-prompts` | Registro, diff de versiones y optimizador | ⏳ |
+| W5 | `web-reliability` | Anotación y calibración | ⏳ |
+| W6 | `web-traces` | Trazas importadas + evaluar | ⏳ |
+| — | `docs` | READMEs (raíz, code, web, contrato) y guía de uso | ⏳ |
+
+El frontend avanza en paralelo a cada fase backend una vez publicada su release de contrato.
+
+## 6. Notas y riesgos
+- **APIs privadas de DeepEval** (`_trace_dict`) → aisladas en el adaptador, con tests de
+  contrato y deepeval fijado a una minor (4.3). La semántica de las métricas puede cambiar entre
+  minors: todas puntúan 1 = aprobado y `threshold` es el mínimo, también `TOXICITY` desde 4.3.
+- **Proveedores de juez**: cada uno normaliza respuestas y trazas a `judgeTrace`; los secretos
+  viven únicamente en perfiles de entorno. Un proveedor no configurado o un modelo no visible
+  falla en el preflight, antes de crear o ejecutar una suite.
+- **Coste de los jueces**: se muestra el coste estimado antes de lanzar experimentos/arena (casos ×
+  variantes × repeticiones × métricas) y se registra el coste real del juez.
+- **Reproducibilidad**: snapshot del prompt resuelto, de la configuración y de la versión de las
+  métricas en cada run.
+- **Seguridad**: secretos solo en perfiles de entorno; redacción de credenciales en trazas (ya
+  existe); `errorMessage` incluye el mensaje de la excepción del proveedor (recortado a 1.000
+  caracteres): vigilar que ningún adaptador lance excepciones con secretos; API key de ingesta
+  separada; límites de tamaño de payload en `/v1/traces` (y el límite de almacenamiento
+  `TRACE_MAX_FIELD_CHARS`).
+- **Esquema de BD**: sin migraciones hasta ahora (BD no desplegada); ver `db-migrations`.
+- **Rendimiento**: el worker en proceso se mantiene; la concurrencia por run es configurable;
+  los agregados de experimentos se calculan al terminar y se persisten.
+- Mantener el estilo actual: sin código de empresa, tests unitarios por capa + integración
+  opt-in en PostgreSQL, ruff, mutmut, Sonar.
+- Futuro (fuera de alcance): evaluación online con muestreo, explorador de producción,
+  Synthesizer/simulador de conversaciones, adaptador Langfuse (prompts y trazas), red teaming
+  con deepteam.
