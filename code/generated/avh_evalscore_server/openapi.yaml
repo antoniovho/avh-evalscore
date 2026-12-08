@@ -5,7 +5,7 @@ info:
     name: Antonio Velasco Horcajada
   description: API for authoring and executing reproducible LLM evaluations.
   title: AVH Evalscore
-  version: 0.1.2
+  version: 0.1.4
 servers:
 - description: Local development server
   url: http://localhost:8080
@@ -1242,6 +1242,14 @@ paths:
         schema:
           $ref: "#/components/schemas/EvaluationResultPassedFilter"
         style: form
+      - description: Return only result attempts with this outcome.
+        explode: true
+        in: query
+        name: status
+        required: false
+        schema:
+          $ref: "#/components/schemas/EvaluationResultStatus"
+        style: form
       - description: Return only result attempts for this evaluation case.
         explode: true
         in: query
@@ -1318,6 +1326,82 @@ paths:
                 $ref: "#/components/schemas/ErrorDetails"
           description: An unexpected server error occurred.
       summary: List immutable evaluation results
+      tags:
+      - Evaluation Runs
+  /v1/evaluation-runs/{runId}/results/{resultId}/trace:
+    get:
+      description: "Returns the complete persisted output, target trace, and judge\
+        \ trace of one result attempt. Listings only return previews of this content."
+      operationId: getEvaluationRunResultTrace
+      parameters:
+      - description: UUID of the evaluation run.
+        explode: false
+        in: path
+        name: runId
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+        style: simple
+      - description: UUID of the evaluation result attempt.
+        explode: false
+        in: path
+        name: resultId
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluationResultTrace"
+          description: Complete result trace
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: Get the complete trace of a result attempt
       tags:
       - Evaluation Runs
   /v1/evaluation-runs/{runId}/cancellations:
@@ -1530,6 +1614,15 @@ components:
       schema:
         $ref: "#/components/schemas/EvaluationResultPassedFilter"
       style: form
+    EvaluationResultStatusFilter:
+      description: Return only result attempts with this outcome.
+      explode: true
+      in: query
+      name: status
+      required: false
+      schema:
+        $ref: "#/components/schemas/EvaluationResultStatus"
+      style: form
     EvaluationResultCaseIdFilter:
       description: Return only result attempts for this evaluation case.
       explode: true
@@ -1557,6 +1650,15 @@ components:
       schema:
         $ref: "#/components/schemas/EvaluationResultScore"
       style: form
+    ResultId:
+      description: UUID of the evaluation result attempt.
+      explode: false
+      in: path
+      name: resultId
+      required: true
+      schema:
+        $ref: "#/components/schemas/UUID"
+      style: simple
   responses:
     BadRequest400:
       content:
@@ -2518,7 +2620,10 @@ components:
       title: EvaluationRunSortBy
       type: string
     EvaluationRunStatus:
-      description: Lifecycle state of an asynchronous evaluation run.
+      description: "Lifecycle state of an asynchronous evaluation run. COMPLETED means\
+        \ every attempt was processed, although some attempts may have an ERROR status.\
+        \ FAILED is reserved for run-level failures, such as unavailable configuration\
+        \ or infrastructure errors."
       enum:
       - CREATED
       - RUNNING
@@ -2528,16 +2633,49 @@ components:
       example: COMPLETED
       title: EvaluationRunStatus
       type: string
-    EvaluationResultScore:
-      description: A normalized evaluation result score.
-      maximum: 1
-      minimum: 0
-      title: EvaluationResultScore
-      type: number
-    EvaluationResultPassedFilter:
-      description: Whether an evaluation result attempt passed its configured threshold.
-      title: EvaluationResultPassedFilter
-      type: boolean
+    EvaluationRunSummary:
+      additionalProperties: false
+      description: Outcome counts of the result attempts persisted for a run.
+      example:
+        total: 0
+        passed: 0
+        failed: 0
+        errored: 0
+      properties:
+        total:
+          minimum: 0
+          title: total
+          type: integer
+        passed:
+          minimum: 0
+          title: passed
+          type: integer
+        failed:
+          minimum: 0
+          title: failed
+          type: integer
+        errored:
+          minimum: 0
+          title: errored
+          type: integer
+      required:
+      - errored
+      - failed
+      - passed
+      - total
+      title: EvaluationRunSummary
+      type: object
+    EvaluationResultStatus:
+      description: Outcome of one result attempt. PASSED and FAILED compare the score
+        with the configured threshold. ERROR means the attempt could not be evaluated
+        because the target invocation or the judge failed.
+      enum:
+      - PASSED
+      - FAILED
+      - ERROR
+      example: PASSED
+      title: EvaluationResultStatus
+      type: string
     TraceStep:
       additionalProperties: false
       example:
@@ -2545,6 +2683,7 @@ components:
         name: name
         input: input
         output: output
+        truncated: false
         startedAt: 2000-01-23T04:56:07.000+00:00
         finishedAt: 2000-01-23T04:56:07.000+00:00
         metadata:
@@ -2559,15 +2698,23 @@ components:
           title: name
           type: string
         input:
-          maxLength: 50000
+          description: "Step input. Listings return a preview of at most 5,000 characters;\
+            \ the trace endpoint returns the complete persisted value."
           nullable: true
           title: input
           type: string
         output:
-          maxLength: 50000
+          description: "Step output. Listings return a preview of at most 5,000 characters;\
+            \ the trace endpoint returns the complete persisted value."
           nullable: true
           title: output
           type: string
+        truncated:
+          default: false
+          description: "Whether input or output was shortened, either as a listing\
+            \ preview or by the service storage safety limit."
+          title: truncated
+          type: boolean
         startedAt:
           format: date-time
           title: startedAt
@@ -2597,6 +2744,7 @@ components:
           name: name
           input: input
           output: output
+          truncated: false
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
           metadata:
@@ -2605,6 +2753,7 @@ components:
           name: name
           input: input
           output: output
+          truncated: false
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
           metadata:
@@ -2613,6 +2762,7 @@ components:
           name: name
           input: input
           output: output
+          truncated: false
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
           metadata:
@@ -2621,6 +2771,7 @@ components:
           name: name
           input: input
           output: output
+          truncated: false
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
           metadata:
@@ -2629,6 +2780,7 @@ components:
           name: name
           input: input
           output: output
+          truncated: false
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
           metadata:
@@ -2692,16 +2844,21 @@ components:
         id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         attempt: 1
+        status: PASSED
         output: output
-        score: 0.6027456183070403
+        outputTruncated: false
+        score: 0.23021358869347652
         passed: true
         reasoning: reasoning
+        errorCode: TARGET_INVOCATION_ERROR
+        errorMessage: errorMessage
         trace:
           steps:
           - kind: MODEL
             name: name
             input: input
             output: output
+            truncated: false
             startedAt: 2000-01-23T04:56:07.000+00:00
             finishedAt: 2000-01-23T04:56:07.000+00:00
             metadata:
@@ -2710,6 +2867,7 @@ components:
             name: name
             input: input
             output: output
+            truncated: false
             startedAt: 2000-01-23T04:56:07.000+00:00
             finishedAt: 2000-01-23T04:56:07.000+00:00
             metadata:
@@ -2718,6 +2876,7 @@ components:
             name: name
             input: input
             output: output
+            truncated: false
             startedAt: 2000-01-23T04:56:07.000+00:00
             finishedAt: 2000-01-23T04:56:07.000+00:00
             metadata:
@@ -2726,6 +2885,7 @@ components:
             name: name
             input: input
             output: output
+            truncated: false
             startedAt: 2000-01-23T04:56:07.000+00:00
             finishedAt: 2000-01-23T04:56:07.000+00:00
             metadata:
@@ -2734,6 +2894,7 @@ components:
             name: name
             input: input
             output: output
+            truncated: false
             startedAt: 2000-01-23T04:56:07.000+00:00
             finishedAt: 2000-01-23T04:56:07.000+00:00
             metadata:
@@ -2744,6 +2905,7 @@ components:
             name: name
             input: input
             output: output
+            truncated: false
             startedAt: 2000-01-23T04:56:07.000+00:00
             finishedAt: 2000-01-23T04:56:07.000+00:00
             metadata:
@@ -2752,6 +2914,7 @@ components:
             name: name
             input: input
             output: output
+            truncated: false
             startedAt: 2000-01-23T04:56:07.000+00:00
             finishedAt: 2000-01-23T04:56:07.000+00:00
             metadata:
@@ -2760,6 +2923,7 @@ components:
             name: name
             input: input
             output: output
+            truncated: false
             startedAt: 2000-01-23T04:56:07.000+00:00
             finishedAt: 2000-01-23T04:56:07.000+00:00
             metadata:
@@ -2768,6 +2932,7 @@ components:
             name: name
             input: input
             output: output
+            truncated: false
             startedAt: 2000-01-23T04:56:07.000+00:00
             finishedAt: 2000-01-23T04:56:07.000+00:00
             metadata:
@@ -2776,6 +2941,7 @@ components:
             name: name
             input: input
             output: output
+            truncated: false
             startedAt: 2000-01-23T04:56:07.000+00:00
             finishedAt: 2000-01-23T04:56:07.000+00:00
             metadata:
@@ -2807,25 +2973,51 @@ components:
           minimum: 1
           title: attempt
           type: integer
+        status:
+          $ref: "#/components/schemas/EvaluationResultStatus"
         output:
-          maxLength: 50000
+          description: "Target output. Listings return a preview of at most 5,000\
+            \ characters; the trace endpoint returns the complete persisted value."
           nullable: true
           title: output
           type: string
+        outputTruncated:
+          default: false
+          description: "Whether output was shortened, either as a listing preview\
+            \ or by the service storage safety limit."
+          title: outputTruncated
+          type: boolean
         score:
-          description: A normalized evaluation result score.
+          description: "Normalized score, or null when the attempt has an ERROR status."
           maximum: 1
           minimum: 0
-          title: EvaluationResultScore
+          nullable: true
+          title: score
           type: number
         passed:
-          description: Whether an evaluation result attempt passed its configured
-            threshold.
-          title: EvaluationResultPassedFilter
+          description: "Whether the attempt passed its threshold, or null for ERROR\
+            \ attempts."
+          nullable: true
+          title: passed
           type: boolean
         reasoning:
+          description: "Judge reasoning, or null when the attempt has an ERROR status."
           maxLength: 50000
+          nullable: true
           title: reasoning
+          type: string
+        errorCode:
+          description: Machine-readable failure code for ERROR attempts.
+          example: TARGET_INVOCATION_ERROR
+          maxLength: 100
+          nullable: true
+          title: errorCode
+          type: string
+        errorMessage:
+          description: "Safe, truncated failure explanation for ERROR attempts."
+          maxLength: 5000
+          nullable: true
+          title: errorMessage
           type: string
         trace:
           $ref: "#/components/schemas/EvaluationTrace"
@@ -2845,6 +3037,7 @@ components:
       - passed
       - reasoning
       - score
+      - status
       title: EvaluationResult
       type: object
     EvaluationRun:
@@ -2875,20 +3068,30 @@ components:
         startedAt: 2000-01-23T04:56:07.000+00:00
         finishedAt: 2000-01-23T04:56:07.000+00:00
         error: error
+        summary:
+          total: 0
+          passed: 0
+          failed: 0
+          errored: 0
         results:
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           attempt: 1
+          status: PASSED
           output: output
-          score: 0.6027456183070403
+          outputTruncated: false
+          score: 0.23021358869347652
           passed: true
           reasoning: reasoning
+          errorCode: TARGET_INVOCATION_ERROR
+          errorMessage: errorMessage
           trace:
             steps:
             - kind: MODEL
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -2897,6 +3100,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -2905,6 +3109,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -2913,6 +3118,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -2921,6 +3127,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -2931,6 +3138,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -2939,6 +3147,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -2947,6 +3156,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -2955,6 +3165,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -2963,6 +3174,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -2984,16 +3196,21 @@ components:
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           attempt: 1
+          status: PASSED
           output: output
-          score: 0.6027456183070403
+          outputTruncated: false
+          score: 0.23021358869347652
           passed: true
           reasoning: reasoning
+          errorCode: TARGET_INVOCATION_ERROR
+          errorMessage: errorMessage
           trace:
             steps:
             - kind: MODEL
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -3002,6 +3219,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -3010,6 +3228,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -3018,6 +3237,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -3026,6 +3246,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -3036,6 +3257,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -3044,6 +3266,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -3052,6 +3275,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -3060,6 +3284,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -3068,6 +3293,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -3115,6 +3341,8 @@ components:
           maxLength: 5000
           title: error
           type: string
+        summary:
+          $ref: "#/components/schemas/EvaluationRunSummary"
         results:
           description: Persisted result attempts available when the run is retrieved.
           items:
@@ -3158,20 +3386,30 @@ components:
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
           error: error
+          summary:
+            total: 0
+            passed: 0
+            failed: 0
+            errored: 0
           results:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            outputTruncated: false
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3180,6 +3418,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3188,6 +3427,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3196,6 +3436,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3204,6 +3445,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3214,6 +3456,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3222,6 +3465,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3230,6 +3474,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3238,6 +3483,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3246,6 +3492,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3267,16 +3514,21 @@ components:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            outputTruncated: false
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3285,6 +3537,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3293,6 +3546,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3301,6 +3555,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3309,6 +3564,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3319,6 +3575,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3327,6 +3584,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3335,6 +3593,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3343,6 +3602,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3351,6 +3611,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3394,20 +3655,30 @@ components:
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
           error: error
+          summary:
+            total: 0
+            passed: 0
+            failed: 0
+            errored: 0
           results:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            outputTruncated: false
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3416,6 +3687,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3424,6 +3696,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3432,6 +3705,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3440,6 +3714,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3450,6 +3725,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3458,6 +3734,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3466,6 +3743,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3474,6 +3752,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3482,6 +3761,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3503,16 +3783,21 @@ components:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            outputTruncated: false
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3521,6 +3806,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3529,6 +3815,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3537,6 +3824,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3545,6 +3833,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3555,6 +3844,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3563,6 +3853,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3571,6 +3862,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3579,6 +3871,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3587,6 +3880,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3630,20 +3924,30 @@ components:
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
           error: error
+          summary:
+            total: 0
+            passed: 0
+            failed: 0
+            errored: 0
           results:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            outputTruncated: false
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3652,6 +3956,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3660,6 +3965,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3668,6 +3974,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3676,6 +3983,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3686,6 +3994,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3694,6 +4003,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3702,6 +4012,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3710,6 +4021,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3718,6 +4030,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3739,16 +4052,21 @@ components:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            outputTruncated: false
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3757,6 +4075,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3765,6 +4084,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3773,6 +4093,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3781,6 +4102,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3791,6 +4113,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3799,6 +4122,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3807,6 +4131,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3815,6 +4140,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3823,6 +4149,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3866,20 +4193,30 @@ components:
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
           error: error
+          summary:
+            total: 0
+            passed: 0
+            failed: 0
+            errored: 0
           results:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            outputTruncated: false
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3888,6 +4225,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3896,6 +4234,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3904,6 +4243,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3912,6 +4252,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3922,6 +4263,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3930,6 +4272,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3938,6 +4281,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3946,6 +4290,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3954,6 +4299,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3975,16 +4321,21 @@ components:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            outputTruncated: false
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -3993,6 +4344,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4001,6 +4353,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4009,6 +4362,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4017,6 +4371,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4027,6 +4382,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4035,6 +4391,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4043,6 +4400,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4051,6 +4409,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4059,6 +4418,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4102,20 +4462,30 @@ components:
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
           error: error
+          summary:
+            total: 0
+            passed: 0
+            failed: 0
+            errored: 0
           results:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            outputTruncated: false
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4124,6 +4494,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4132,6 +4503,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4140,6 +4512,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4148,6 +4521,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4158,6 +4532,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4166,6 +4541,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4174,6 +4550,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4182,6 +4559,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4190,6 +4568,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4211,16 +4590,21 @@ components:
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             attempt: 1
+            status: PASSED
             output: output
-            score: 0.6027456183070403
+            outputTruncated: false
+            score: 0.23021358869347652
             passed: true
             reasoning: reasoning
+            errorCode: TARGET_INVOCATION_ERROR
+            errorMessage: errorMessage
             trace:
               steps:
               - kind: MODEL
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4229,6 +4613,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4237,6 +4622,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4245,6 +4631,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4253,6 +4640,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4263,6 +4651,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4271,6 +4660,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4279,6 +4669,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4287,6 +4678,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4295,6 +4687,7 @@ components:
                 name: name
                 input: input
                 output: output
+                truncated: false
                 startedAt: 2000-01-23T04:56:07.000+00:00
                 finishedAt: 2000-01-23T04:56:07.000+00:00
                 metadata:
@@ -4341,6 +4734,16 @@ components:
       example: CREATED_AT
       title: EvaluationResultSortBy
       type: string
+    EvaluationResultPassedFilter:
+      description: Whether an evaluation result attempt passed its configured threshold.
+      title: EvaluationResultPassedFilter
+      type: boolean
+    EvaluationResultScore:
+      description: A normalized evaluation result score.
+      maximum: 1
+      minimum: 0
+      title: EvaluationResultScore
+      type: number
     EvaluationResultListResponse:
       additionalProperties: false
       example:
@@ -4348,16 +4751,21 @@ components:
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           attempt: 1
+          status: PASSED
           output: output
-          score: 0.6027456183070403
+          outputTruncated: false
+          score: 0.23021358869347652
           passed: true
           reasoning: reasoning
+          errorCode: TARGET_INVOCATION_ERROR
+          errorMessage: errorMessage
           trace:
             steps:
             - kind: MODEL
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4366,6 +4774,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4374,6 +4783,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4382,6 +4792,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4390,6 +4801,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4400,6 +4812,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4408,6 +4821,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4416,6 +4830,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4424,6 +4839,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4432,6 +4848,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4453,16 +4870,21 @@ components:
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           attempt: 1
+          status: PASSED
           output: output
-          score: 0.6027456183070403
+          outputTruncated: false
+          score: 0.23021358869347652
           passed: true
           reasoning: reasoning
+          errorCode: TARGET_INVOCATION_ERROR
+          errorMessage: errorMessage
           trace:
             steps:
             - kind: MODEL
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4471,6 +4893,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4479,6 +4902,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4487,6 +4911,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4495,6 +4920,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4505,6 +4931,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4513,6 +4940,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4521,6 +4949,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4529,6 +4958,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4537,6 +4967,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4558,16 +4989,21 @@ components:
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           attempt: 1
+          status: PASSED
           output: output
-          score: 0.6027456183070403
+          outputTruncated: false
+          score: 0.23021358869347652
           passed: true
           reasoning: reasoning
+          errorCode: TARGET_INVOCATION_ERROR
+          errorMessage: errorMessage
           trace:
             steps:
             - kind: MODEL
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4576,6 +5012,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4584,6 +5021,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4592,6 +5030,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4600,6 +5039,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4610,6 +5050,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4618,6 +5059,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4626,6 +5068,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4634,6 +5077,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4642,6 +5086,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4663,16 +5108,21 @@ components:
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           attempt: 1
+          status: PASSED
           output: output
-          score: 0.6027456183070403
+          outputTruncated: false
+          score: 0.23021358869347652
           passed: true
           reasoning: reasoning
+          errorCode: TARGET_INVOCATION_ERROR
+          errorMessage: errorMessage
           trace:
             steps:
             - kind: MODEL
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4681,6 +5131,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4689,6 +5140,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4697,6 +5149,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4705,6 +5158,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4715,6 +5169,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4723,6 +5178,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4731,6 +5187,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4739,6 +5196,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4747,6 +5205,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4768,16 +5227,21 @@ components:
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           attempt: 1
+          status: PASSED
           output: output
-          score: 0.6027456183070403
+          outputTruncated: false
+          score: 0.23021358869347652
           passed: true
           reasoning: reasoning
+          errorCode: TARGET_INVOCATION_ERROR
+          errorMessage: errorMessage
           trace:
             steps:
             - kind: MODEL
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4786,6 +5250,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4794,6 +5259,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4802,6 +5268,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4810,6 +5277,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4820,6 +5288,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4828,6 +5297,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4836,6 +5306,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4844,6 +5315,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4852,6 +5324,7 @@ components:
               name: name
               input: input
               output: output
+              truncated: false
               startedAt: 2000-01-23T04:56:07.000+00:00
               finishedAt: 2000-01-23T04:56:07.000+00:00
               metadata:
@@ -4887,6 +5360,130 @@ components:
       - data
       - pagination
       title: EvaluationResultListResponse
+      type: object
+    EvaluationResultTrace:
+      additionalProperties: false
+      description: Complete persisted execution evidence of one result attempt.
+      example:
+        resultId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        output: output
+        outputTruncated: true
+        trace:
+          steps:
+          - kind: MODEL
+            name: name
+            input: input
+            output: output
+            truncated: false
+            startedAt: 2000-01-23T04:56:07.000+00:00
+            finishedAt: 2000-01-23T04:56:07.000+00:00
+            metadata:
+              key: metadata
+          - kind: MODEL
+            name: name
+            input: input
+            output: output
+            truncated: false
+            startedAt: 2000-01-23T04:56:07.000+00:00
+            finishedAt: 2000-01-23T04:56:07.000+00:00
+            metadata:
+              key: metadata
+          - kind: MODEL
+            name: name
+            input: input
+            output: output
+            truncated: false
+            startedAt: 2000-01-23T04:56:07.000+00:00
+            finishedAt: 2000-01-23T04:56:07.000+00:00
+            metadata:
+              key: metadata
+          - kind: MODEL
+            name: name
+            input: input
+            output: output
+            truncated: false
+            startedAt: 2000-01-23T04:56:07.000+00:00
+            finishedAt: 2000-01-23T04:56:07.000+00:00
+            metadata:
+              key: metadata
+          - kind: MODEL
+            name: name
+            input: input
+            output: output
+            truncated: false
+            startedAt: 2000-01-23T04:56:07.000+00:00
+            finishedAt: 2000-01-23T04:56:07.000+00:00
+            metadata:
+              key: metadata
+        judgeTrace:
+          steps:
+          - kind: MODEL
+            name: name
+            input: input
+            output: output
+            truncated: false
+            startedAt: 2000-01-23T04:56:07.000+00:00
+            finishedAt: 2000-01-23T04:56:07.000+00:00
+            metadata:
+              key: metadata
+          - kind: MODEL
+            name: name
+            input: input
+            output: output
+            truncated: false
+            startedAt: 2000-01-23T04:56:07.000+00:00
+            finishedAt: 2000-01-23T04:56:07.000+00:00
+            metadata:
+              key: metadata
+          - kind: MODEL
+            name: name
+            input: input
+            output: output
+            truncated: false
+            startedAt: 2000-01-23T04:56:07.000+00:00
+            finishedAt: 2000-01-23T04:56:07.000+00:00
+            metadata:
+              key: metadata
+          - kind: MODEL
+            name: name
+            input: input
+            output: output
+            truncated: false
+            startedAt: 2000-01-23T04:56:07.000+00:00
+            finishedAt: 2000-01-23T04:56:07.000+00:00
+            metadata:
+              key: metadata
+          - kind: MODEL
+            name: name
+            input: input
+            output: output
+            truncated: false
+            startedAt: 2000-01-23T04:56:07.000+00:00
+            finishedAt: 2000-01-23T04:56:07.000+00:00
+            metadata:
+              key: metadata
+      properties:
+        resultId:
+          format: uuid
+          title: id
+          type: string
+        output:
+          nullable: true
+          title: output
+          type: string
+        outputTruncated:
+          description: Whether output was shortened by the service storage safety
+            limit.
+          title: outputTruncated
+          type: boolean
+        trace:
+          $ref: "#/components/schemas/EvaluationTrace"
+        judgeTrace:
+          $ref: "#/components/schemas/EvaluationTrace"
+      required:
+      - outputTruncated
+      - resultId
+      title: EvaluationResultTrace
       type: object
   securitySchemes:
     bearerAuth:

@@ -1,7 +1,10 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResult
+from evalscore.domain.model.evaluation_runs.evaluation_result import (
+    EvaluationResult,
+    EvaluationResultErrorCode,
+)
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
 from evalscore.domain.model.evaluations.evaluation import (
     DeepEvalMetricKind,
@@ -111,4 +114,18 @@ def a_result() -> EvaluationResult:
                 ),
             )
         ),
+    )
+
+
+def an_errored_result() -> EvaluationResult:
+    return EvaluationResult.errored(
+        identifier=RESULT_ID,
+        run_id=RUN_ID,
+        case_id=CASE_ID,
+        attempt=2,
+        error_code=EvaluationResultErrorCode.EVALUATION_ENGINE_ERROR,
+        error=TimeoutError("judge did not answer"),
+        created_at=NOW,
+        output="Order ORD-123 is dispatched.",
+        trace=a_trace(),
     )

@@ -1,9 +1,14 @@
 import asyncio
+from dataclasses import replace
+from uuid import UUID
 
 import pytest
 
 from evalscore.application.use_cases.evaluation_runs.cancel_evaluation_run_use_case import (
     CancelEvaluationRunUseCase,
+)
+from evalscore.application.use_cases.evaluation_runs.get_evaluation_result_trace_use_case import (  # noqa: E501
+    GetEvaluationResultTraceUseCase,
 )
 from evalscore.application.use_cases.evaluation_runs.get_evaluation_run_use_case import (
     GetEvaluationRunUseCase,
@@ -17,7 +22,14 @@ from evalscore.application.use_cases.evaluation_runs.schedule_evaluation_case_ru
 from evalscore.application.use_cases.evaluation_runs.schedule_evaluation_run_use_case import (
     ScheduleEvaluationRunUseCase,
 )
-from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRunStatus
+from evalscore.domain.model.evaluation_runs.evaluation_result import (
+    EvaluationResultErrorCode,
+    EvaluationResultStatus,
+)
+from evalscore.domain.model.evaluation_runs.evaluation_run import (
+    EvaluationRunStatus,
+    EvaluationRunSummary,
+)
 from evalscore.domain.model.evaluations.evaluation_case import (
     EvaluationCase,
     EvaluationCaseKind,
@@ -33,6 +45,7 @@ from tests.mothers.application import (
     FIXED_TIME,
     RUN_ID,
     AvailableEvaluationChecker,
+    CountingIdentifiers,
     FixedClock,
     InMemoryEvaluationRepository,
     InMemoryEvaluationRunCancellationRegistry,
@@ -47,6 +60,8 @@ from tests.mothers.application import (
     _an_evaluation,
     _an_evaluation_case,
 )
+
+OTHER_CASE_ID = UUID("00000000-0000-0000-0000-000000000005")
 
 
 class TestScheduleEvaluationRunUseCase:
@@ -129,6 +144,7 @@ class TestProcessNextEvaluationRunUseCase:
             AvailableEvaluationChecker(),
             FixedClock(),
             InMemoryEvaluationRunCancellationRegistry(),
+            CountingIdentifiers(),
         )
 
         processed_run = await use_case.execute()
@@ -168,6 +184,7 @@ class TestProcessNextEvaluationRunUseCase:
             AvailableEvaluationChecker(),
             FixedClock(),
             InMemoryEvaluationRunCancellationRegistry(),
+            CountingIdentifiers(),
         )
 
         await use_case.execute()
@@ -197,6 +214,7 @@ class TestProcessNextEvaluationRunUseCase:
             UnavailableEvaluationChecker(),
             FixedClock(),
             InMemoryEvaluationRunCancellationRegistry(),
+            CountingIdentifiers(),
         )
 
         processed_run = await use_case.execute()
@@ -230,6 +248,7 @@ class TestProcessNextEvaluationRunUseCase:
             AvailableEvaluationChecker(),
             FixedClock(),
             cancellations,
+            CountingIdentifiers(),
         )
 
         processing = asyncio.create_task(processor.execute())
@@ -268,6 +287,7 @@ class TestProcessNextEvaluationRunUseCase:
             AvailableEvaluationChecker(),
             FixedClock(),
             InMemoryEvaluationRunCancellationRegistry(),
+            CountingIdentifiers(),
         )
 
         processing = asyncio.create_task(processor.execute())
@@ -281,6 +301,128 @@ class TestProcessNextEvaluationRunUseCase:
         assert processed is evaluation_run
         assert processed.status is EvaluationRunStatus.CANCELLED
         assert run_repository.results == []
+
+    async def test_when_target_fails_for_one_case_expect_errored_attempts_and_run_completed(
+        self,
+    ) -> None:
+        class FailingCaseTargetInvoker(StubTargetInvoker):
+            async def invoke(self, evaluation, evaluation_case, cancellation):
+                if evaluation_case.identifier == CASE_ID:
+                    raise RuntimeError("target returned 503")
+                return await super().invoke(evaluation, evaluation_case, cancellation)
+
+        evaluation_run, run_repository = _a_two_case_run(repetitions=2)
+        use_case = _a_processor(run_repository, FailingCaseTargetInvoker())
+
+        processed_run = await use_case.execute()
+
+        errored = [result for result in run_repository.results if result.case_id == CASE_ID]
+        assert processed_run is evaluation_run
+        assert processed_run.status is EvaluationRunStatus.COMPLETED
+        assert EvaluationRunSummary.from_results(run_repository.results) == (
+            EvaluationRunSummary(passed=2, errored=2)
+        )
+        assert processed_run.results == run_repository.results
+        assert {result.run_id for result in run_repository.results} == {RUN_ID}
+        assert {result.created_at for result in errored} == {FIXED_TIME}
+        assert [result.attempt for result in errored] == [1, 2]
+        assert {result.error_code for result in errored} == {
+            EvaluationResultErrorCode.TARGET_INVOCATION_ERROR
+        }
+        assert {result.error_message for result in errored} == {"RuntimeError: target returned 503"}
+        assert all(result.output is None for result in errored)
+
+    async def test_when_attempt_is_evaluated_expect_providers_receive_run_snapshot_and_output(
+        self, mocker
+    ) -> None:
+        evaluation_run = replace(
+            _a_created_evaluation_run(_an_evaluation(repetitions=1)),
+            case_snapshot=(_an_evaluation_case(),),
+        )
+        run_repository = InMemoryEvaluationRunRepository([evaluation_run])
+        target_invoker = StubTargetInvoker()
+        evaluation_engine = StubEvaluationEngine()
+        invoke = mocker.spy(target_invoker, "invoke")
+        evaluate = mocker.spy(evaluation_engine, "evaluate")
+        use_case = _a_processor(run_repository, target_invoker, evaluation_engine=evaluation_engine)
+
+        await use_case.execute()
+
+        snapshot, evaluation_case, invoke_cancellation = invoke.call_args.args
+        run_id, judged_snapshot, judged_case, output, attempt, evaluate_cancellation = (
+            evaluate.call_args.args
+        )
+        assert snapshot is evaluation_run.snapshot
+        assert evaluation_case == _an_evaluation_case()
+        assert isinstance(invoke_cancellation, asyncio.Event)
+        assert (run_id, judged_snapshot, judged_case, attempt) == (
+            RUN_ID,
+            evaluation_run.snapshot,
+            evaluation_case,
+            1,
+        )
+        assert output == "The request was completed successfully."
+        assert evaluate_cancellation is invoke_cancellation
+
+    async def test_when_judge_fails_expect_errored_attempt_with_target_evidence(self) -> None:
+        class FailingEvaluationEngine(StubEvaluationEngine):
+            async def evaluate(self, *_: object):
+                raise TimeoutError("judge did not answer")
+
+        evaluation_run, run_repository = _a_two_case_run(repetitions=1)
+        use_case = _a_processor(
+            run_repository, TraceTargetInvoker(), evaluation_engine=FailingEvaluationEngine()
+        )
+
+        await use_case.execute()
+
+        assert evaluation_run.status is EvaluationRunStatus.COMPLETED
+        assert len(run_repository.results) == 2
+        result = run_repository.results[0]
+        assert result.status is EvaluationResultStatus.ERROR
+        assert result.error_code is EvaluationResultErrorCode.EVALUATION_ENGINE_ERROR
+        assert result.error_message == "TimeoutError: judge did not answer"
+        assert result.output == "The request was completed successfully."
+        assert result.trace is not None
+
+    async def test_when_persisting_a_result_fails_expect_sibling_work_cancelled_and_run_failed(
+        self,
+    ) -> None:
+        class BlockingOtherCaseTargetInvoker(StubTargetInvoker):
+            def __init__(self) -> None:
+                super().__init__()
+                self.other_case_started = asyncio.Event()
+                self.other_case_cancelled = False
+
+            async def invoke(self, evaluation, evaluation_case, cancellation):
+                if evaluation_case.identifier == CASE_ID:
+                    await self.other_case_started.wait()
+                    return await super().invoke(evaluation, evaluation_case, cancellation)
+                self.other_case_started.set()
+                try:
+                    await asyncio.Event().wait()
+                except asyncio.CancelledError:
+                    self.other_case_cancelled = True
+                    raise
+
+        class FailingResultRepository(InMemoryEvaluationRunRepository):
+            async def save_result(self, result):
+                raise RuntimeError("database unavailable")
+
+        evaluation_run, _ = _a_two_case_run(repetitions=1)
+        run_repository = FailingResultRepository([evaluation_run])
+        target_invoker = BlockingOtherCaseTargetInvoker()
+        cancellations = InMemoryEvaluationRunCancellationRegistry()
+        use_case = _a_processor(run_repository, target_invoker, cancellations=cancellations)
+
+        with pytest.raises(RuntimeError) as raised:
+            async with asyncio.timeout(1):
+                await use_case.execute()
+
+        assert str(raised.value) == "database unavailable"
+        assert target_invoker.other_case_cancelled is True
+        assert evaluation_run.status is EvaluationRunStatus.FAILED
+        assert cancellations.events == {}
 
 
 class TestGetEvaluationRunUseCase:
@@ -307,6 +449,42 @@ class TestGetEvaluationRunUseCase:
         assert str(raised.value) == f"evaluation run '{RUN_ID}' was not found"
 
 
+class TestGetEvaluationResultTraceUseCase:
+    async def test_when_result_belongs_to_run_expect_complete_result(self) -> None:
+        evaluation = _an_evaluation(repetitions=1)
+        run_repository = InMemoryEvaluationRunRepository([_a_created_evaluation_run(evaluation)])
+        result = await StubEvaluationEngine().evaluate(
+            RUN_ID, evaluation, _an_evaluation_case(), "x" * 60_000, 1, asyncio.Event()
+        )
+        await run_repository.save_result(result)
+
+        found = await GetEvaluationResultTraceUseCase(run_repository).execute(
+            RUN_ID, result.identifier
+        )
+
+        assert found is result
+
+    async def test_when_run_does_not_exist_expect_run_not_found_error(self) -> None:
+        use_case = GetEvaluationResultTraceUseCase(InMemoryEvaluationRunRepository())
+
+        with pytest.raises(EntityNotFoundError) as raised:
+            await use_case.execute(RUN_ID, OTHER_CASE_ID)
+
+        assert str(raised.value) == f"evaluation run '{RUN_ID}' was not found"
+
+    async def test_when_result_is_not_in_run_expect_scoped_not_found_error(self) -> None:
+        evaluation = _an_evaluation(repetitions=1)
+        run_repository = InMemoryEvaluationRunRepository([_a_created_evaluation_run(evaluation)])
+        use_case = GetEvaluationResultTraceUseCase(run_repository)
+
+        with pytest.raises(EntityNotFoundError) as raised:
+            await use_case.execute(RUN_ID, OTHER_CASE_ID)
+
+        assert str(raised.value) == (
+            f"evaluation result '{OTHER_CASE_ID}' was not found in evaluation run '{RUN_ID}'."
+        )
+
+
 class TestEvaluationRunResultsAndCancellation:
     async def test_when_run_exists_expect_cancellation(self) -> None:
         evaluation = _an_evaluation(repetitions=1)
@@ -322,3 +500,28 @@ class TestEvaluationRunResultsAndCancellation:
         ).execute(RUN_ID)
 
         assert cancelled.status is EvaluationRunStatus.CANCELLED
+
+
+def _a_two_case_run(repetitions: int):
+    evaluation = replace(_an_evaluation(repetitions=repetitions), concurrency=2)
+    cases = (_an_evaluation_case(), replace(_an_evaluation_case(), identifier=OTHER_CASE_ID))
+    evaluation_run = replace(_a_created_evaluation_run(evaluation), case_snapshot=cases)
+    return evaluation_run, InMemoryEvaluationRunRepository([evaluation_run])
+
+
+def _a_processor(
+    run_repository,
+    target_invoker,
+    evaluation_engine=None,
+    cancellations=None,
+) -> ProcessNextEvaluationRunUseCase:
+    return ProcessNextEvaluationRunUseCase(
+        InMemoryEvaluationRepository(),
+        run_repository,
+        StaticTargetInvokerResolver(target_invoker),
+        evaluation_engine or StubEvaluationEngine(),
+        AvailableEvaluationChecker(),
+        FixedClock(),
+        cancellations or InMemoryEvaluationRunCancellationRegistry(),
+        CountingIdentifiers(),
+    )

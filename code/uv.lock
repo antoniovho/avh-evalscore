@@ -317,7 +317,7 @@ dev = [
 requires-dist = [
     { name = "asyncpg", specifier = ">=0.30,<1.0" },
     { name = "avh-evalscore-server", editable = "generated/avh_evalscore_server" },
-    { name = "deepeval", specifier = ">=4.0,<5.0" },
+    { name = "deepeval", specifier = ">=4.3.2,<4.4" },
     { name = "fastapi", specifier = ">=0.115,<0.142" },
     { name = "httpx", specifier = ">=0.28,<1.0" },
     { name = "jsonschema", specifier = ">=4.26,<5.0" },

@@ -10,18 +10,14 @@ def _response_for_trace(response: object) -> object:
 
 
 def _trace_json(value: object) -> str:
-    """Bound and redact a trace payload before durable persistence.
+    """Serialize a redacted trace payload without truncating its evidence.
 
     The profile/API key and HTTP headers are intentionally not part of the
     payload.  This still preserves the model request and its tool-call/output
     response, which is the evidence needed for trajectory and orchestration
-    evaluations.
+    evaluations. Storage limits are applied when the result is persisted.
     """
-    encoded = json.dumps(_redact_trace_value(value), ensure_ascii=False, default=str)
-    maximum_length = 50_000
-    if len(encoded) <= maximum_length:
-        return encoded
-    return encoded[: maximum_length - 14] + "…[truncated]"
+    return json.dumps(_redact_trace_value(value), ensure_ascii=False, default=str)
 
 
 def _redact_trace_value(value: object) -> object:

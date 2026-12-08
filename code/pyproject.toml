@@ -7,7 +7,7 @@ requires-python = ">=3.12"
 dependencies = [
   "avh-evalscore-server",
   "asyncpg>=0.30,<1.0",
-  "deepeval>=4.0,<5.0",
+  "deepeval>=4.3.2,<4.4",
   "fastapi>=0.115,<0.166",
   "httpx>=0.28,<1.0",
   "jsonschema>=4.26,<5.0",
@@ -23,7 +23,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "mutmut>=3.3,<4.0",
-  "pytest>=8.3,<9.0",
+  "pytest>=8.3,<10.0",
   "pytest-asyncio>=0.25,<2.0",
   "pytest-cov>=7.0,<8.0",
   "pytest-mock>=3.14,<4.0",
@@ -36,11 +36,11 @@ generator-command = "npx --yes @openapitools/openapi-generator-cli@2.41.0"
 generator-version = "7.27.0"
 
 [tool.openapi-contracts.contracts.avh-evalscore]
-version = "0.1.2"
+version = "0.1.4"
 repository = "antoniovho/app-devtools"
 tag = "avh-evalscore-api-v{version}"
 artifact = "avh-evalscore-api-{version}.yml"
-sha256 = "bd26056a0379a319347f66b72a289e24c611539caded2f003239ab0e814dab5c"
+sha256 = "8b947b7049b3f3af12935d75272887efc24413938fc25b4bddfc400ec3f97c3f"
 output = "contracts/open_api/avh-evalscore-api.yml"
 
 [tool.openapi-contracts.generators.rest.server.avh-evalscore-server]

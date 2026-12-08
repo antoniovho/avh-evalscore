@@ -20,7 +20,12 @@ from evalscore.application.queries.evaluations import (
     ListEvaluationsQuery,
 )
 from evalscore.application.queries.pagination import SortOrder
-from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRunStatus
+from evalscore.config import TraceSettings
+from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResultStatus
+from evalscore.domain.model.evaluation_runs.evaluation_run import (
+    EvaluationRunStatus,
+    EvaluationRunSummary,
+)
 from evalscore.domain.model.evaluations.evaluation import TargetConfiguration, TargetKind
 from evalscore.domain.model.evaluations.evaluation_case import EvaluationCaseKind
 from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_database_configuration import (  # noqa: E501
@@ -55,6 +60,7 @@ from tests.mothers.evaluations import (
     a_result,
     a_run,
     a_trajectory_case,
+    an_errored_result,
     an_evaluation,
 )
 
@@ -66,7 +72,7 @@ async def repositories(integration_database: PostgresDatabaseConfiguration):
     sessions = PostgresSessionProvider(integration_database)
     return (
         EvaluationPersistenceAdapter(EvaluationRepository(sessions)),
-        EvaluationRunPersistenceAdapter(EvaluationRunRepository(sessions)),
+        EvaluationRunPersistenceAdapter(EvaluationRunRepository(sessions), TraceSettings()),
     )
 
 
@@ -304,7 +310,7 @@ async def test_when_runs_are_paged_expect_snapshot_scope_date_fallbacks_and_stab
 
     page = await runs.find_page(query)
 
-    assert page.data == (expected[1],)
+    assert page.data == (replace(expected[1], summary=EvaluationRunSummary()),)
     assert page.total == len(selected)
 
 
@@ -336,7 +342,7 @@ async def test_when_case_and_status_filters_are_combined_expect_only_matching_hi
         )
     )
 
-    assert page.data == (matching,)
+    assert page.data == (replace(matching, summary=EvaluationRunSummary()),)
     assert page.total == 1
 
 
@@ -426,6 +432,40 @@ async def test_when_score_bounds_are_zero_expect_zero_score_and_false_filter_pre
 
     assert page.data == (expected,)
     assert page.total == 1
+
+
+@pytest.mark.parametrize("order", list(SortOrder))
+async def test_when_attempts_errored_expect_status_filter_scores_null_last_and_run_summary(
+    repositories, order: SortOrder
+) -> None:
+    evaluations, runs = repositories
+    await evaluations.save(an_evaluation())
+    await evaluations.save_case(a_trajectory_case())
+    await runs.save(a_run())
+    passed = a_result()
+    failed = replace(a_result(), identifier=UUID(int=100), attempt=3, score=0.3, passed=False)
+    errored = replace(an_errored_result(), identifier=UUID(int=101))
+    for result in (passed, errored, failed):
+        await runs.save_result(result)
+
+    errored_page = await runs.find_results_page(
+        ListEvaluationRunResultsQuery(
+            run_id=RUN_ID, offset=0, limit=20, status=EvaluationResultStatus.ERROR
+        )
+    )
+    by_score = await runs.find_results_page(
+        ListEvaluationRunResultsQuery(
+            run_id=RUN_ID, offset=0, limit=20, sort_by=EvaluationResultSortBy.SCORE, order=order
+        )
+    )
+    run_page = await runs.find_page(
+        ListEvaluationRunsQuery(evaluation_id=EVALUATION_ID, offset=0, limit=20)
+    )
+
+    assert errored_page.data == (errored,)
+    assert errored_page.total == 1
+    assert by_score.data[-1] == errored
+    assert run_page.data[0].summary == EvaluationRunSummary(passed=1, failed=1, errored=1)
 
 
 async def test_when_offset_exceeds_total_expect_empty_pages_with_matching_totals(

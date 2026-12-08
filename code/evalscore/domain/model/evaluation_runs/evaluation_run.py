@@ -1,11 +1,15 @@
 """Evaluation execution snapshots and lifecycle transitions."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
-from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResult
+from evalscore.domain.model.evaluation_runs.evaluation_result import (
+    EvaluationResult,
+    EvaluationResultStatus,
+)
 from evalscore.domain.model.evaluations.evaluation import Evaluation
 from evalscore.domain.model.evaluations.evaluation_case import EvaluationCase
 from evalscore.domain.model.exceptions.invalid_run_transition_error import InvalidRunTransitionError
@@ -19,6 +23,32 @@ class EvaluationRunStatus(StrEnum):
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
     CANCELLED = "CANCELLED"
+
+
+@dataclass(frozen=True)
+class EvaluationRunSummary:
+    """Outcome counts of the result attempts persisted for a run."""
+
+    passed: int = 0
+    failed: int = 0
+    errored: int = 0
+
+    @property
+    def total(self) -> int:
+        """Return the number of persisted attempts."""
+        return self.passed + self.failed + self.errored
+
+    @classmethod
+    def from_results(cls, results: Iterable[EvaluationResult]) -> "EvaluationRunSummary":
+        """Count the outcomes of loaded result attempts."""
+        counts = dict.fromkeys(EvaluationResultStatus, 0)
+        for result in results:
+            counts[result.status] += 1
+        return cls(
+            passed=counts[EvaluationResultStatus.PASSED],
+            failed=counts[EvaluationResultStatus.FAILED],
+            errored=counts[EvaluationResultStatus.ERROR],
+        )
 
 
 @dataclass
@@ -35,6 +65,7 @@ class EvaluationRun:
     error: str | None = None
     case_snapshot: tuple[EvaluationCase, ...] = ()
     results: list["EvaluationResult"] = field(default_factory=list)
+    summary: EvaluationRunSummary | None = None
 
     def start(self, started_at: datetime) -> None:
         """Claim a newly created run for processing."""

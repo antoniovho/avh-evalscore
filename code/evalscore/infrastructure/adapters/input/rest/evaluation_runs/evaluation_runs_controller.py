@@ -7,6 +7,9 @@ from avh_evalscore_server.apis.evaluation_runs_api_base import BaseEvaluationRun
 from evalscore.application.ports.input.evaluation_runs.cancel_evaluation_run_port import (
     CancelEvaluationRunPort,
 )
+from evalscore.application.ports.input.evaluation_runs.get_evaluation_result_trace_port import (
+    GetEvaluationResultTracePort,
+)
 from evalscore.application.ports.input.evaluation_runs.get_evaluation_run_port import (
     GetEvaluationRunPort,
 )
@@ -42,6 +45,7 @@ class EvaluationRunsController(BaseEvaluationRunsApi):
         self._schedule_run = injector.inject(ScheduleEvaluationRunPort)
         self._get_run = injector.inject(GetEvaluationRunPort)
         self._list_results = injector.inject(ListEvaluationRunResultsPort)
+        self._get_result_trace = injector.inject(GetEvaluationResultTracePort)
         self._cancel_run = injector.inject(CancelEvaluationRunPort)
 
     async def list_evaluation_case_runs(
@@ -105,15 +109,24 @@ class EvaluationRunsController(BaseEvaluationRunsApi):
         order,
         sort_by,
         passed,
+        status,
         case_id,
         min_score,
         max_score,
     ):
         query = EvaluationRunRestMapper.to_list_evaluation_run_results_query(
-            runId, offset, limit, order, sort_by, passed, case_id, min_score, max_score
+            runId, offset, limit, order, sort_by, passed, status, case_id, min_score, max_score
         )
         page = await self._list_results.execute(query)
         return EvaluationRunRestMapper.to_evaluation_result_page(page)
+
+    async def get_evaluation_run_result_trace(
+        self,
+        runId: UUID,  # NOSONAR
+        resultId: UUID,  # NOSONAR
+    ):
+        result = await self._get_result_trace.execute(runId, resultId)
+        return EvaluationRunRestMapper.to_evaluation_result_trace(result)
 
     async def cancel_evaluation_run(
         self,

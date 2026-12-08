@@ -73,6 +73,15 @@ class SequenceIdentifiers:
         return next(self._identifiers)
 
 
+class CountingIdentifiers:
+    def __init__(self) -> None:
+        self._next = 1000
+
+    def new(self) -> UUID:
+        self._next += 1
+        return UUID(int=self._next)
+
+
 class InMemoryEvaluationRepository:
     def __init__(self) -> None:
         self.evaluations: dict[UUID, Evaluation] = {}
@@ -153,6 +162,16 @@ class InMemoryEvaluationRunRepository:
 
     async def list_results(self, run_id: UUID) -> list[EvaluationResult]:
         return [result for result in self.results if result.run_id == run_id]
+
+    async def find_result(self, run_id: UUID, result_id: UUID) -> EvaluationResult | None:
+        return next(
+            (
+                result
+                for result in self.results
+                if result.run_id == run_id and result.identifier == result_id
+            ),
+            None,
+        )
 
     async def find_page(
         self, query: ListEvaluationRunsQuery | ListEvaluationCaseRunsQuery
