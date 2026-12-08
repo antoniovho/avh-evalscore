@@ -10,6 +10,7 @@ from avh_evalscore_server.models.error_details import ErrorDetails
 from avh_evalscore_server.models.evaluation_result_list_response import EvaluationResultListResponse
 from avh_evalscore_server.models.evaluation_result_sort_by import EvaluationResultSortBy
 from avh_evalscore_server.models.evaluation_result_status import EvaluationResultStatus
+from avh_evalscore_server.models.evaluation_result_trace import EvaluationResultTrace
 from avh_evalscore_server.models.evaluation_run import EvaluationRun
 from avh_evalscore_server.models.evaluation_run_list_response import EvaluationRunListResponse
 from avh_evalscore_server.models.evaluation_run_sort_by import EvaluationRunSortBy
@@ -89,6 +90,15 @@ class BaseEvaluationRunsApi:
         max_score: Annotated[Optional[Annotated[float, Field(le=1, ge=0)]], Field(description="Inclusive upper score bound.")],
     ) -> EvaluationResultListResponse:
         """Returns a paginated list of result attempts produced by the requested run."""
+        ...
+
+
+    async def get_evaluation_run_result_trace(
+        self,
+        runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")],
+        resultId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation result attempt.")],
+    ) -> EvaluationResultTrace:
+        """Returns the complete persisted output, target trace, and judge trace of one result attempt. Listings only return previews of this content."""
         ...
 
 
