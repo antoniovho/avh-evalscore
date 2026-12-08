@@ -23,7 +23,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "mutmut>=3.3,<4.0",
-  "pytest>=8.3,<9.0",
+  "pytest>=8.3,<10.0",
   "pytest-asyncio>=0.25,<2.0",
   "pytest-cov>=7.0,<8.0",
   "pytest-mock>=3.14,<4.0",
