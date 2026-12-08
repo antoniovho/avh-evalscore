@@ -3,7 +3,10 @@ from enum import StrEnum
 from uuid import UUID
 
 from evalscore.application.queries.pagination import SortOrder
-from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResult
+from evalscore.domain.model.evaluation_runs.evaluation_result import (
+    EvaluationResult,
+    EvaluationResultStatus,
+)
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
 
 
@@ -59,6 +62,7 @@ class ListEvaluationRunResultsQuery:
     sort_by: EvaluationResultSortBy = EvaluationResultSortBy.CREATED_AT
     order: SortOrder = SortOrder.DESC
     passed: bool | None = None
+    status: EvaluationResultStatus | None = None
     case_id: UUID | None = None
     min_score: float | None = None
     max_score: float | None = None

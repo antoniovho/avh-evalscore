@@ -105,12 +105,13 @@ class EvaluationRunsController(BaseEvaluationRunsApi):
         order,
         sort_by,
         passed,
+        status,
         case_id,
         min_score,
         max_score,
     ):
         query = EvaluationRunRestMapper.to_list_evaluation_run_results_query(
-            runId, offset, limit, order, sort_by, passed, case_id, min_score, max_score
+            runId, offset, limit, order, sort_by, passed, status, case_id, min_score, max_score
         )
         page = await self._list_results.execute(query)
         return EvaluationRunRestMapper.to_evaluation_result_page(page)

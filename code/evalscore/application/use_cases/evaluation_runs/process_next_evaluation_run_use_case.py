@@ -1,6 +1,7 @@
 import asyncio
 import logging
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Coroutine, Iterable
+from typing import Any
 from uuid import UUID
 
 from evalscore.application.ports.input.evaluation_runs.process_next_evaluation_run_port import (
@@ -24,8 +25,12 @@ from evalscore.application.ports.output.providers.target_invoker_resolver_port i
     TargetInvokerResolverPort,
 )
 from evalscore.application.ports.output.system.clock_port import ClockPort
+from evalscore.application.ports.output.system.identifier_generator_port import (
+    IdentifierGeneratorPort,
+)
 from evalscore.domain.model.evaluation_runs.evaluation_result import (
     EvaluationResult,
+    EvaluationResultErrorCode,
 )
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
 from evalscore.domain.model.evaluation_runs.trajectory_checker import check_trajectory
@@ -54,6 +59,7 @@ class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
         availability: EvaluationAvailabilityPort,
         clock: ClockPort,
         cancellations: EvaluationRunCancellationPort,
+        identifiers: IdentifierGeneratorPort,
     ) -> None:
         self._evaluation_repository = evaluation_repository
         self._evaluation_run_repository = evaluation_run_repository
@@ -62,6 +68,7 @@ class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
         self._availability = availability
         self._clock = clock
         self._cancellations = cancellations
+        self._identifiers = identifiers
 
     async def execute(self, _: None = None) -> EvaluationRun | None:
         """Process the oldest available run and persist each normalized result."""
@@ -84,18 +91,15 @@ class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
                     await self._evaluation_repository.list_cases(evaluation_run.evaluation_id)
                 )
             semaphore = asyncio.Semaphore(evaluation_run.snapshot.concurrency)
-            await asyncio.gather(
-                *(
-                    self._process_case(
-                        evaluation_run,
-                        evaluation_case,
-                        target_invoker,
-                        self._evaluation_engine,
-                        semaphore,
-                        cancellation,
-                    )
-                    for evaluation_case in evaluation_cases
+            await _run_all(
+                self._process_case(
+                    evaluation_run,
+                    evaluation_case,
+                    target_invoker,
+                    semaphore,
+                    cancellation,
                 )
+                for evaluation_case in evaluation_cases
             )
             if cancellation.is_set():
                 return await self._cancelled_run(evaluation_run)
@@ -150,7 +154,6 @@ class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
         evaluation_run: EvaluationRun,
         evaluation_case: EvaluationCase,
         target_invoker: TargetInvokerPort,
-        evaluation_engine: EvaluationEnginePort,
         semaphore: asyncio.Semaphore,
         cancellation: asyncio.Event,
     ) -> None:
@@ -158,34 +161,105 @@ class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
             if cancellation.is_set():
                 return
             async with semaphore:
-                invocation = await _await_cancellable(
-                    target_invoker.invoke(evaluation_run.snapshot, evaluation_case, cancellation),
-                    cancellation,
+                result = await self._evaluate_attempt(
+                    evaluation_run, evaluation_case, target_invoker, attempt, cancellation
                 )
-                if invocation is None:
-                    return
-                result: EvaluationResult | None = await _await_cancellable(
-                    evaluation_engine.evaluate(
-                        evaluation_run.identifier,
-                        evaluation_run.snapshot,
-                        evaluation_case,
-                        invocation.output,
-                        attempt,
-                        cancellation,
-                    ),
-                    cancellation,
-                )
-                if result is None:
-                    return
-            result_with_evidence = result.with_trace(invocation.trace)
-            if evaluation_case.kind is EvaluationCaseKind.TRAJECTORY:
-                result_with_evidence = result_with_evidence.with_trajectory_check(
-                    check_trajectory(evaluation_case, invocation.trace)
-                )
-            if cancellation.is_set():
+            if result is None or cancellation.is_set():
                 return
-            await self._evaluation_run_repository.save_result(result_with_evidence)
-            evaluation_run.results.append(result_with_evidence)
+            await self._evaluation_run_repository.save_result(result)
+            evaluation_run.results.append(result)
+
+    async def _evaluate_attempt(
+        self,
+        evaluation_run: EvaluationRun,
+        evaluation_case: EvaluationCase,
+        target_invoker: TargetInvokerPort,
+        attempt: int,
+        cancellation: asyncio.Event,
+    ) -> EvaluationResult | None:
+        """Evaluate one attempt, recording provider failures as an errored result."""
+        try:
+            invocation = await _await_cancellable(
+                target_invoker.invoke(evaluation_run.snapshot, evaluation_case, cancellation),
+                cancellation,
+            )
+        except Exception as error:
+            return self._errored_result(
+                evaluation_run,
+                evaluation_case,
+                attempt,
+                EvaluationResultErrorCode.TARGET_INVOCATION_ERROR,
+                error,
+            )
+        if invocation is None:
+            return None
+        try:
+            result = await _await_cancellable(
+                self._evaluation_engine.evaluate(
+                    evaluation_run.identifier,
+                    evaluation_run.snapshot,
+                    evaluation_case,
+                    invocation.output,
+                    attempt,
+                    cancellation,
+                ),
+                cancellation,
+            )
+        except Exception as error:
+            result = self._errored_result(
+                evaluation_run,
+                evaluation_case,
+                attempt,
+                EvaluationResultErrorCode.EVALUATION_ENGINE_ERROR,
+                error,
+                output=invocation.output,
+            )
+        if result is None:
+            return None
+        result = result.with_trace(invocation.trace)
+        if evaluation_case.kind is EvaluationCaseKind.TRAJECTORY:
+            result = result.with_trajectory_check(
+                check_trajectory(evaluation_case, invocation.trace)
+            )
+        return result
+
+    def _errored_result(
+        self,
+        evaluation_run: EvaluationRun,
+        evaluation_case: EvaluationCase,
+        attempt: int,
+        error_code: EvaluationResultErrorCode,
+        error: Exception,
+        output: str | None = None,
+    ) -> EvaluationResult:
+        logger.warning(
+            "Run '%s' case '%s' attempt %d failed with %s.",
+            evaluation_run.identifier,
+            evaluation_case.identifier,
+            attempt,
+            error_code.value,
+            exc_info=error,
+        )
+        return EvaluationResult.errored(
+            identifier=self._identifiers.new(),
+            run_id=evaluation_run.identifier,
+            case_id=evaluation_case.identifier,
+            attempt=attempt,
+            error_code=error_code,
+            error=error,
+            created_at=self._clock.now(),
+            output=output,
+        )
+
+
+async def _run_all(operations: Iterable[Coroutine[Any, Any, None]]) -> None:
+    """Run case work concurrently and cancel every sibling as soon as one fails."""
+    try:
+        async with asyncio.TaskGroup() as group:
+            for operation in operations:
+                group.create_task(operation)
+    except BaseExceptionGroup as failures:
+        raise failures.exceptions[0] from failures
 
 
 async def _await_cancellable[Result](
@@ -193,6 +267,8 @@ async def _await_cancellable[Result](
 ) -> Result | None:
     """Await one provider call and cancel its task when the run is cancelled."""
     if cancellation.is_set():
+        if isinstance(operation, Coroutine):
+            operation.close()
         return None
     operation_task = asyncio.ensure_future(operation)
     cancellation_task = asyncio.create_task(cancellation.wait())
@@ -207,6 +283,8 @@ async def _await_cancellable[Result](
         result = await operation_task
         return None if cancellation.is_set() else result
     finally:
-        if not cancellation_task.done():
-            cancellation_task.cancel()
-        await asyncio.gather(cancellation_task, return_exceptions=True)
+        # Also reached when the enclosing task is cancelled, e.g. by a failing sibling.
+        pending = [task for task in (operation_task, cancellation_task) if not task.done()]
+        for task in pending:
+            task.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)

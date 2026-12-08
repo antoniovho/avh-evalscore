@@ -1,5 +1,6 @@
 """SQLAlchemy repository for durable Evaluation Run DTOs."""
 
+from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
@@ -129,6 +130,8 @@ class EvaluationRunRepository:
         )
         if query.passed is not None:
             statement = statement.where(EvaluationResultRecord.passed == query.passed)
+        if query.status is not None:
+            statement = statement.where(EvaluationResultRecord.status == query.status.value)
         if query.case_id is not None:
             statement = statement.where(EvaluationResultRecord.case_id == query.case_id)
         if query.min_score is not None:
@@ -136,9 +139,30 @@ class EvaluationRunRepository:
         if query.max_score is not None:
             statement = statement.where(EvaluationResultRecord.score <= query.max_score)
         statement = statement.order_by(
-            ordering, EvaluationResultRecord.case_id.asc(), EvaluationResultRecord.attempt.asc()
+            ordering.nulls_last(),
+            EvaluationResultRecord.case_id.asc(),
+            EvaluationResultRecord.attempt.asc(),
         )
         return await read_page(self._session_provider, statement, query.offset, query.limit)
+
+    async def count_results_by_status(self, run_ids: Sequence[UUID]) -> dict[UUID, dict[str, int]]:
+        """Count persisted result statuses for each requested run."""
+        if not run_ids:
+            return {}
+        statement = (
+            select(
+                EvaluationResultRecord.run_id,
+                EvaluationResultRecord.status,
+                func.count(),
+            )
+            .where(EvaluationResultRecord.run_id.in_(run_ids))
+            .group_by(EvaluationResultRecord.run_id, EvaluationResultRecord.status)
+        )
+        counts: dict[UUID, dict[str, int]] = {}
+        async with self._session_provider.session() as session:
+            for run_id, status, count in (await session.execute(statement)).all():
+                counts.setdefault(run_id, {})[status] = count
+        return counts
 
     async def save_result(self, record: EvaluationResultRecord) -> EvaluationResultRecord:
         async with self._session_provider.session() as session:

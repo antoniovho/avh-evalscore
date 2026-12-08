@@ -24,6 +24,7 @@ from evalscore.application.queries.evaluation_runs import (
     ListEvaluationRunsQuery,
 )
 from evalscore.application.queries.pagination import SortOrder
+from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResultStatus
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRunStatus
 from evalscore.infrastructure.adapters.input.rest.evaluation_runs import evaluation_runs_controller
 from tests.mothers.rest import (
@@ -129,13 +130,23 @@ class TestEvaluationRunsController:
         listing.execute.assert_awaited_once_with(expected)
 
     @pytest.mark.parametrize(
-        ("order", "sort_by", "passed", "case_id", "min_score", "max_score", "expected"),
+        ("order", "sort_by", "passed", "status", "case_id", "min_score", "max_score", "expected"),
         [
-            (None, None, None, None, None, None, ListEvaluationRunResultsQuery(RUN_ID, 2, 3)),
+            (
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                ListEvaluationRunResultsQuery(RUN_ID, 2, 3),
+            ),
             (
                 "ASC",
                 "SCORE",
                 False,
+                "FAILED",
                 CASE_ID,
                 0.0,
                 0.8,
@@ -145,10 +156,11 @@ class TestEvaluationRunsController:
                     3,
                     EvaluationResultSortBy.SCORE,
                     SortOrder.ASC,
-                    False,
-                    CASE_ID,
-                    0.0,
-                    0.8,
+                    passed=False,
+                    status=EvaluationResultStatus.FAILED,
+                    case_id=CASE_ID,
+                    min_score=0.0,
+                    max_score=0.8,
                 ),
             ),
         ],
@@ -165,6 +177,7 @@ class TestEvaluationRunsController:
         order,
         sort_by,
         passed,
+        status,
         case_id,
         min_score,
         max_score,
@@ -178,7 +191,7 @@ class TestEvaluationRunsController:
         controller = evaluation_runs_controller.EvaluationRunsController()
 
         await controller.list_evaluation_run_results(
-            RUN_ID, *pagination, order, sort_by, passed, case_id, min_score, max_score
+            RUN_ID, *pagination, order, sort_by, passed, status, case_id, min_score, max_score
         )
 
         listing.execute.assert_awaited_once_with(expected)

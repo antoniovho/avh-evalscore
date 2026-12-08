@@ -73,6 +73,15 @@ class SequenceIdentifiers:
         return next(self._identifiers)
 
 
+class CountingIdentifiers:
+    def __init__(self) -> None:
+        self._next = 1000
+
+    def new(self) -> UUID:
+        self._next += 1
+        return UUID(int=self._next)
+
+
 class InMemoryEvaluationRepository:
     def __init__(self) -> None:
         self.evaluations: dict[UUID, Evaluation] = {}

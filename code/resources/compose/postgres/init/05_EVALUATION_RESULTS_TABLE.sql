@@ -4,9 +4,12 @@ CREATE TABLE IF NOT EXISTS avh_evalscore_v1.evaluation_results (
     case_id          uuid            NOT NULL,
     attempt          integer         NOT NULL,
     output           text            NULL,
-    score            double precision NOT NULL,
-    passed           boolean         NOT NULL,
-    reasoning        text            NOT NULL,
+    status           varchar(16)     NOT NULL,
+    score            double precision NULL,
+    passed           boolean         NULL,
+    reasoning        text            NULL,
+    error_code       varchar(100)    NULL,
+    error_message    text            NULL,
     trace            jsonb           NULL,
     judge_trace      jsonb           NULL,
     trajectory_check jsonb           NULL,
@@ -23,7 +26,15 @@ CREATE TABLE IF NOT EXISTS avh_evalscore_v1.evaluation_results (
         ON DELETE RESTRICT,
     CONSTRAINT uq_evaluation_results_run_case_attempt UNIQUE (run_id, case_id, attempt),
     CONSTRAINT ck_evaluation_results_attempt CHECK (attempt >= 1),
-    CONSTRAINT ck_evaluation_results_score CHECK (score BETWEEN 0 AND 1)
+    CONSTRAINT ck_evaluation_results_score CHECK (score BETWEEN 0 AND 1),
+    CONSTRAINT ck_evaluation_results_status CHECK (status IN ('PASSED', 'FAILED', 'ERROR')),
+    CONSTRAINT ck_evaluation_results_status_consistency CHECK (
+        (status = 'ERROR' AND score IS NULL AND passed IS NULL AND reasoning IS NULL
+            AND error_code IS NOT NULL AND error_message IS NOT NULL)
+        OR (status IN ('PASSED', 'FAILED') AND score IS NOT NULL AND reasoning IS NOT NULL
+            AND passed IS NOT NULL AND passed = (status = 'PASSED')
+            AND error_code IS NULL AND error_message IS NULL)
+    )
 );
 
 CREATE INDEX IF NOT EXISTS ix_evaluation_results_run_id

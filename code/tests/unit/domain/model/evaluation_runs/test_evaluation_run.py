@@ -1,9 +1,14 @@
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
 
-from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
+from evalscore.domain.model.evaluation_runs.evaluation_run import (
+    EvaluationRun,
+    EvaluationRunStatus,
+    EvaluationRunSummary,
+)
 from evalscore.domain.model.evaluations.evaluation import (
     DeepEvalMetricKind,
     Evaluation,
@@ -12,6 +17,7 @@ from evalscore.domain.model.evaluations.evaluation import (
     TargetKind,
 )
 from evalscore.domain.model.exceptions.invalid_run_transition_error import InvalidRunTransitionError
+from tests.mothers.evaluations import a_result, an_errored_result
 
 FIXED_TIME = datetime(2026, 10, 30, 12, 0, tzinfo=UTC)
 EVALUATION_ID = UUID("00000000-0000-0000-0000-000000000001")
@@ -71,6 +77,27 @@ class TestEvaluationRun:
         assert str(raised.value) == f"cannot transition from {status} to CANCELLED"
         assert evaluation_run.status is status
         assert evaluation_run.finished_at == FIXED_TIME
+
+
+class TestEvaluationRunSummary:
+    def test_when_results_have_mixed_outcomes_expect_counts_per_status(self) -> None:
+        results = [
+            a_result(),
+            replace(a_result(), passed=False),
+            replace(a_result(), passed=False),
+            an_errored_result(),
+        ]
+
+        summary = EvaluationRunSummary.from_results(results)
+
+        assert summary == EvaluationRunSummary(passed=1, failed=2, errored=1)
+        assert summary.total == 4
+
+    def test_when_run_has_no_results_expect_empty_summary(self) -> None:
+        summary = EvaluationRunSummary.from_results([])
+
+        assert summary == EvaluationRunSummary()
+        assert summary.total == 0
 
 
 def _a_created_evaluation_run() -> EvaluationRun:

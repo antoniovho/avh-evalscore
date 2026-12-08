@@ -2,6 +2,7 @@ from collections.abc import Mapping
 
 from evalscore.domain.model.evaluation_runs.evaluation_result import (
     EvaluationResult,
+    EvaluationResultErrorCode,
     TrajectoryCheck,
 )
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
@@ -67,6 +68,10 @@ def result_from_record(record: EvaluationResultRecord) -> EvaluationResult:
         trace=trace_from_payload(record.trace),
         judge_trace=trace_from_payload(record.judge_trace),
         trajectory_check=trajectory_check_from_payload(record.trajectory_check),
+        error_code=(
+            EvaluationResultErrorCode(record.error_code) if record.error_code is not None else None
+        ),
+        error_message=record.error_message,
     )
 
 
@@ -98,9 +103,12 @@ def result_to_record(result: EvaluationResult) -> EvaluationResultRecord:
         case_id=result.case_id,
         attempt=result.attempt,
         output=result.output,
+        status=result.status.value,
         score=result.score,
         passed=result.passed,
         reasoning=result.reasoning,
+        error_code=result.error_code.value if result.error_code is not None else None,
+        error_message=result.error_message,
         trace=trace_to_payload(result.trace),
         judge_trace=trace_to_payload(result.judge_trace),
         trajectory_check=trajectory_check_to_payload(result.trajectory_check),

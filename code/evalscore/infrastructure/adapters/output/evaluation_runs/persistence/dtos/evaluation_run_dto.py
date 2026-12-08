@@ -24,6 +24,15 @@ from evalscore.infrastructure.adapters.output.commons.persistence.postgres.base 
     Base,
 )
 
+# Keep in sync with resources/compose/postgres/init/05_EVALUATION_RESULTS_TABLE.sql.
+RESULT_STATUS_CONSISTENCY = (
+    "(status = 'ERROR' AND score IS NULL AND passed IS NULL AND reasoning IS NULL"
+    " AND error_code IS NOT NULL AND error_message IS NOT NULL)"
+    " OR (status IN ('PASSED', 'FAILED') AND score IS NOT NULL AND reasoning IS NOT NULL"
+    " AND passed IS NOT NULL AND passed = (status = 'PASSED')"
+    " AND error_code IS NULL AND error_message IS NULL)"
+)
+
 
 class EvaluationRunRecord(Base):
     """Stored durable evaluation run and its immutable configuration snapshot."""
@@ -61,6 +70,10 @@ class EvaluationResultRecord(Base):
     __table_args__ = (
         CheckConstraint("attempt >= 1", name="ck_evaluation_results_attempt"),
         CheckConstraint("score BETWEEN 0 AND 1", name="ck_evaluation_results_score"),
+        CheckConstraint(
+            "status IN ('PASSED', 'FAILED', 'ERROR')", name="ck_evaluation_results_status"
+        ),
+        CheckConstraint(RESULT_STATUS_CONSISTENCY, name="ck_evaluation_results_status_consistency"),
         UniqueConstraint(
             "run_id",
             "case_id",
@@ -85,9 +98,12 @@ class EvaluationResultRecord(Base):
     )
     attempt: Mapped[int] = mapped_column(Integer, nullable=False)
     output: Mapped[str | None] = mapped_column(Text)
-    score: Mapped[float] = mapped_column(Float, nullable=False)
-    passed: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    reasoning: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    score: Mapped[float | None] = mapped_column(Float)
+    passed: Mapped[bool | None] = mapped_column(Boolean)
+    reasoning: Mapped[str | None] = mapped_column(Text)
+    error_code: Mapped[str | None] = mapped_column(String(100))
+    error_message: Mapped[str | None] = mapped_column(Text)
     trace: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     judge_trace: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     trajectory_check: Mapped[dict[str, object] | None] = mapped_column(JSONB)

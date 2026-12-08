@@ -6,7 +6,10 @@ from pytest_mock import MockerFixture
 from sqlalchemy.dialects import postgresql
 
 from evalscore.application.queries.evaluation_runs import ListEvaluationRunsQuery
-from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRunStatus
+from evalscore.domain.model.evaluation_runs.evaluation_run import (
+    EvaluationRunStatus,
+    EvaluationRunSummary,
+)
 from evalscore.infrastructure.adapters.output.evaluation_runs.persistence.dtos.evaluation_run_dto import (  # noqa: E501
     EvaluationResultRecord,
 )
@@ -138,12 +141,16 @@ class TestPostgresEvaluationRunRepository:
         session.scalars.return_value = mocker.Mock()
         session.scalars.return_value.all.return_value = [session.add.call_args.args[0]]
         session.execute.return_value.scalar_one.return_value = 4
+        session.execute.return_value.all.return_value = [
+            (run.identifier, "PASSED", 2),
+            (run.identifier, "ERROR", 1),
+        ]
 
         page = await repository.find_page(
             ListEvaluationRunsQuery(evaluation_id=run.evaluation_id, offset=1, limit=1)
         )
 
-        assert page.data == (run,)
+        assert page.data == (replace(run, summary=EvaluationRunSummary(passed=2, errored=1)),)
         assert page.total == 4
         assert session.scalars.call_args.args[0].compile().params == {
             "evaluation_id_1": run.evaluation_id,

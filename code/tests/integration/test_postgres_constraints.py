@@ -56,13 +56,27 @@ async def test_concurrent_claims_only_return_pending_run_once(
         ("attempt", 0, "ck_evaluation_results_attempt"),
         ("score", -0.1, "ck_evaluation_results_score"),
         ("score", 1.1, "ck_evaluation_results_score"),
+        ("status", "UNKNOWN", "ck_evaluation_results_status"),
+        ("status", "FAILED", "ck_evaluation_results_status_consistency"),
+        ("score", None, "ck_evaluation_results_status_consistency"),
+        ("passed", None, "ck_evaluation_results_status_consistency"),
+        ("error_message", "boom", "ck_evaluation_results_status_consistency"),
     ],
-    ids=["non-positive-attempt", "negative-score", "score-above-one"],
+    ids=[
+        "non-positive-attempt",
+        "negative-score",
+        "score-above-one",
+        "unknown-status",
+        "status-contradicts-verdict",
+        "verdict-without-score",
+        "status-without-verdict",
+        "verdict-with-error",
+    ],
 )
 async def test_result_constraints_reject_invalid_persisted_values(
     integration_database: PostgresDatabaseConfiguration,
     field: str,
-    value: int | float,
+    value: int | float | str | None,
     constraint: str,
 ) -> None:
     database = integration_database
