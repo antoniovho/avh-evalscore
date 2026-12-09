@@ -1,7 +1,7 @@
 import asyncio
 from datetime import UTC, datetime
 
-from litellm import acompletion
+from litellm import acompletion, completion_cost
 
 from evalscore.application.ports.output.providers.target_invoker_port import TargetInvokerPort
 from evalscore.config import ProviderProfilesSettings
@@ -23,7 +23,9 @@ from evalscore.infrastructure.adapters.output.providers.common.configuration imp
 from evalscore.infrastructure.adapters.output.providers.common.messages import _messages_for_case
 from evalscore.infrastructure.adapters.output.providers.common.tracing import (
     _response_for_trace,
+    _tool_calls_from_message,
     _trace_json,
+    _usage_from_response,
 )
 
 
@@ -52,7 +54,8 @@ class LiteLLMTargetInvokerAdapter(TargetInvokerPort):
         )
         finished_at = datetime.now(UTC)
         _raise_if_cancelled(cancellation)
-        content = response.choices[0].message.content
+        message = response.choices[0].message
+        content = message.content
         if not isinstance(content, str) or not content:
             raise RuntimeError("LiteLLM target returned an empty response")
         return TargetInvocationResult(
@@ -72,6 +75,10 @@ class LiteLLMTargetInvokerAdapter(TargetInvokerPort):
                             "target_kind": TargetKind.LITELLM.value,
                             "profile": evaluation.target.profile,
                         },
+                        step_id="model-1",
+                        usage=_usage_from_response(response),
+                        cost_usd=_response_cost(response),
+                        tool_calls=_tool_calls_from_message(message),
                     ),
                 )
             ),
@@ -81,3 +88,11 @@ class LiteLLMTargetInvokerAdapter(TargetInvokerPort):
 def _raise_if_cancelled(cancellation: asyncio.Event) -> None:
     if cancellation.is_set():
         raise asyncio.CancelledError
+
+
+def _response_cost(response: object) -> float | None:
+    """Price the response with LiteLLM's model cost map, when the model is known."""
+    try:
+        return float(completion_cost(completion_response=response))
+    except Exception:
+        return None

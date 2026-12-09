@@ -42,7 +42,8 @@ class TestAillmRuntimeTargetInvokerAdapter:
                                 ],
                             }
                         }
-                    ]
+                    ],
+                    "usage": {"prompt_tokens": 50, "completion_tokens": 10, "total_tokens": 60},
                 },
                 {"data": {"content": [{"type": "text", "text": "dispatched"}]}},
                 {"choices": [{"message": {"role": "assistant", "content": "Order dispatched."}}]},
@@ -76,6 +77,16 @@ class TestAillmRuntimeTargetInvokerAdapter:
         ]
         assert [request[0] for request in client.requests] == ["GET", "POST", "POST", "POST"]
         assert all("virtual-key" not in (step.input or "") for step in result.trace.steps)
+        steps = result.trace.steps
+        assert [(step.step_id, step.parent_id) for step in steps] == [
+            ("tools-list", None),
+            ("model-1", None),
+            ("model-1-tool-1", "model-1"),
+            ("model-2", None),
+        ]
+        assert steps[1].usage is not None and steps[1].usage.total_tokens == 60
+        assert [call.name for call in steps[1].tool_calls] == ["get_order"]
+        assert steps[3].usage is None and steps[3].tool_calls == ()
 
 
 def _aillm_evaluation() -> Evaluation:

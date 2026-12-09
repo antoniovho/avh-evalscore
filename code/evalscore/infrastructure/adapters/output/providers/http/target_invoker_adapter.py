@@ -9,11 +9,15 @@ from evalscore.domain.model.evaluations.evaluation import (
     Evaluation,
 )
 from evalscore.domain.model.evaluations.evaluation_case import EvaluationCase
+from evalscore.domain.model.exceptions.validation_error import ValidationError
 from evalscore.domain.model.traces.evaluation_trace import (
     EvaluationTrace,
     TargetInvocationResult,
+    TokenUsage,
+    ToolCall,
     TraceStep,
     TraceStepKind,
+    TraceStepStatus,
 )
 
 
@@ -97,8 +101,16 @@ def _trace_step_from_payload(payload: object) -> TraceStep:
             started_at=datetime.fromisoformat(_required_string(payload, "startedAt")),
             finished_at=datetime.fromisoformat(_required_string(payload, "finishedAt")),
             metadata=metadata,
+            step_id=_optional_string(payload, "id"),
+            parent_id=_optional_string(payload, "parentId"),
+            status=TraceStepStatus(payload.get("status", TraceStepStatus.OK.value)),
+            error=_optional_string(payload, "error"),
+            usage=_usage(payload.get("usage")),
+            cost_usd=_optional_number(payload, "costUsd"),
+            ttft_ms=_optional_integer(payload, "ttftMs"),
+            tool_calls=_tool_calls(payload.get("toolCalls")),
         )
-    except (KeyError, TypeError, ValueError) as error:
+    except (KeyError, TypeError, ValueError, ValidationError) as error:
         raise RuntimeError("HTTP target trace step is invalid") from error
 
 
@@ -114,3 +126,54 @@ def _optional_string(payload: dict[str, object], key: str) -> str | None:
     if value is not None and not isinstance(value, str):
         raise ValueError(f"{key} must be a string when present")
     return value
+
+
+def _optional_number(payload: dict[str, object], key: str) -> float | None:
+    value = payload.get(key)
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ValueError(f"{key} must be a number when present")
+    return float(value)
+
+
+def _optional_integer(payload: dict[str, object], key: str) -> int | None:
+    value = payload.get(key)
+    if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
+        raise ValueError(f"{key} must be an integer when present")
+    return value
+
+
+def _usage(payload: object) -> TokenUsage | None:
+    if payload is None:
+        return None
+    if not isinstance(payload, dict):
+        raise ValueError("usage must be an object")
+    return TokenUsage(
+        prompt_tokens=_required_integer(payload, "promptTokens"),
+        completion_tokens=_required_integer(payload, "completionTokens"),
+        total_tokens=_required_integer(payload, "totalTokens"),
+        cached_tokens=_optional_integer(payload, "cachedTokens") or 0,
+    )
+
+
+def _required_integer(payload: dict[str, object], key: str) -> int:
+    value = _optional_integer(payload, key)
+    if value is None:
+        raise ValueError(f"{key} is required")
+    return value
+
+
+def _tool_calls(payload: object) -> tuple[ToolCall, ...]:
+    if payload is None:
+        return ()
+    if not isinstance(payload, list) or not all(isinstance(call, dict) for call in payload):
+        raise ValueError("toolCalls must be an array of objects")
+    return tuple(
+        ToolCall(
+            name=_required_string(call, "name"),
+            arguments=_optional_string(call, "arguments"),
+            call_id=_optional_string(call, "id"),
+        )
+        for call in payload
+    )

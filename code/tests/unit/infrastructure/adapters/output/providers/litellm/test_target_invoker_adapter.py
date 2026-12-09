@@ -2,11 +2,12 @@ import asyncio
 import json
 from dataclasses import replace
 
+from litellm import ModelResponse
 from pytest_mock import MockerFixture
 
 from evalscore.config import ProviderProfilesSettings
 from evalscore.domain.model.evaluations.evaluation import TargetConfiguration, TargetKind
-from evalscore.domain.model.traces.evaluation_trace import TraceStepKind
+from evalscore.domain.model.traces.evaluation_trace import TokenUsage, ToolCall, TraceStepKind
 from evalscore.infrastructure.adapters.output.providers.litellm.target_invoker_adapter import (
     LiteLLMTargetInvokerAdapter,
 )
@@ -69,3 +70,51 @@ class TestLiteLLMTargetInvokerAdapter:
             "choices": [{"message": {"content": "Order dispatched."}}],
             "authorization": "[REDACTED]",
         }
+
+    async def test_when_model_reports_usage_and_tool_calls_expect_enriched_priced_step(
+        self, mocker: MockerFixture
+    ) -> None:
+        response = ModelResponse(
+            model="gpt-4.1-mini",
+            choices=[
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": "Checking the order.",
+                        "tool_calls": [
+                            {
+                                "id": "call-1",
+                                "type": "function",
+                                "function": {"name": "get_order", "arguments": '{"id": "1"}'},
+                            }
+                        ],
+                    }
+                }
+            ],
+            usage={"prompt_tokens": 1000, "completion_tokens": 200, "total_tokens": 1200},
+        )
+        mocker.patch(
+            "evalscore.infrastructure.adapters.output.providers.litellm.target_invoker_adapter.acompletion",
+            new_callable=mocker.AsyncMock,
+            return_value=response,
+        )
+        profiles = ProviderProfilesSettings.model_validate(
+            {"litellm_profiles": {"target": {"api_key": "test-key"}}}
+        )
+        evaluation = replace(
+            an_evaluation(),
+            target=TargetConfiguration(
+                kind=TargetKind.LITELLM, profile="target", model="gpt-4.1-mini"
+            ),
+        )
+
+        result = await LiteLLMTargetInvokerAdapter(profiles).invoke(
+            evaluation, a_trajectory_case(), asyncio.Event()
+        )
+
+        assert result.trace is not None
+        step = result.trace.steps[0]
+        assert step.step_id == "model-1"
+        assert step.usage == TokenUsage(1000, 200, 1200, 0)
+        assert step.tool_calls == (ToolCall("get_order", '{"id": "1"}', "call-1"),)
+        assert step.cost_usd is not None and step.cost_usd > 0
