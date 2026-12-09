@@ -147,6 +147,22 @@ class TestEvaluationResult:
 
         assert (bounded.output, bounded.output_truncated) == ("short", True)
 
+    def test_when_result_has_traces_expect_target_and_judge_usage_separately(self) -> None:
+        result = a_result()
+
+        usage = result.usage
+
+        assert usage.target.model_calls == 0
+        assert usage.judge.model_calls == 1
+        assert usage.judge.cost_usd is None
+
+    def test_when_result_has_no_traces_expect_empty_usage(self) -> None:
+        result = replace(an_errored_result(), trace=None)
+
+        usage = result.usage
+
+        assert (usage.target.model_calls, usage.judge.model_calls) == (0, 0)
+
 
 def _a_target_error(error: Exception) -> EvaluationResult:
     return EvaluationResult.errored(

@@ -18,7 +18,14 @@ from evalscore.domain.model.evaluations.evaluation_case import (
     EvaluationCaseKind,
     TrajectoryStepExpectation,
 )
-from evalscore.domain.model.traces.evaluation_trace import EvaluationTrace, TraceStep, TraceStepKind
+from evalscore.domain.model.traces.evaluation_trace import (
+    EvaluationTrace,
+    TokenUsage,
+    ToolCall,
+    TraceStep,
+    TraceStepKind,
+    TraceStepStatus,
+)
 
 NOW = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
 EVALUATION_ID = UUID("00000000-0000-0000-0000-000000000001")
@@ -128,4 +135,39 @@ def an_errored_result() -> EvaluationResult:
         created_at=NOW,
         output="Order ORD-123 is dispatched.",
         trace=a_trace(),
+    )
+
+
+def an_enriched_trace() -> EvaluationTrace:
+    return EvaluationTrace(
+        steps=(
+            TraceStep(
+                kind=TraceStepKind.MODEL,
+                name="gpt-4.1-mini",
+                input='{"messages": []}',
+                output='{"choices": []}',
+                started_at=NOW,
+                finished_at=NOW,
+                step_id="model-1",
+                status=TraceStepStatus.OK,
+                usage=TokenUsage(
+                    prompt_tokens=100, completion_tokens=20, total_tokens=120, cached_tokens=5
+                ),
+                cost_usd=0.0004,
+                ttft_ms=150,
+                tool_calls=(ToolCall(name="get_order", arguments='{"id": "1"}', call_id="call-1"),),
+            ),
+            TraceStep(
+                kind=TraceStepKind.TOOL,
+                name="get_order",
+                input='{"id": "1"}',
+                output=None,
+                started_at=NOW,
+                finished_at=NOW,
+                step_id="model-1-tool-1",
+                parent_id="model-1",
+                status=TraceStepStatus.ERROR,
+                error="order service timed out",
+            ),
+        )
     )
