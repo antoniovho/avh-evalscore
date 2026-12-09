@@ -294,6 +294,7 @@ dependencies = [
     { name = "httpx" },
     { name = "jsonschema" },
     { name = "litellm" },
+    { name = "ollama" },
     { name = "opyoid" },
     { name = "pydantic-settings" },
     { name = "pyjwt", extra = ["crypto"] },
@@ -318,16 +319,17 @@ requires-dist = [
     { name = "asyncpg", specifier = ">=0.30,<1.0" },
     { name = "avh-evalscore-server", editable = "generated/avh_evalscore_server" },
     { name = "deepeval", specifier = ">=4.3.2,<4.4" },
-    { name = "fastapi", specifier = ">=0.115,<0.142" },
+    { name = "fastapi", specifier = ">=0.115,<0.166" },
     { name = "httpx", specifier = ">=0.28,<1.0" },
     { name = "jsonschema", specifier = ">=4.26,<5.0" },
     { name = "litellm", specifier = ">=1.63,<2.0" },
     { name = "mutmut", marker = "extra == 'dev'", specifier = ">=3.3,<4.0" },
+    { name = "ollama", specifier = ">=0.4,<1.0" },
     { name = "openapi-contract-toolkit", marker = "extra == 'dev'", url = "https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.2.0/openapi_contract_toolkit-0.2.0-py3-none-any.whl" },
     { name = "opyoid", specifier = ">=4.0.0" },
     { name = "pydantic-settings", specifier = ">=2.7,<3.0" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.0" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.3,<9.0" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.3,<10.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.25,<2.0" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=7.0,<8.0" },
     { name = "pytest-mock", marker = "extra == 'dev'", specifier = ">=3.14,<4.0" },
@@ -2133,6 +2135,19 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/83/f8/51569ac65d696c8ecbee95938f89d4abf00f47d58d48f6fbabfe8f0baefe/nest_asyncio-1.6.0.tar.gz", hash = "sha256:6f172d5449aca15afd6c646851f4e31e02c598d553a667e38cafa997cfec55fe", size = 7418, upload-time = "2024-01-21T14:25:19.227Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a0/c4/c2971a3ba4c6103a3d10c4b0f24f461ddc027f0f09763220cf35ca1401b3/nest_asyncio-1.6.0-py3-none-any.whl", hash = "sha256:87af6efd6b5e897c81050477ef65c62e2b2f35d51703cae01aff2905b1852e1c", size = 5195, upload-time = "2024-01-21T14:25:17.223Z" },
+]
+
+[[package]]
+name = "ollama"
+version = "0.6.5"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx" },
+    { name = "pydantic" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/2b/27/5be700d820dc5e429519777bb97102576042e1168ccd138c61774b7eb6d2/ollama-0.6.5.tar.gz", hash = "sha256:0d1eb35e5ed7ab98c87a08b2f9012abb491ce96cedfcc06ee3985f384d5284cd", size = 59995, upload-time = "2026-12-03T22:42:47.785Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/07/8a/5566abb4bd6c283be2c1bf10f9d2a82cca1634bb4a98461f7abef0b4e5b6/ollama-0.6.5-py3-none-any.whl", hash = "sha256:0f728db8cfe36eb84e7b0cecdc320033dd6a9ccd4444fd0fdb82fd06c07fca8c", size = 16955, upload-time = "2026-12-03T22:42:46.76Z" },
 ]
 
 [[package]]
