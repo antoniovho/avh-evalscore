@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from evalscore.config import (
     AillmRuntimeProfile,
     AuthSettings,
+    OllamaJudgeProfile,
     PostgresDatabaseSettings,
     ProviderProfilesSettings,
     WorkerSettings,
@@ -125,3 +126,35 @@ class TestEnvironmentConfiguration:
 
         with pytest.raises(ValidationError, match=field):
             settings_class(_env_file=None)
+
+
+class TestJudgeProfiles:
+    def test_when_profiles_use_providers_expect_discriminated_profiles_with_defaults(
+        self,
+    ) -> None:
+        settings = ProviderProfilesSettings.model_validate(
+            {
+                "judge_profiles": {
+                    "local": {"provider": "OLLAMA"},
+                    "openai": {"provider": "OPENAI", "api_key": "sk"},
+                }
+            }
+        )
+
+        local = settings.judge_profiles["local"]
+        assert isinstance(local, OllamaJudgeProfile)
+        assert str(local.base_url) == "http://localhost:11434/"
+        assert settings.judge_profiles["openai"].provider == "OPENAI"
+
+    @pytest.mark.parametrize(
+        "profile",
+        [
+            {"provider": "ANTHROPIC", "api_key": "k"},
+            {"provider": "AZURE_OPENAI", "api_key": "k", "api_version": "2024-10-21"},
+            {"api_key": "k"},
+        ],
+        ids=["unknown-provider", "azure-without-endpoint", "missing-provider"],
+    )
+    def test_when_judge_profile_is_invalid_expect_validation_error(self, profile) -> None:
+        with pytest.raises(ValidationError):
+            ProviderProfilesSettings.model_validate({"judge_profiles": {"judge": profile}})

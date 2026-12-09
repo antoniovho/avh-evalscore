@@ -50,6 +50,9 @@ from evalscore.infrastructure.adapters.output.providers.aillm_runtime import (
 from evalscore.infrastructure.adapters.output.providers.deepeval.evaluation_engine_adapter import (
     DeepEvalEvaluationEngineAdapter,
 )
+from evalscore.infrastructure.adapters.output.providers.deepeval.judge_models import (
+    JudgeModelResolver,
+)
 from evalscore.infrastructure.adapters.output.providers.http.target_invoker_adapter import (
     HttpTargetInvokerAdapter,
 )
@@ -95,6 +98,7 @@ class ProviderModule(Module):
         self.bind(aillm_adapter.AillmRuntimeTargetInvokerAdapter)
         self.bind(TargetInvokerResolverPort, to_class=ProviderTargetInvokerResolverAdapter)
         self.bind(EvaluationAvailabilityPort, to_class=LiteLLMAvailabilityAdapter)
+        self.bind(JudgeModelResolver)
         self.bind(EvaluationEnginePort, to_class=DeepEvalEvaluationEngineAdapter)
 
 
