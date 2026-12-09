@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from evalscore.config import (
     AillmRuntimeProfile,
     AuthSettings,
+    CorsSettings,
     OllamaJudgeProfile,
     PostgresDatabaseSettings,
     ProviderProfilesSettings,
@@ -158,3 +159,12 @@ class TestJudgeProfiles:
     def test_when_judge_profile_is_invalid_expect_validation_error(self, profile) -> None:
         with pytest.raises(ValidationError):
             ProviderProfilesSettings.model_validate({"judge_profiles": {"judge": profile}})
+
+
+class TestCorsSettings:
+    def test_when_origins_are_configured_expect_json_list(self, monkeypatch) -> None:
+        monkeypatch.setenv("CORS_ALLOWED_ORIGINS", '["http://localhost:5173"]')
+
+        settings = CorsSettings(_env_file=None)
+
+        assert settings.allowed_origins == ["http://localhost:5173"]

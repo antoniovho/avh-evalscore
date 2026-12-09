@@ -177,3 +177,16 @@ class TraceSettings(BaseSettings):
     )
 
     max_field_chars: int = Field(default=1_000_000, ge=10_000, le=50_000_000)
+
+
+class CorsSettings(BaseSettings):
+    """Browser origins allowed to call the API (for example the web UI)."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        env_prefix="CORS_",
+        extra="ignore",
+    )
+
+    allowed_origins: list[str] = Field(default_factory=list)

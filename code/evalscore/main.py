@@ -12,12 +12,13 @@ from avh_evalscore_server.apis.evaluations_api import router as evaluations_api_
 from avh_evalscore_server.apis.health_api import router as health_api_router
 from dotenv import load_dotenv
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from evalscore.application.ports.input.evaluation_runs.process_next_evaluation_run_port import (
     ProcessNextEvaluationRunPort,
 )
 from evalscore.bootstrap.container import get_injector
-from evalscore.config import AuthSettings, WorkerSettings
+from evalscore.config import AuthSettings, CorsSettings, WorkerSettings
 from evalscore.infrastructure.adapters.input.http.security import (
     JwtAuthenticationMiddleware,
     SecurityHeadersMiddleware,
@@ -124,6 +125,15 @@ def create_application() -> FastAPI:
         JwtAuthenticationMiddleware,
         authenticator=create_authenticator(AuthSettings()),
     )
+    cors = CorsSettings()
+    if cors.allowed_origins:
+        # Added last so it runs first and answers preflights before authentication.
+        application.add_middleware(
+            CORSMiddleware,
+            allow_origins=cors.allowed_origins,
+            allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+            allow_headers=["Authorization", "Content-Type"],
+        )
     register_exception_handlers(application)
     application.include_router(evaluations_api_router)
     application.include_router(evaluation_runs_api_router)

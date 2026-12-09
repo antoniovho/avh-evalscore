@@ -28,6 +28,7 @@ def configured_environment(monkeypatch: pytest.MonkeyPatch) -> None:
         "PROVIDERS_HTTP_TARGET_PROFILES": "{}",
         "PROVIDERS_AILLM_RUNTIME_PROFILES": "{}",
         "PROVIDERS_JUDGE_PROFILES": "{}",
+        "CORS_ALLOWED_ORIGINS": "[]",
     }.items():
         monkeypatch.setenv(key, value)
 
