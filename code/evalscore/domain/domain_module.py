@@ -64,6 +64,7 @@ from evalscore.application.ports.input.evaluations.update_evaluation_case_port i
 from evalscore.application.ports.input.evaluations.update_evaluation_port import (
     UpdateEvaluationPort,
 )
+from evalscore.application.ports.input.health.get_readiness_port import GetReadinessPort
 from evalscore.application.use_cases.catalog.list_judge_profile_models_use_case import (
     ListJudgeProfileModelsUseCase,
 )
@@ -126,6 +127,7 @@ from evalscore.application.use_cases.evaluations.update_evaluation_case_use_case
 from evalscore.application.use_cases.evaluations.update_evaluation_use_case import (
     UpdateEvaluationUseCase,
 )
+from evalscore.application.use_cases.health.get_readiness_use_case import GetReadinessUseCase
 
 
 class EvaluationModule(Module):
@@ -168,3 +170,4 @@ class DomainModule(Module):
     def configure(self) -> None:
         self.install(EvaluationModule)
         self.install(CatalogModule)
+        self.bind(GetReadinessPort, to_class=GetReadinessUseCase)

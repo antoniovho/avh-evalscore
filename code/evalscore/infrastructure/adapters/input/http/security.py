@@ -20,6 +20,10 @@ logger = logging.getLogger(__name__)
 _SUPPORTED_ALGORITHMS = frozenset({"RS256", "RS384", "RS512", "ES256", "ES384", "ES512"})
 
 
+# Documentation and unauthenticated health probes.
+_PUBLIC_PATHS = frozenset({"/docs", "/openapi.json", "/redoc", "/health/live", "/health/ready"})
+
+
 class AuthenticationError(Exception):
     """Raised when an inbound bearer token cannot be authenticated."""
 
@@ -164,7 +168,7 @@ class JwtAuthenticationMiddleware(BaseHTTPMiddleware):
         self._requests_by_subject: defaultdict[str, deque[datetime]] = defaultdict(deque)
 
     async def dispatch(self, request: Request, call_next: Any) -> Response:
-        if request.url.path in {"/docs", "/openapi.json", "/redoc"}:
+        if request.url.path in _PUBLIC_PATHS:
             return await call_next(request)
         try:
             principal = await self._authenticator.authenticate(request.headers.get("authorization"))

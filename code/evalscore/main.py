@@ -9,6 +9,7 @@ from pathlib import Path
 from avh_evalscore_server.apis.catalog_api import router as catalog_api_router
 from avh_evalscore_server.apis.evaluation_runs_api import router as evaluation_runs_api_router
 from avh_evalscore_server.apis.evaluations_api import router as evaluations_api_router
+from avh_evalscore_server.apis.health_api import router as health_api_router
 from dotenv import load_dotenv
 from fastapi import FastAPI
 
@@ -31,6 +32,7 @@ from evalscore.infrastructure.adapters.input.rest.evaluations import evaluations
 from evalscore.infrastructure.adapters.input.rest.exceptions.exception_handler import (
     register_exception_handlers,
 )
+from evalscore.infrastructure.adapters.input.rest.health import health_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_database_configuration import (  # noqa: E501
     PostgresDatabaseConfiguration,
 )
@@ -126,4 +128,5 @@ def create_application() -> FastAPI:
     application.include_router(evaluations_api_router)
     application.include_router(evaluation_runs_api_router)
     application.include_router(catalog_api_router)
+    application.include_router(health_api_router)
     return application

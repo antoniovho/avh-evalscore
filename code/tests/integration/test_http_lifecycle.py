@@ -283,6 +283,9 @@ async def test_http_authoring_execution_results_and_cancellation(
         "ANSWER_RELEVANCY",
         "TOXICITY",
     }
+    response = await client.get("/health/ready")
+    assert response.status_code == 200, response.text
+    assert response.json() == {"status": "UP", "checks": [{"name": "database", "status": "UP"}]}
     for path in (
         "/v1/evaluations",
         f"/v1/evaluations/{evaluation_id}/cases",

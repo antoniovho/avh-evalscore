@@ -5,6 +5,7 @@ from opyoid import Module
 from evalscore.application.ports.output.evaluation_runs.evaluation_run_cancellation_port import (
     EvaluationRunCancellationPort,
 )
+from evalscore.application.ports.output.health.database_health_port import DatabaseHealthPort
 from evalscore.application.ports.output.persistence.evaluation_runs import (
     evaluation_run_repository_port as run_repository_port,
 )
@@ -45,6 +46,9 @@ from evalscore.infrastructure.adapters.output.evaluations.persistence.evaluation
 from evalscore.infrastructure.adapters.output.evaluations.persistence.repositories.evaluation_repository import (  # noqa: E501
     EvaluationRepository,
 )
+from evalscore.infrastructure.adapters.output.health.postgres_health_adapter import (
+    PostgresHealthAdapter,
+)
 from evalscore.infrastructure.adapters.output.providers.aillm_runtime import (
     target_invoker_adapter as aillm_adapter,
 )
@@ -83,6 +87,7 @@ class DatabaseModule(Module):
         self.bind(TraceSettings, to_instance=TraceSettings())
         self.bind(PostgresDatabaseConfiguration)
         self.bind(PostgresSessionProvider)
+        self.bind(DatabaseHealthPort, to_class=PostgresHealthAdapter)
         self.bind(EvaluationRepository)
         self.bind(EvaluationRunRepository)
         self.bind(EvaluationRepositoryPort, to_class=EvaluationPersistenceAdapter)

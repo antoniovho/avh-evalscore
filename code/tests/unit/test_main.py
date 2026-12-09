@@ -78,3 +78,16 @@ class TestApplication:
         assert response.status_code == 401
         assert response.headers["content-type"] == "application/problem+json"
         assert response.json()["detail"] == "A valid bearer token is required."
+
+    async def test_when_health_is_probed_without_token_expect_liveness_served(
+        self, configured_injector: Injector, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(container, "_injector", configured_injector)
+        application = main.create_application()
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=application), base_url="https://test"
+        ) as client:
+            response = await client.get("/health/live")
+
+        assert response.status_code == 200
+        assert response.json() == {"status": "UP", "checks": []}
