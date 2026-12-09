@@ -108,20 +108,40 @@ semantics and internals change between minors. It exposes `G_EVAL`,
 other metrics use DeepEval's built-in rubric. Every metric scores in the same
 direction: 1 is a pass and `threshold` is the minimum passing score. Since
 DeepEval 4.3 this also applies to `TOXICITY` (a threshold of 0.8 means "at most
-20% violations"). The selected judge is supplied through DeepEval's
-LiteLLM integration, so it can be an OpenAI, Anthropic, Gemini, Azure, local,
-or LiteLLM Proxy model. Evalscore persists a sanitized `judgeTrace` alongside
-the result whenever the judge invokes the model, making its score auditable.
+20% violations"). `GET /v1/catalog/metrics` describes each metric.
+
+The judge comes from a judge profile (`PROVIDERS_JUDGE_PROFILES`) whose
+`provider` is `LITELLM`, `OPENAI`, `AZURE_OPENAI` or `OLLAMA`.
+`infrastructure/adapters/output/providers/deepeval/judge_models.py` resolves the
+profile to the matching DeepEval model, so DeepEval no longer depends on
+LiteLLM. Every judge records the same sanitized `judgeTrace`: one `MODEL` step per
+generation with token usage and, when the model price is known, its cost
+(Ollama reports zero cost). Judge profiles are separate from LiteLLM target
+profiles: an existing configuration that used a `PROVIDERS_LITELLM_PROFILES`
+entry as judge must add an equivalent `LITELLM` judge profile.
 
 Provider profiles reference only runtime secrets. Evaluation definitions persist
 a profile name and model, never API keys or raw endpoints.
 
-When a profile defines a LiteLLM Gateway URL, Evalscore checks its `/v1/models`
-catalogue when a suite is created or updated and again immediately before a run.
-The virtual key must be allowed to see both the selected judge model and, for a
-LiteLLM target, the selected target model. HTTP targets are reported as
-availability-unknown because their generic contract cannot expose an internal
-model catalogue.
+Model catalogues are read per provider (`ProviderProfileCatalogAdapter`):
+OpenAI-compatible `/v1/models` for LiteLLM gateways, AILLM Runtime and OpenAI,
+`/api/tags` for Ollama, and the configured `deployments` for Azure OpenAI.
+Profiles without a catalogue (a LiteLLM profile without gateway URL, an Azure
+profile without deployments, HTTP targets) are reported as `UNKNOWN`. The same
+catalogues are exposed by `GET /v1/catalog/judge-profiles/{profile}/models` and
+`GET /v1/catalog/target-profiles/{kind}/{profile}/models`, and checked when a
+suite is created or updated and again immediately before a run: a model that a
+reachable provider does not list makes the configuration unavailable.
+
+Trace steps carry `id`/`parentId` (AILLM Runtime tool calls hang from the model
+step that requested them), `status`/`error`, token `usage`, `costUsd`, `ttftMs`
+and `toolCalls`. LiteLLM targets are priced with LiteLLM's model cost map, AILLM
+Runtime with the `x-litellm-response-cost` header when present, and HTTP targets
+report these fields in their envelope. Each result exposes `usage.target` and
+`usage.judge` totals computed from its traces.
+
+`GET /health/live` and `GET /health/ready` (database check, `503` when down) are
+unauthenticated. `CORS_ALLOWED_ORIGINS` enables CORS for browser clients.
 
 Every LiteLLM target invocation persists a sanitized `MODEL` trace step:
 the OpenAI-compatible request (`model` and `messages`) and normalized response
@@ -174,6 +194,9 @@ and output boundaries:
   controllers and transport mapping.
 - `infrastructure/adapters/input/rest/traces/`: shared trace and step-expectation
   serialization.
+- `infrastructure/adapters/input/rest/catalog/` and `rest/health/`: catalog and
+  health controllers, backed by `application/use_cases/catalog/` and
+  `application/use_cases/health/`.
 - `infrastructure/adapters/input/rest/common/`: generic incoming enum/order
   conversion. Exception handling remains transverse in
   `rest/exceptions/`, rather than belonging to either feature.
@@ -183,7 +206,9 @@ and output boundaries:
   mapper. Repository implementations retain their `Postgres...Repository` names.
   Shared trace/value mapping lives in `persistence/common/`.
 - `infrastructure/adapters/output/providers/`: integrations grouped into
-  `litellm/`, `http/`, `aillm_runtime/`, and `deepeval/`. Integration classes use the
+  `litellm/`, `http/`, `aillm_runtime/`, `deepeval/` (metrics and per-provider judge
+  models) and `catalog/` (profile listings and live model catalogues);
+  `availability_adapter.py` preflights judge and target models through the catalog. Integration classes use the
   `Adapter` suffix and their modules use `_adapter.py`, such as
   `LiteLLMTargetInvokerAdapter` in `litellm/target_invoker_adapter.py`. The
   `ProviderTargetInvokerResolverAdapter` in `target_invoker_resolver_adapter.py`
@@ -280,7 +305,7 @@ Verify the generated package's source distribution and wheel with:
 uv build generated/avh_evalscore_server
 ```
 
-The pinned contract and generated server are `0.1.4`. The HTTP API accepts
+The pinned contract and generated server are `0.2.0`. The HTTP API accepts
 `AILLM_RUNTIME` targets with an explicit `profile` and `model`, as well as the
 `ANSWER_RELEVANCY` and `TOXICITY` metrics without `criteria`. `G_EVAL` still
 requires criteria. Execution results expose the persisted `judgeTrace`, both
