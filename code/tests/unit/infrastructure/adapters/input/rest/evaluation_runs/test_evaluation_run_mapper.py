@@ -40,7 +40,13 @@ from evalscore.infrastructure.adapters.input.rest.evaluation_runs.evaluation_run
     LISTING_PREVIEW_CHARS,
     EvaluationRunRestMapper,
 )
-from tests.mothers.evaluations import RUN_ID, a_result, a_run, an_errored_result
+from tests.mothers.evaluations import (
+    RUN_ID,
+    a_result,
+    a_run,
+    an_enriched_trace,
+    an_errored_result,
+)
 
 EVALUATION_ID = UUID("00000000-0000-0000-0000-000000000001")
 CASE_ID = UUID("00000000-0000-0000-0000-000000000002")
@@ -262,3 +268,19 @@ class TestEvaluationRunRestMapper:
             "output": None,
             "outputTruncated": False,
         }
+
+    def test_when_result_is_listed_expect_target_and_judge_usage_totals(self) -> None:
+        result = replace(a_result(), trace=an_enriched_trace())
+
+        usage = EvaluationRunRestMapper.to_evaluation_result(result).to_dict()["usage"]
+
+        assert usage["target"] == {
+            "modelCalls": 1,
+            "promptTokens": 100,
+            "completionTokens": 20,
+            "totalTokens": 120,
+            "cachedTokens": 5,
+            "costUsd": 0.0004,
+        }
+        assert usage["judge"]["modelCalls"] == 1
+        assert usage["judge"]["costUsd"] is None

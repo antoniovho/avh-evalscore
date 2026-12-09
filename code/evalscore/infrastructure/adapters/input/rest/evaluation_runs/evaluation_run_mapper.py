@@ -147,6 +147,11 @@ class EvaluationRunRestMapper:
             payload["trace"] = TraceRestMapper.to_trace(result.trace)
         if result.judge_trace is not None:
             payload["judgeTrace"] = TraceRestMapper.to_trace(result.judge_trace)
+        usage = result.usage
+        payload["usage"] = {
+            "target": TraceRestMapper.to_usage_totals(usage.target),
+            "judge": TraceRestMapper.to_usage_totals(usage.judge),
+        }
         if result.trajectory_check is not None:
             payload["trajectory"] = {
                 "traceAvailable": result.trajectory_check.trace_available,

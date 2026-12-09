@@ -265,6 +265,8 @@ async def test_http_authoring_execution_results_and_cancellation(
     assert complete["judgeTrace"]["steps"][0]["metadata"] == {"role": "judge"}
     response = await client.get(f"/v1/evaluation-runs/{run_id}/results/{uuid4()}/trace")
     assert response.status_code == 404, response.text
+    assert result["usage"]["judge"]["modelCalls"] == 1
+    assert result["usage"]["target"]["modelCalls"] == 0
     for path in (
         "/v1/evaluations",
         f"/v1/evaluations/{evaluation_id}/cases",
