@@ -6,6 +6,17 @@ reference project's composition layout without moving that public boundary.
 
 from opyoid import Module
 
+from evalscore.application.ports.input.catalog.list_judge_profile_models_port import (
+    ListJudgeProfileModelsPort,
+)
+from evalscore.application.ports.input.catalog.list_judge_profiles_port import ListJudgeProfilesPort
+from evalscore.application.ports.input.catalog.list_metrics_port import ListMetricsPort
+from evalscore.application.ports.input.catalog.list_target_profile_models_port import (
+    ListTargetProfileModelsPort,
+)
+from evalscore.application.ports.input.catalog.list_target_profiles_port import (
+    ListTargetProfilesPort,
+)
 from evalscore.application.ports.input.evaluation_runs.cancel_evaluation_run_port import (
     CancelEvaluationRunPort,
 )
@@ -52,6 +63,19 @@ from evalscore.application.ports.input.evaluations.update_evaluation_case_port i
 )
 from evalscore.application.ports.input.evaluations.update_evaluation_port import (
     UpdateEvaluationPort,
+)
+from evalscore.application.use_cases.catalog.list_judge_profile_models_use_case import (
+    ListJudgeProfileModelsUseCase,
+)
+from evalscore.application.use_cases.catalog.list_judge_profiles_use_case import (
+    ListJudgeProfilesUseCase,
+)
+from evalscore.application.use_cases.catalog.list_metrics_use_case import ListMetricsUseCase
+from evalscore.application.use_cases.catalog.list_target_profile_models_use_case import (
+    ListTargetProfileModelsUseCase,
+)
+from evalscore.application.use_cases.catalog.list_target_profiles_use_case import (
+    ListTargetProfilesUseCase,
 )
 from evalscore.application.use_cases.evaluation_runs.cancel_evaluation_run_use_case import (
     CancelEvaluationRunUseCase,
@@ -127,8 +151,20 @@ class EvaluationModule(Module):
         self.bind(GetEvaluationResultTracePort, to_class=GetEvaluationResultTraceUseCase)
 
 
+class CatalogModule(Module):
+    """Bind catalog ports to their use cases."""
+
+    def configure(self) -> None:
+        self.bind(ListMetricsPort, to_class=ListMetricsUseCase)
+        self.bind(ListJudgeProfilesPort, to_class=ListJudgeProfilesUseCase)
+        self.bind(ListJudgeProfileModelsPort, to_class=ListJudgeProfileModelsUseCase)
+        self.bind(ListTargetProfilesPort, to_class=ListTargetProfilesUseCase)
+        self.bind(ListTargetProfileModelsPort, to_class=ListTargetProfileModelsUseCase)
+
+
 class DomainModule(Module):
     """Root module for Evalscore's domain/application behaviour."""
 
     def configure(self) -> None:
         self.install(EvaluationModule)
+        self.install(CatalogModule)

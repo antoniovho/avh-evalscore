@@ -13,12 +13,14 @@ from evalscore.application.ports.output.providers.evaluation_availability_port i
     EvaluationAvailabilityPort,
 )
 from evalscore.application.ports.output.providers.evaluation_engine_port import EvaluationEnginePort
+from evalscore.application.ports.output.providers.profile_catalog_port import ProfileCatalogPort
 from evalscore.application.ports.output.providers.target_invoker_port import TargetInvokerPort
 from evalscore.application.ports.output.providers.target_invoker_resolver_port import (
     TargetInvokerResolverPort,
 )
 from evalscore.application.services.availability import EvaluationAvailability
 from evalscore.bootstrap import container
+from evalscore.config import ProviderProfilesSettings
 from evalscore.domain.domain_module import DomainModule
 from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResult
 from evalscore.domain.model.evaluations.evaluation import Evaluation
@@ -30,6 +32,9 @@ from evalscore.infrastructure.adapters.input.http.security import (
 )
 from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_database_configuration import (  # noqa: E501
     PostgresDatabaseConfiguration,
+)
+from evalscore.infrastructure.adapters.output.providers.catalog.profile_catalog_adapter import (
+    ProviderProfileCatalogAdapter,
 )
 from evalscore.infrastructure.infrastructure_module import DatabaseModule, SystemModule
 from evalscore.main import create_application
@@ -98,6 +103,10 @@ async def http_client(
             self.bind(TargetInvokerResolverPort, to_instance=target)
             self.bind(EvaluationEnginePort, to_instance=StubJudge())
             self.bind(EvaluationAvailabilityPort, to_instance=StubAvailability())
+            self.bind(
+                ProfileCatalogPort,
+                to_instance=ProviderProfileCatalogAdapter(ProviderProfilesSettings(_env_file=None)),
+            )
 
     url = integration_engine.url
     for key, value in {
@@ -267,6 +276,13 @@ async def test_http_authoring_execution_results_and_cancellation(
     assert response.status_code == 404, response.text
     assert result["usage"]["judge"]["modelCalls"] == 1
     assert result["usage"]["target"]["modelCalls"] == 0
+    response = await client.get("/v1/catalog/metrics")
+    assert response.status_code == 200, response.text
+    assert {metric["kind"] for metric in response.json()["data"]} == {
+        "G_EVAL",
+        "ANSWER_RELEVANCY",
+        "TOXICITY",
+    }
     for path in (
         "/v1/evaluations",
         f"/v1/evaluations/{evaluation_id}/cases",

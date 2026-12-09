@@ -6,6 +6,7 @@ from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
+from avh_evalscore_server.apis.catalog_api import router as catalog_api_router
 from avh_evalscore_server.apis.evaluation_runs_api import router as evaluation_runs_api_router
 from avh_evalscore_server.apis.evaluations_api import router as evaluations_api_router
 from dotenv import load_dotenv
@@ -24,6 +25,7 @@ from evalscore.infrastructure.adapters.input.http.security import (
 
 # Importing these classes registers their generated-API base subclasses.  The
 # generated routers instantiate the registered controller at request time.
+from evalscore.infrastructure.adapters.input.rest.catalog import catalog_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.input.rest.evaluation_runs import evaluation_runs_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.input.rest.evaluations import evaluations_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.input.rest.exceptions.exception_handler import (
@@ -123,4 +125,5 @@ def create_application() -> FastAPI:
     register_exception_handlers(application)
     application.include_router(evaluations_api_router)
     application.include_router(evaluation_runs_api_router)
+    application.include_router(catalog_api_router)
     return application
