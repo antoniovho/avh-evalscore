@@ -15,6 +15,7 @@ from evalscore.application.ports.output.providers.evaluation_availability_port i
     EvaluationAvailabilityPort,
 )
 from evalscore.application.ports.output.providers.evaluation_engine_port import EvaluationEnginePort
+from evalscore.application.ports.output.providers.profile_catalog_port import ProfileCatalogPort
 from evalscore.application.ports.output.providers.target_invoker_resolver_port import (
     TargetInvokerResolverPort,
 )
@@ -47,6 +48,12 @@ from evalscore.infrastructure.adapters.output.evaluations.persistence.repositori
 from evalscore.infrastructure.adapters.output.providers.aillm_runtime import (
     target_invoker_adapter as aillm_adapter,
 )
+from evalscore.infrastructure.adapters.output.providers.availability_adapter import (
+    ProviderAvailabilityAdapter,
+)
+from evalscore.infrastructure.adapters.output.providers.catalog.profile_catalog_adapter import (
+    ProviderProfileCatalogAdapter,
+)
 from evalscore.infrastructure.adapters.output.providers.deepeval.evaluation_engine_adapter import (
     DeepEvalEvaluationEngineAdapter,
 )
@@ -55,9 +62,6 @@ from evalscore.infrastructure.adapters.output.providers.deepeval.judge_models im
 )
 from evalscore.infrastructure.adapters.output.providers.http.target_invoker_adapter import (
     HttpTargetInvokerAdapter,
-)
-from evalscore.infrastructure.adapters.output.providers.litellm.availability_adapter import (
-    LiteLLMAvailabilityAdapter,
 )
 from evalscore.infrastructure.adapters.output.providers.litellm.target_invoker_adapter import (
     LiteLLMTargetInvokerAdapter,
@@ -97,7 +101,8 @@ class ProviderModule(Module):
         self.bind(HttpTargetInvokerAdapter)
         self.bind(aillm_adapter.AillmRuntimeTargetInvokerAdapter)
         self.bind(TargetInvokerResolverPort, to_class=ProviderTargetInvokerResolverAdapter)
-        self.bind(EvaluationAvailabilityPort, to_class=LiteLLMAvailabilityAdapter)
+        self.bind(ProfileCatalogPort, to_class=ProviderProfileCatalogAdapter)
+        self.bind(EvaluationAvailabilityPort, to_class=ProviderAvailabilityAdapter)
         self.bind(JudgeModelResolver)
         self.bind(EvaluationEnginePort, to_class=DeepEvalEvaluationEngineAdapter)
 

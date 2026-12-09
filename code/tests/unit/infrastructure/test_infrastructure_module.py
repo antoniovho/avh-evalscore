@@ -30,11 +30,11 @@ from evalscore.infrastructure.adapters.output.evaluation_runs.persistence.evalua
 from evalscore.infrastructure.adapters.output.evaluations.persistence.evaluation_persistence_adapter import (  # noqa: E501
     EvaluationPersistenceAdapter,
 )
+from evalscore.infrastructure.adapters.output.providers.availability_adapter import (
+    ProviderAvailabilityAdapter,
+)
 from evalscore.infrastructure.adapters.output.providers.deepeval.evaluation_engine_adapter import (
     DeepEvalEvaluationEngineAdapter,
-)
-from evalscore.infrastructure.adapters.output.providers.litellm.availability_adapter import (
-    LiteLLMAvailabilityAdapter,
 )
 from evalscore.infrastructure.adapters.output.providers.target_invoker_resolver_adapter import (
     ProviderTargetInvokerResolverAdapter,
@@ -52,7 +52,7 @@ class TestInfrastructureModule:
                 EvaluationRunPersistenceAdapter,
             ),
             (TargetInvokerResolverPort, ProviderTargetInvokerResolverAdapter),
-            (EvaluationAvailabilityPort, LiteLLMAvailabilityAdapter),
+            (EvaluationAvailabilityPort, ProviderAvailabilityAdapter),
             (EvaluationEnginePort, DeepEvalEvaluationEngineAdapter),
             (EvaluationRunCancellationPort, EvaluationRunCancellationRegistry),
             (ClockPort, system.SystemClock),
