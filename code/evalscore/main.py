@@ -110,7 +110,7 @@ def create_application() -> FastAPI:
     """Create the configured ASGI application without exposing secret configuration."""
     application = FastAPI(
         title="Evalscore",
-        version="0.1.0",
+        version="0.2.0",
         docs_url="/docs",
         redoc_url="/redoc",
         lifespan=lifespan,
