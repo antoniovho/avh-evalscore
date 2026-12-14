@@ -1,15 +1,17 @@
 # avh-evalscore v2 — Plan de evolución (backend + frontend)
 
-## 0. Estado actual (2026-12-08)
+## 0. Estado actual (2026-12-14)
 
 | Hito | Estado | Referencias |
 |---|---|---|
 | Fase 0 · dominio (GH-12) | ✅ mergeado | #12, #13 |
 | Capas de aplicación e infraestructura (fuera del plan original) | ✅ mergeado | #15/#16, #17/#18 |
 | Intentos `ERROR` por intento, `summary` del run, sin tareas huérfanas (`TaskGroup`) | ✅ mergeado · contrato 0.1.3 | #19/#22, app-devtools#78/#79 |
-| `deepeval` fijado a la minor 4.3 | 🔄 PR abierta | #23/#24 |
-| Trazas completas en BD, *previews* en listados y endpoint `/trace` | 🔄 PR abierta · contrato 0.1.4 publicado | #25/#26, app-devtools#81/#82 |
-| Fase 1 restante (0.2.0) | ⏳ pendiente | — |
+| `deepeval` fijado a la minor 4.3 | ✅ mergeado | #23/#24 |
+| Trazas completas en BD, *previews* en listados y endpoint `/trace` | ✅ mergeado · contrato 0.1.4 | #25/#26, app-devtools#81/#82 |
+| Fase 1: catálogo, jueces por proveedor, trazas enriquecidas, health, CORS | 🔄 PR abierta · contrato 0.2.0 publicado | #29/#30, app-devtools#83/#84 |
+| Migraciones versionadas con Alembic | 🔄 en revisión | #31 |
+| `local-stack` (Dockerfile, compose raíz, seed, Makefile) | ⏳ pendiente | — |
 
 Ya disponible en `main` (no repetir en fases posteriores):
 - Un puerto y un caso de uso por fichero (`application/ports/input/**`, `application/use_cases/**`).
@@ -206,11 +208,11 @@ integraciones dotprompt/Langfuse).
 - `LiteLLMTargetInvoker` → bucle agente con tools simuladas, `prompt_id/prompt_variables` cuando
   `source=LITELLM`, y captura de `usage`/coste/latencia/TTFT.
 - `LiteLLMPromptSourceAdapter` (lectura de `/prompts/...`), `LocalPromptSourceAdapter`.
-- Persistencia: JSONB para trazas y puntuaciones. Mientras la BD no esté desplegada se editan
-  los scripts de `resources/compose/postgres/init/` (requiere recrear la BD local). **Antes del
-  primer despliegue** hay que introducir migraciones versionadas *forward-only* (p. ej. Alembic
-  o scripts numerados aplicados por un job), porque el cambio `evaluator` → `scorecard` y los
-  nuevos recursos alteran el esquema. La app sigue sin migrar en runtime.
+- Persistencia: JSONB para trazas y puntuaciones. El esquema se gestiona con migraciones Alembic
+  (`code/migrations/`, revisión base `0001`), aplicadas con `make migrate` o un job de despliegue;
+  la app no migra en runtime. Cada cambio de esquema (p. ej. `evaluator` → `scorecard`) es una
+  revisión nueva con `upgrade`/`downgrade`; nunca se edita una aplicada. Un test de integración
+  y `alembic check` detectan desviaciones entre el ORM y las migraciones.
 - Listados de resultados: hoy se cargan las trazas JSONB completas y se recortan en el mapper
   REST. Si las trazas crecen, recortar en SQL o diferir columnas en los listados.
 - REST: controladores por recurso + mappers explícitos (patrón actual).
@@ -281,7 +283,7 @@ integraciones dotprompt/Langfuse).
 ### 4.6 Ejecución local y despliegue
 - `code/Dockerfile` (uv multi-stage, usuario no root) y `web/Dockerfile` (build → nginx).
 - `compose.yaml` en la raíz:
-  - Servicios: `postgres` (scripts init actuales), `api`, `web`.
+  - Servicios: `postgres`, `migrate` (job one-shot `alembic upgrade head`), `api`, `web`.
   - Perfil opcional `litellm` (imagen OSS `ghcr.io/berriai/litellm` + config de ejemplo,
     p. ej. con Ollama u OpenAI) para una demo local de extremo a extremo, incluida una prueba
     del callback `generic_api` → `/v1/traces`. Un perfil `ollama` directo permite demostrar que
@@ -299,13 +301,13 @@ integraciones dotprompt/Langfuse).
 |---|---|---|---|
 | 0 | `close-gh12` | Verificar, commitear y mergear el dominio de GH-12 | ✅ |
 | — | `errored-attempts` | Intentos `ERROR`, `summary`, `TaskGroup` (contrato 0.1.3) | ✅ |
-| — | `pin-deepeval` | `deepeval>=4.3.2,<4.4` | 🔄 #24 |
-| — | `full-traces` | Trazas completas, previews y `/trace` (contrato 0.1.4) | 🔄 #26 |
-| 1 | `contract-v020` | Contrato 0.2.0: catálogo de métricas y perfiles, traza enriquecida (usage, coste, latencia, TTFT, toolCalls, jerarquía), health | ⏳ |
-| 1 | `back-foundations` | CORS, health, perfiles discriminados de juez, `JudgeModelResolver` + probes/catálogo por proveedor | ⏳ |
-| 1 | `back-trace-enrichment` | Usage/coste/latencia/TTFT/toolCalls/jerarquía en trazas | ⏳ |
+| — | `pin-deepeval` | `deepeval>=4.3.2,<4.4` | ✅ |
+| — | `full-traces` | Trazas completas, previews y `/trace` (contrato 0.1.4) | ✅ |
+| 1 | `contract-v020` | Contrato 0.2.0: catálogo de métricas y perfiles, traza enriquecida (usage, coste, latencia, TTFT, toolCalls, jerarquía), health | ✅ publicado |
+| 1 | `back-foundations` | CORS, health, perfiles discriminados de juez, `JudgeModelResolver` + probes/catálogo por proveedor | 🔄 #30 |
+| 1 | `back-trace-enrichment` | Usage/coste/latencia/TTFT/toolCalls/jerarquía en trazas | 🔄 #30 |
 | 1 | `local-stack` | Dockerfiles, compose raíz, seed y Makefile raíz | ⏳ |
-| 1 | `db-migrations` | Migraciones versionadas *forward-only* antes del primer despliegue | ⏳ |
+| 1 | `db-migrations` | Migraciones versionadas *forward-only* con Alembic | 🔄 #31 |
 | 2 | `contract-v030` | Contrato 0.3.0: scorecards, casos ampliados, import/export | ⏳ |
 | 2 | `back-scorecards` | Multimétrica, catálogo DeepEval de respuesta/seguridad/conversación, métricas deterministas, coste del juez | ⏳ |
 | 2 | `back-cases-extended` | variables, context, expectedTools, tags, import/export JSONL/CSV | ⏳ |
@@ -346,7 +348,8 @@ El frontend avanza en paralelo a cada fase backend una vez publicada su release 
   caracteres): vigilar que ningún adaptador lance excepciones con secretos; API key de ingesta
   separada; límites de tamaño de payload en `/v1/traces` (y el límite de almacenamiento
   `TRACE_MAX_FIELD_CHARS`).
-- **Esquema de BD**: sin migraciones hasta ahora (BD no desplegada); ver `db-migrations`.
+- **Esquema de BD**: migraciones Alembic *forward-only*; las revisiones que transformen datos
+  (p. ej. `evaluator` → `scorecard`) deben migrar también las filas existentes.
 - **Rendimiento**: el worker en proceso se mantiene; la concurrencia por run es configurable;
   los agregados de experimentos se calculan al terminar y se persisten.
 - Mantener el estilo actual: sin código de empresa, tests unitarios por capa + integración

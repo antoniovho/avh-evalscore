@@ -218,13 +218,22 @@ cd resources/compose
 docker compose up -d
 docker compose ps
 cd ../..
+make migrate
 ```
 
-The Compose package creates a clean database from the ordered SQL scripts in
-`resources/compose/postgres/init/`. The application never creates or migrates
-tables at runtime. Its connection settings, initialization order, and reset
-procedure are documented in
+The schema is managed by Alembic migrations in `migrations/versions/`.
+`make migrate` (`alembic upgrade head`) applies them using the `DATABASE_*`
+settings; Alembic keeps its version table in the `avh_evalscore_v1` schema. The
+application never creates or migrates tables at runtime: deployments run the same
+command as a job before starting new instances. The Compose connection settings
+and reset procedure are documented in
 [`resources/compose/README.md`](resources/compose/README.md).
+
+To change the schema, update the SQLAlchemy DTOs, then add a revision with
+`make revision m="describe the change"` and write its `upgrade` and `downgrade`.
+Never edit an applied revision. `alembic check` and the
+`tests/integration/test_migrations.py` integration test fail when the ORM
+metadata and the migrated schema differ.
 
 ### Install and run the API
 
