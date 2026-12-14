@@ -123,6 +123,12 @@ entry as judge must add an equivalent `LITELLM` judge profile.
 Provider profiles reference only runtime secrets. Evaluation definitions persist
 a profile name and model, never API keys or raw endpoints.
 
+With a LiteLLM profile that defines a gateway (`api_base`), the target or judge
+model is the gateway model name exactly as its `/v1/models` lists it; Evalscore
+calls it through LiteLLM's `litellm_proxy/` route so the gateway receives that
+name unchanged. Without `api_base` the model is a LiteLLM provider route such as
+`openai/gpt-4.1-mini`.
+
 Model catalogues are read per provider (`ProviderProfileCatalogAdapter`):
 OpenAI-compatible `/v1/models` for LiteLLM gateways, AILLM Runtime and OpenAI,
 `/api/tags` for Ollama, and the configured `deployments` for Azure OpenAI.
