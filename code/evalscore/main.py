@@ -6,16 +6,19 @@ from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
+from avh_evalscore_server.apis.catalog_api import router as catalog_api_router
 from avh_evalscore_server.apis.evaluation_runs_api import router as evaluation_runs_api_router
 from avh_evalscore_server.apis.evaluations_api import router as evaluations_api_router
+from avh_evalscore_server.apis.health_api import router as health_api_router
 from dotenv import load_dotenv
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from evalscore.application.ports.input.evaluation_runs.process_next_evaluation_run_port import (
     ProcessNextEvaluationRunPort,
 )
 from evalscore.bootstrap.container import get_injector
-from evalscore.config import AuthSettings, WorkerSettings
+from evalscore.config import AuthSettings, CorsSettings, WorkerSettings
 from evalscore.infrastructure.adapters.input.http.security import (
     JwtAuthenticationMiddleware,
     SecurityHeadersMiddleware,
@@ -24,11 +27,13 @@ from evalscore.infrastructure.adapters.input.http.security import (
 
 # Importing these classes registers their generated-API base subclasses.  The
 # generated routers instantiate the registered controller at request time.
+from evalscore.infrastructure.adapters.input.rest.catalog import catalog_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.input.rest.evaluation_runs import evaluation_runs_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.input.rest.evaluations import evaluations_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.input.rest.exceptions.exception_handler import (
     register_exception_handlers,
 )
+from evalscore.infrastructure.adapters.input.rest.health import health_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_database_configuration import (  # noqa: E501
     PostgresDatabaseConfiguration,
 )
@@ -110,7 +115,7 @@ def create_application() -> FastAPI:
     """Create the configured ASGI application without exposing secret configuration."""
     application = FastAPI(
         title="Evalscore",
-        version="0.1.0",
+        version="0.2.0",
         docs_url="/docs",
         redoc_url="/redoc",
         lifespan=lifespan,
@@ -120,7 +125,18 @@ def create_application() -> FastAPI:
         JwtAuthenticationMiddleware,
         authenticator=create_authenticator(AuthSettings()),
     )
+    cors = CorsSettings()
+    if cors.allowed_origins:
+        # Added last so it runs first and answers preflights before authentication.
+        application.add_middleware(
+            CORSMiddleware,
+            allow_origins=cors.allowed_origins,
+            allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+            allow_headers=["Authorization", "Content-Type"],
+        )
     register_exception_handlers(application)
     application.include_router(evaluations_api_router)
     application.include_router(evaluation_runs_api_router)
+    application.include_router(catalog_api_router)
+    application.include_router(health_api_router)
     return application

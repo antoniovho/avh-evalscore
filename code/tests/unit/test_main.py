@@ -78,3 +78,47 @@ class TestApplication:
         assert response.status_code == 401
         assert response.headers["content-type"] == "application/problem+json"
         assert response.json()["detail"] == "A valid bearer token is required."
+
+    async def test_when_health_is_probed_without_token_expect_liveness_served(
+        self, configured_injector: Injector, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(container, "_injector", configured_injector)
+        application = main.create_application()
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=application), base_url="https://test"
+        ) as client:
+            response = await client.get("/health/live")
+
+        assert response.status_code == 200
+        assert response.json() == {"status": "UP", "checks": []}
+
+    @pytest.mark.parametrize(
+        ("allowed_origins", "expected_origin"),
+        [('["https://ui.example"]', "https://ui.example"), ("[]", None)],
+        ids=["configured-origin", "cors-disabled"],
+    )
+    async def test_when_browser_sends_preflight_expect_cors_only_for_allowed_origins(
+        self,
+        configured_injector: Injector,
+        monkeypatch: pytest.MonkeyPatch,
+        allowed_origins: str,
+        expected_origin: str | None,
+    ) -> None:
+        monkeypatch.setattr(container, "_injector", configured_injector)
+        monkeypatch.setenv("CORS_ALLOWED_ORIGINS", allowed_origins)
+        application = main.create_application()
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=application), base_url="https://test"
+        ) as client:
+            response = await client.options(
+                "/v1/evaluations",
+                headers={
+                    "Origin": "https://ui.example",
+                    "Access-Control-Request-Method": "GET",
+                    "Access-Control-Request-Headers": "authorization",
+                },
+            )
+
+        assert response.headers.get("access-control-allow-origin") == expected_origin
+        if expected_origin is not None:
+            assert response.status_code == 200

@@ -6,7 +6,13 @@ from pydantic import SecretStr
 
 from evalscore.config import HttpTargetProfile, ProviderProfilesSettings
 from evalscore.domain.model.exceptions.validation_error import ValidationError
-from evalscore.domain.model.traces.evaluation_trace import MAX_TRACE_STEPS, TraceStepKind
+from evalscore.domain.model.traces.evaluation_trace import (
+    MAX_TRACE_STEPS,
+    TokenUsage,
+    ToolCall,
+    TraceStepKind,
+    TraceStepStatus,
+)
 from evalscore.infrastructure.adapters.output.providers.http.target_invoker_adapter import (
     HttpTargetInvokerAdapter,
     _invocation_from_http_envelope,
@@ -107,6 +113,66 @@ class TestHttpTraceEnvelope:
 
         with pytest.raises(RuntimeError, match="metadata"):
             _invocation_from_http_envelope(envelope)
+
+    def test_when_runtime_reports_enriched_step_expect_all_fields_normalized(self) -> None:
+        step = {
+            "id": "model-1",
+            "parentId": "agent-1",
+            "kind": "MODEL",
+            "status": "ERROR",
+            "error": "rate limited",
+            "usage": {"promptTokens": 9, "completionTokens": 3, "totalTokens": 12},
+            "costUsd": 0.004,
+            "ttftMs": 180,
+            "toolCalls": [{"id": "call-1", "name": "get_order", "arguments": "{}"}],
+            "startedAt": NOW.isoformat(),
+            "finishedAt": NOW.isoformat(),
+        }
+
+        invocation = _invocation_from_http_envelope({"output": "ok", "trace": {"steps": [step]}})
+
+        assert invocation.trace is not None
+        parsed = invocation.trace.steps[0]
+        assert (parsed.step_id, parsed.parent_id) == ("model-1", "agent-1")
+        assert (parsed.status, parsed.error) == (TraceStepStatus.ERROR, "rate limited")
+        assert parsed.usage == TokenUsage(9, 3, 12, 0)
+        assert (parsed.cost_usd, parsed.ttft_ms) == (0.004, 180)
+        assert parsed.tool_calls == (ToolCall("get_order", "{}", "call-1"),)
+
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"status": "UNKNOWN"},
+            {"usage": {"promptTokens": 1}},
+            {"usage": []},
+            {"costUsd": "1"},
+            {"costUsd": True},
+            {"costUsd": -1},
+            {"ttftMs": 1.5},
+            {"toolCalls": [{"arguments": "{}"}]},
+            {"toolCalls": {}},
+        ],
+        ids=[
+            "unknown-status",
+            "incomplete-usage",
+            "usage-not-object",
+            "string-cost",
+            "boolean-cost",
+            "negative-cost",
+            "fractional-ttft",
+            "nameless-tool-call",
+            "tool-calls-not-array",
+        ],
+    )
+    def test_when_runtime_enriched_field_is_invalid_expect_invalid_step_error(
+        self, changes: dict[str, object]
+    ) -> None:
+        step = {"kind": "MODEL", "startedAt": NOW.isoformat(), "finishedAt": NOW.isoformat()}
+
+        with pytest.raises(RuntimeError, match="trace step is invalid"):
+            _invocation_from_http_envelope(
+                {"output": "ok", "trace": {"steps": [{**step, **changes}]}}
+            )
 
     def test_when_runtime_trace_exceeds_step_limit_expect_validation_error(self) -> None:
         step = {"kind": "TOOL", "startedAt": NOW.isoformat(), "finishedAt": NOW.isoformat()}

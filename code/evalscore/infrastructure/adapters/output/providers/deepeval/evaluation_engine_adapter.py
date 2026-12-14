@@ -3,37 +3,27 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from deepeval.metrics import AnswerRelevancyMetric, GEval, ToxicityMetric
-from deepeval.models import LiteLLMModel
+from deepeval.models import DeepEvalBaseLLM
 from deepeval.test_case import LLMTestCase, SingleTurnParams
 
 from evalscore.application.ports.output.providers.evaluation_engine_port import EvaluationEnginePort
-from evalscore.config import ProviderProfilesSettings
 from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResult
 from evalscore.domain.model.evaluations.evaluation import (
     DeepEvalMetricKind,
     Evaluation,
 )
 from evalscore.domain.model.evaluations.evaluation_case import EvaluationCase
-from evalscore.domain.model.traces.evaluation_trace import (
-    EvaluationTrace,
-    TraceStep,
-    TraceStepKind,
-)
-from evalscore.infrastructure.adapters.output.providers.common.configuration import (
-    _get_litellm_profile,
-)
 from evalscore.infrastructure.adapters.output.providers.common.messages import _input_for_case
-from evalscore.infrastructure.adapters.output.providers.common.tracing import (
-    _response_for_trace,
-    _trace_json,
+from evalscore.infrastructure.adapters.output.providers.deepeval.judge_models import (
+    JudgeModelResolver,
 )
 
 
 class DeepEvalEvaluationEngineAdapter(EvaluationEnginePort):
     """Evaluate output through DeepEval and its configured LLM-as-a-judge model."""
 
-    def __init__(self, profiles: ProviderProfilesSettings) -> None:
-        self._profiles = profiles
+    def __init__(self, judges: JudgeModelResolver) -> None:
+        self._judges = judges
 
     async def evaluate(
         self,
@@ -47,14 +37,7 @@ class DeepEvalEvaluationEngineAdapter(EvaluationEnginePort):
         """Evaluate a target output and preserve the sanitized judge interactions."""
         if cancellation.is_set():
             raise asyncio.CancelledError
-        profile = _get_litellm_profile(self._profiles, evaluation.evaluator.profile)
-        model = TracingJudgeLiteLLMModel(
-            model=evaluation.evaluator.model,
-            api_key=profile.api_key.get_secret_value(),
-            base_url=str(profile.api_base) if profile.api_base is not None else None,
-            temperature=0,
-            trace_profile=evaluation.evaluator.profile,
-        )
+        model = self._judges.resolve(evaluation.evaluator.profile, evaluation.evaluator.model)
         metric = _metric_for(evaluation, model)
         test_case = LLMTestCase(
             input=_input_for_case(evaluation_case),
@@ -85,38 +68,7 @@ class DeepEvalEvaluationEngineAdapter(EvaluationEnginePort):
         )
 
 
-class TracingJudgeLiteLLMModel(LiteLLMModel):
-    """Capture DeepEval's parsed judge prompt/response without retaining credentials."""
-
-    def __init__(self, *, trace_profile: str, **kwargs) -> None:
-        super().__init__(**kwargs)
-        self._trace_profile = trace_profile
-        self._trace_steps: list[TraceStep] = []
-
-    @property
-    def trace(self) -> EvaluationTrace:
-        return EvaluationTrace(steps=tuple(self._trace_steps))
-
-    def generate(self, prompt, schema=None, audio=None):
-        started_at = datetime.now(UTC)
-        response = super().generate(prompt, schema=schema, audio=audio)
-        finished_at = datetime.now(UTC)
-        parsed_output = response[0] if isinstance(response, tuple) else response
-        self._trace_steps.append(
-            TraceStep(
-                kind=TraceStepKind.MODEL,
-                name=str(self.model),
-                input=_trace_json({"model": str(self.model), "prompt": prompt}),
-                output=_trace_json(_response_for_trace(parsed_output)),
-                started_at=started_at,
-                finished_at=finished_at,
-                metadata={"role": "judge", "profile": self._trace_profile},
-            )
-        )
-        return response
-
-
-def _metric_for(evaluation: Evaluation, model: LiteLLMModel):
+def _metric_for(evaluation: Evaluation, model: DeepEvalBaseLLM):
     """Return a deterministic DeepEval metric compatible with the domain configuration."""
     evaluator = evaluation.evaluator
     common = {

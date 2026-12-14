@@ -1,6 +1,8 @@
 """Environment-driven configuration for Evalscore."""
 
-from pydantic import AnyHttpUrl, Field, SecretStr, model_validator
+from typing import Annotated, Literal
+
+from pydantic import AnyHttpUrl, BaseModel, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -37,7 +39,7 @@ class PostgresDatabaseSettings(BaseSettings):
 
 
 class LiteLLMProfile(BaseSettings):
-    """Credential and endpoint values for a LiteLLM target or DeepEval judge model."""
+    """Credential and endpoint values for a LiteLLM target."""
 
     api_key: SecretStr
     api_base: AnyHttpUrl | None = None
@@ -60,6 +62,45 @@ class AillmRuntimeProfile(BaseSettings):
     max_agent_turns: int = Field(default=8, ge=1, le=20)
 
 
+class LiteLLMJudgeProfile(BaseModel):
+    """LLM-as-a-judge reached through LiteLLM (a gateway or a provider SDK route)."""
+
+    provider: Literal["LITELLM"]
+    api_key: SecretStr
+    api_base: AnyHttpUrl | None = None
+
+
+class OpenAIJudgeProfile(BaseModel):
+    """LLM-as-a-judge reached through the OpenAI API or an OpenAI-compatible endpoint."""
+
+    provider: Literal["OPENAI"]
+    api_key: SecretStr
+    base_url: AnyHttpUrl | None = None
+
+
+class AzureOpenAIJudgeProfile(BaseModel):
+    """LLM-as-a-judge reached through Azure OpenAI deployments."""
+
+    provider: Literal["AZURE_OPENAI"]
+    api_key: SecretStr
+    endpoint: AnyHttpUrl
+    api_version: str = Field(min_length=1)
+    deployments: list[str] = Field(default_factory=list)
+
+
+class OllamaJudgeProfile(BaseModel):
+    """LLM-as-a-judge served by a local or remote Ollama instance."""
+
+    provider: Literal["OLLAMA"]
+    base_url: AnyHttpUrl = AnyHttpUrl("http://localhost:11434")
+
+
+JudgeProfile = Annotated[
+    LiteLLMJudgeProfile | OpenAIJudgeProfile | AzureOpenAIJudgeProfile | OllamaJudgeProfile,
+    Field(discriminator="provider"),
+]
+
+
 class ProviderProfilesSettings(BaseSettings):
     """Named model and target profiles loaded from environment, never persisted in resources."""
 
@@ -71,6 +112,7 @@ class ProviderProfilesSettings(BaseSettings):
     )
 
     litellm_profiles: dict[str, LiteLLMProfile] = Field(default_factory=dict)
+    judge_profiles: dict[str, JudgeProfile] = Field(default_factory=dict)
     http_target_profiles: dict[str, HttpTargetProfile] = Field(default_factory=dict)
     aillm_runtime_profiles: dict[str, AillmRuntimeProfile] = Field(default_factory=dict)
 
@@ -135,3 +177,16 @@ class TraceSettings(BaseSettings):
     )
 
     max_field_chars: int = Field(default=1_000_000, ge=10_000, le=50_000_000)
+
+
+class CorsSettings(BaseSettings):
+    """Browser origins allowed to call the API (for example the web UI)."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        env_prefix="CORS_",
+        extra="ignore",
+    )
+
+    allowed_origins: list[str] = Field(default_factory=list)

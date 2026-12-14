@@ -22,7 +22,12 @@ from evalscore.infrastructure.adapters.output.providers.common.configuration imp
     _required_target_model,
 )
 from evalscore.infrastructure.adapters.output.providers.common.messages import _messages_for_case
-from evalscore.infrastructure.adapters.output.providers.common.tracing import _trace_json
+from evalscore.infrastructure.adapters.output.providers.common.tracing import (
+    _cost_from_header,
+    _tool_calls_from_message,
+    _trace_json,
+    _usage_from_response,
+)
 
 
 class AillmRuntimeTargetInvokerAdapter(TargetInvokerPort):
@@ -69,6 +74,7 @@ class AillmRuntimeTargetInvokerAdapter(TargetInvokerPort):
                 response.raise_for_status()
                 payload = response.json()
                 message = _aillm_assistant_message(payload)
+                model_step_id = f"model-{turn}"
                 steps.append(
                     TraceStep(
                         kind=TraceStepKind.MODEL,
@@ -82,6 +88,10 @@ class AillmRuntimeTargetInvokerAdapter(TargetInvokerPort):
                             "profile": evaluation.target.profile,
                             "turn": str(turn),
                         },
+                        step_id=model_step_id,
+                        usage=_usage_from_response(payload),
+                        cost_usd=_cost_from_header(response.headers.get("x-litellm-response-cost")),
+                        tool_calls=_tool_calls_from_message(message),
                     )
                 )
                 calls = _aillm_tool_calls(message)
@@ -106,6 +116,7 @@ class AillmRuntimeTargetInvokerAdapter(TargetInvokerPort):
                     messages,
                     steps,
                     cancellation,
+                    model_step_id,
                 )
         raise RuntimeError("AILLM Runtime reached the configured maximum agent turns")
 
@@ -126,9 +137,11 @@ async def _aillm_invoke_tool_calls(
     messages: list[dict[str, object]],
     steps: list[TraceStep],
     cancellation: asyncio.Event,
+    parent_step_id: str,
 ) -> list[dict[str, object]]:
     """Invoke model-requested tools and update the conversation trace."""
-    for call in calls:
+    for index, call in enumerate(calls, start=1):
+        tool_step_id = f"{parent_step_id}-tool-{index}"
         _raise_if_cancelled(cancellation)
         _, tool_request = _aillm_tool_request(call, available_tools)
         tool_started_at = datetime.now(UTC)
@@ -151,6 +164,8 @@ async def _aillm_invoke_tool_calls(
                 started_at=tool_started_at,
                 finished_at=tool_finished_at,
                 metadata={"profile": profile_name},
+                step_id=tool_step_id,
+                parent_id=parent_step_id,
             )
         )
         call_id = call.get("id")
@@ -169,6 +184,8 @@ async def _aillm_invoke_tool_calls(
                     started_at=tool_finished_at,
                     finished_at=tool_finished_at,
                     metadata={"profile": profile_name},
+                    step_id=f"{tool_step_id}-discovery",
+                    parent_id=tool_step_id,
                 )
             )
     return available_tools
@@ -197,6 +214,7 @@ async def _aillm_list_tools(
         started_at=started_at,
         finished_at=finished_at,
         metadata={"profile": profile_name},
+        step_id="tools-list",
     )
 
 

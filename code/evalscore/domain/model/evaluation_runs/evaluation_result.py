@@ -7,7 +7,11 @@ from uuid import UUID
 
 from evalscore.domain.model.evaluations.evaluation_case import TrajectoryStepExpectation
 from evalscore.domain.model.exceptions.validation_error import ValidationError
-from evalscore.domain.model.traces.evaluation_trace import EvaluationTrace, bound_text
+from evalscore.domain.model.traces.evaluation_trace import (
+    EvaluationTrace,
+    UsageTotals,
+    bound_text,
+)
 
 MAX_ERROR_MESSAGE_LENGTH = 1000
 
@@ -25,6 +29,14 @@ class EvaluationResultErrorCode(StrEnum):
 
     TARGET_INVOCATION_ERROR = "TARGET_INVOCATION_ERROR"
     EVALUATION_ENGINE_ERROR = "EVALUATION_ENGINE_ERROR"
+
+
+@dataclass(frozen=True)
+class ResultUsage:
+    """Usage of the target invocation and of the judge for one attempt."""
+
+    target: UsageTotals
+    judge: UsageTotals
 
 
 @dataclass(frozen=True)
@@ -93,6 +105,16 @@ class EvaluationResult:
             trace=trace,
             error_code=error_code,
             error_message=_error_message(error),
+        )
+
+    @property
+    def usage(self) -> ResultUsage:
+        """Return usage totals computed from the target and judge traces."""
+        return ResultUsage(
+            target=self.trace.usage_totals() if self.trace is not None else UsageTotals(),
+            judge=self.judge_trace.usage_totals()
+            if self.judge_trace is not None
+            else UsageTotals(),
         )
 
     @property
