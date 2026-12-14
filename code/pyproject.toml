@@ -19,6 +19,7 @@ dependencies = [
   "sqlalchemy[asyncio]>=2.0,<3.0",
   "uvicorn[standard]>=0.34,<1.0",
   "ollama>=0.4,<1.0",
+  "alembic>=1.14,<2.0",
 ]
 
 [project.optional-dependencies]

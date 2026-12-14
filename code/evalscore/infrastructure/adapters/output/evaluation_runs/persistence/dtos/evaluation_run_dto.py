@@ -25,7 +25,7 @@ from evalscore.infrastructure.adapters.output.commons.persistence.postgres.base 
     Base,
 )
 
-# Keep in sync with resources/compose/postgres/init/05_EVALUATION_RESULTS_TABLE.sql.
+# Keep in sync with the migrations; tests/integration/test_migrations.py detects drift.
 RESULT_STATUS_CONSISTENCY = (
     "(status = 'ERROR' AND score IS NULL AND passed IS NULL AND reasoning IS NULL"
     " AND error_code IS NOT NULL AND error_message IS NOT NULL)"
