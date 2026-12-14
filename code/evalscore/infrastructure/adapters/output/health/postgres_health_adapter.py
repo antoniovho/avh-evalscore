@@ -21,9 +21,11 @@ class PostgresHealthAdapter(DatabaseHealthPort):
 
     async def is_up(self) -> bool:
         try:
-            async with asyncio.timeout(_TIMEOUT_SECONDS):
-                async with self._session_provider.session() as session:
-                    await session.execute(text("SELECT 1"))
+            async with (
+                asyncio.timeout(_TIMEOUT_SECONDS),
+                self._session_provider.session() as session,
+            ):
+                await session.execute(text("SELECT 1"))
         except Exception:
             logger.warning("database readiness check failed", exc_info=True)
             return False

@@ -146,21 +146,16 @@ async def _get_json(
 
 
 def _available(profile: str, items: object, key: str) -> ProfileModels:
-    identifiers = (
-        sorted(
-            {
-                identifier
-                for item in items
-                if isinstance(item, dict)
-                for identifier in (item.get(key),)
-                if isinstance(identifier, str) and identifier
-            }
-        )
-        if isinstance(items, list)
-        else []
-    )
+    entries = items if isinstance(items, list) else []
+    identifiers = {
+        identifier
+        for item in entries
+        if isinstance(item, dict)
+        for identifier in (item.get(key),)
+        if isinstance(identifier, str) and identifier
+    }
     return ProfileModels(
-        profile=profile, status=AvailabilityStatus.AVAILABLE, models=tuple(identifiers)
+        profile=profile, status=AvailabilityStatus.AVAILABLE, models=tuple(sorted(identifiers))
     )
 
 
