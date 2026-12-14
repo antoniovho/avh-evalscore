@@ -11,8 +11,10 @@ from pathlib import Path
 
 import pytest
 import pytest_asyncio
+from alembic import command
+from alembic.config import Config
 from pydantic import SecretStr
-from sqlalchemy import text
+from sqlalchemy import Connection, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
@@ -25,8 +27,17 @@ from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postg
     PostgresDatabaseConfiguration,
 )
 
+ALEMBIC_INI = Path(__file__).parents[2] / "alembic.ini"
 
-@pytest_asyncio.fixture(params=["orm", "initial-sql"])
+
+def run_alembic(connection: Connection, action: str, revision: str) -> None:
+    """Run an Alembic command on an open synchronous connection."""
+    config = Config(ALEMBIC_INI)
+    config.attributes["connection"] = connection
+    getattr(command, action)(config, revision)
+
+
+@pytest_asyncio.fixture(params=["orm", "migrations"])
 async def integration_engine(request: pytest.FixtureRequest) -> AsyncIterator[AsyncEngine]:
     if os.environ.get("EVALSCORE_RUN_DB_INTEGRATION") != "1":
         pytest.skip("set EVALSCORE_RUN_DB_INTEGRATION=1 to run database integration tests")
@@ -45,12 +56,7 @@ async def integration_engine(request: pytest.FixtureRequest) -> AsyncIterator[As
                 await connection.execute(text(f"CREATE SCHEMA {DATABASE_SCHEMA}"))
                 await connection.run_sync(Base.metadata.create_all)
             else:
-                raw_connection = await connection.get_raw_connection()
-                driver = raw_connection.driver_connection
-                assert driver is not None
-                scripts = Path(__file__).parents[2] / "resources/compose/postgres/init"
-                for script in sorted(scripts.glob("*.sql")):
-                    await driver.execute(script.read_text(encoding="utf-8"))
+                await connection.run_sync(run_alembic, "upgrade", "head")
         yield engine
     finally:
         try:
