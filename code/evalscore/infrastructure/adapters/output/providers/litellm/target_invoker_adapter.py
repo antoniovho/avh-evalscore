@@ -18,6 +18,7 @@ from evalscore.domain.model.traces.evaluation_trace import (
 )
 from evalscore.infrastructure.adapters.output.providers.common.configuration import (
     _get_litellm_profile,
+    _litellm_route,
     _required_target_model,
 )
 from evalscore.infrastructure.adapters.output.providers.common.messages import _messages_for_case
@@ -47,7 +48,7 @@ class LiteLLMTargetInvokerAdapter(TargetInvokerPort):
         messages = _messages_for_case(evaluation_case)
         started_at = datetime.now(UTC)
         response = await acompletion(
-            model=_required_target_model(evaluation),
+            model=_litellm_route(_required_target_model(evaluation), profile.api_base),
             messages=messages,
             api_key=profile.api_key.get_secret_value(),
             api_base=str(profile.api_base) if profile.api_base is not None else None,

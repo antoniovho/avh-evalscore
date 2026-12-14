@@ -30,3 +30,18 @@ def _required_target_model(evaluation: Evaluation) -> str:
     if model is None:
         raise RuntimeError("model-backed evaluation targets must define a model")
     return model
+
+
+_LITELLM_PROXY_PREFIX = "litellm_proxy/"
+
+
+def _litellm_route(model: str, api_base: object | None) -> str:
+    """Return the LiteLLM SDK model for a profile.
+
+    With a gateway (``api_base``) the configured model is the gateway model name, as
+    listed by its catalogue; routing through the proxy provider sends it unchanged.
+    Without a gateway the model is already a LiteLLM provider route.
+    """
+    if api_base is None or model.startswith(_LITELLM_PROXY_PREFIX):
+        return model
+    return f"{_LITELLM_PROXY_PREFIX}{model}"
