@@ -1,9 +1,8 @@
 # AVH Evalscore PostgreSQL Development Environment
 
 This Compose package runs the PostgreSQL database required by Evalscore in a
-local development environment. It is intentionally a clean initial setup: the
-database has not been deployed yet, so its schema is created from the ordered
-SQL scripts under `postgres/init/`.
+local development environment. The schema is created by the Alembic migrations
+in `code/migrations/`, applied with `make migrate` from `code/`.
 
 ## Start the database
 
@@ -39,36 +38,28 @@ DATABASE_USER=postgresqldba
 DATABASE_PASSWORD=admin
 ```
 
-You can verify the initialized tables with:
+Create or update the schema from `code/`:
+
+```bash
+make migrate
+```
+
+You can verify the tables with:
 
 ```bash
 docker compose exec postgres psql -U postgresqldba -d evalscore \
   -c '\\dt avh_evalscore_v1.*'
 ```
 
-## Schema initialization and reset
+## Reset
 
-The official PostgreSQL image executes the files mounted in
-`/docker-entrypoint-initdb.d` only when the named `postgres-data` volume is
-created for the first time. They run in lexical order:
-
-1. `01_CREATE_SCHEMA.sql`
-2. `02_EVALUATIONS_TABLE.sql`
-3. `03_EVALUATION_CASES_TABLE.sql`
-4. `04_EVALUATION_RUNS_TABLE.sql`
-5. `05_EVALUATION_RESULTS_TABLE.sql`
-
-To discard local data and recreate the database from those scripts:
+To discard local data and recreate the schema:
 
 ```bash
 docker compose down --volumes
 docker compose up -d
+cd ../.. && make migrate
 ```
-
-There are deliberately no historical migrations in this first-release setup.
-Once a database has been deployed, schema changes must be introduced as
-forward-only, versioned SQL migrations; do not modify an initialization script
-that may already have been used to create a database.
 
 ## Production note
 

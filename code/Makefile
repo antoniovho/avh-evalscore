@@ -1,4 +1,4 @@
-.PHONY: test coverage format lint-fix lint verify integration clean
+.PHONY: test coverage format lint-fix lint verify integration migrate revision clean
 
 test:
 	uv run pytest -v --junitxml=nosetests.xml
@@ -26,6 +26,13 @@ lint:
 verify: lint test
 
 super-verify: format lint-fix lint test-coverage
+
+migrate:
+	uv run alembic upgrade head
+
+revision:
+	@test -n "$(m)" || (echo 'usage: make revision m="describe the change"'; exit 1)
+	uv run alembic revision -m "$(m)"
 
 integration:
 	EVALSCORE_RUN_DB_INTEGRATION=1 uv run pytest tests/integration/ -m integration -v --tb=short
