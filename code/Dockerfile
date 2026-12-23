@@ -12,7 +12,7 @@ WORKDIR /src
 COPY pyproject.toml uv.lock ./
 COPY generated/avh_evalscore_server generated/avh_evalscore_server
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-install-project --no-editable \
+    uv sync --locked --no-install-local --no-build \
         --no-install-package pytest \
         --no-install-package pytest-asyncio \
         --no-install-package pytest-repeat \
@@ -21,16 +21,11 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY README.md alembic.ini ./
 COPY evalscore evalscore
 COPY migrations migrations
-# Local packages keep their version between changes, so force rebuilding them
-# instead of reusing a wheel from the uv cache.
+# Build only repository packages; external dependencies must provide wheels.
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-editable \
-        --reinstall-package avh-evalscore --reinstall-package avh-evalscore-server \
-        --no-install-package pytest \
-        --no-install-package pytest-asyncio \
-        --no-install-package pytest-repeat \
-        --no-install-package pytest-rerunfailures \
-        --no-install-package pytest-xdist
+    uv build --wheel --out-dir /wheels \
+    && uv build --wheel --out-dir /wheels generated/avh_evalscore_server \
+    && uv pip install --python /opt/venv/bin/python --no-deps --no-build /wheels/*.whl
 
 FROM python:3.12.12-slim AS runtime
 RUN groupadd --system --gid 10001 evalscore \

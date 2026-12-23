@@ -14,6 +14,10 @@ Docker Compose starts PostgreSQL, applies migrations and serves the API:
 make up
 ```
 
+The API image installs locked external dependencies from wheels only and builds
+the two repository packages separately. A dependency without a compatible wheel
+fails the image build instead of running its source build scripts.
+
 For the offline demo, start Ollama and the LiteLLM proxy as well, then seed an
 evaluation and wait for its target and judge traces:
 
