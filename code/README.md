@@ -120,6 +120,10 @@ generation with token usage and, when the model price is known, its cost
 profiles: an existing configuration that used a `PROVIDERS_LITELLM_PROFILES`
 entry as judge must add an equivalent `LITELLM` judge profile.
 
+An `OLLAMA` judge profile can set a positive `max_tokens` to bound each generation
+through Ollama's `num_predict` option. Omit it to preserve the model's default.
+The root local demo sets 1024 tokens per judge call while keeping long CPU timeouts.
+
 Provider profiles reference only runtime secrets. Evaluation definitions persist
 a profile name and model, never API keys or raw endpoints.
 

@@ -189,7 +189,13 @@ class JudgeModelResolver:
             )
         if isinstance(profile, OllamaJudgeProfile):
             return TracingOllamaJudge(
-                model=model, base_url=str(profile.base_url), temperature=0, **trace
+                model=model,
+                base_url=str(profile.base_url),
+                temperature=0,
+                generation_kwargs=(
+                    {"num_predict": profile.max_tokens} if profile.max_tokens is not None else None
+                ),
+                **trace,
             )
         raise RuntimeError(f"judge provider '{profile.provider}' is not supported")
 

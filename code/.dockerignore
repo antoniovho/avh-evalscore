@@ -1,0 +1,13 @@
+# Build context: only what the API image needs.
+**
+!pyproject.toml
+!uv.lock
+!README.md
+!alembic.ini
+!evalscore/**
+!migrations/**
+!generated/avh_evalscore_server/**
+**/__pycache__
+**/*.pyc
+generated/avh_evalscore_server/tests
+generated/avh_evalscore_server/*.egg-info

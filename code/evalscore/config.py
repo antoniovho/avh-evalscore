@@ -93,6 +93,7 @@ class OllamaJudgeProfile(BaseModel):
 
     provider: Literal["OLLAMA"]
     base_url: AnyHttpUrl = AnyHttpUrl("http://localhost:11434")
+    max_tokens: int | None = Field(default=None, gt=0)
 
 
 JudgeProfile = Annotated[

@@ -130,6 +130,13 @@ class TestEnvironmentConfiguration:
 
 
 class TestJudgeProfiles:
+    @pytest.mark.parametrize("max_tokens", [0, -1], ids=["zero", "negative"])
+    def test_when_ollama_token_limit_is_not_positive_expect_validation_error(
+        self, max_tokens: int
+    ) -> None:
+        with pytest.raises(ValidationError, match="max_tokens"):
+            OllamaJudgeProfile(provider="OLLAMA", max_tokens=max_tokens)
+
     def test_when_profiles_use_providers_expect_discriminated_profiles_with_defaults(
         self,
     ) -> None:

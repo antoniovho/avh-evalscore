@@ -1,6 +1,6 @@
 # avh-evalscore v2 — Plan de evolución (backend + frontend)
 
-## 0. Estado actual (2026-12-14)
+## 0. Estado actual (2026-12-23)
 
 | Hito | Estado | Referencias |
 |---|---|---|
@@ -9,9 +9,10 @@
 | Intentos `ERROR` por intento, `summary` del run, sin tareas huérfanas (`TaskGroup`) | ✅ mergeado · contrato 0.1.3 | #19/#22, app-devtools#78/#79 |
 | `deepeval` fijado a la minor 4.3 | ✅ mergeado | #23/#24 |
 | Trazas completas en BD, *previews* en listados y endpoint `/trace` | ✅ mergeado · contrato 0.1.4 | #25/#26, app-devtools#81/#82 |
-| Fase 1: catálogo, jueces por proveedor, trazas enriquecidas, health, CORS | 🔄 PR abierta · contrato 0.2.0 publicado | #29/#30, app-devtools#83/#84 |
-| Migraciones versionadas con Alembic | 🔄 en revisión | #31 |
-| `local-stack` (Dockerfile, compose raíz, seed, Makefile) | ⏳ pendiente | — |
+| Fase 1: catálogo, jueces por proveedor, trazas enriquecidas, health, CORS | ✅ mergeado · contrato 0.2.0 publicado | #29/#30, app-devtools#83/#84 |
+| Migraciones versionadas con Alembic | ✅ mergeado | #31/#32 |
+| Corrección de routing para modelos tras LiteLLM gateway | ✅ mergeado | #34/#35 |
+| `local-stack` (Dockerfile, compose raíz, seed, Makefile) | 🔄 PR #38 · validación local correcta · pendiente de merge | #33 |
 
 Ya disponible en `main` (no repetir en fases posteriores):
 - Un puerto y un caso de uso por fichero (`application/ports/input/**`, `application/use_cases/**`).
@@ -281,16 +282,36 @@ integraciones dotprompt/Langfuse).
 - **Despliegue**: build estático servido por `nginx-unprivileged`.
 
 ### 4.6 Ejecución local y despliegue
-- `code/Dockerfile` (uv multi-stage, usuario no root) y `web/Dockerfile` (build → nginx).
-- `compose.yaml` en la raíz:
-  - Servicios: `postgres`, `migrate` (job one-shot `alembic upgrade head`), `api`, `web`.
-  - Perfil opcional `litellm` (imagen OSS `ghcr.io/berriai/litellm` + config de ejemplo,
-    p. ej. con Ollama u OpenAI) para una demo local de extremo a extremo, incluida una prueba
-    del callback `generic_api` → `/v1/traces`. Un perfil `ollama` directo permite demostrar que
-    el juez DeepEval no depende de LiteLLM.
-- `make up` / `make down` / `make seed`: suite de ejemplo con casos, tools simuladas y prompts.
-- CI: workflow `web` con filtros de ruta (lint, typecheck, test, build); release de imágenes a
-  GHCR; Sonar para `web/` con `web/sonar-project.properties` (lcov).
+- El stack local de backend (issue #33) se ejecuta desde la raíz con `make up`; incluye
+  PostgreSQL, migración one-shot con Alembic y API. `make demo` añade Ollama, descarga el modelo
+  configurado y espera a que LiteLLM publique su catálogo; `make seed` ejecuta los casos en serie
+  para reducir el consumo local, permite hasta 900 s por intento del juez y
+  espera hasta 3600 s al run; comprueba el run, el uso y las trazas de target y juez.
+  La demo limita las respuestas del target a 512 tokens y las del juez a 1024 por llamada;
+  las preguntas del seed piden una frase para reducir la complejidad del JSON del juez local.
+  Los puertos
+  publicados se limitan a loopback por defecto porque la identidad mock solo es apropiada para
+  desarrollo.
+- `code/Dockerfile` usa un build multi-stage con uv y ejecuta la imagen como usuario no root.
+  La imagen CI se construye en el workflow backend. Se excluyen del runtime las herramientas de
+  pytest que DeepEval declara como dependencias, pero que no se importan en la ruta de ejecución del
+  servicio.
+- LiteLLM usa una base `litellm` independiente en el PostgreSQL existente para su UI de
+  administración; un job crea esa base si no existe y LiteLLM aplica sus migraciones. La demo
+  guarda prompts y respuestas de las nuevas llamadas para inspeccionarlos localmente; no deben
+  enviarse datos sensibles. Estas llamadas no incluyen al juez, que conecta directamente a Ollama.
+- Validación de #38: 433 tests unitarios y build de imagen correctos. Una repetición sin
+  límites de generación agotó los 3600 s de espera y terminó con timeouts de juez y target;
+  Ollama llegó a generar 40960 tokens en una llamada. Tras limitar la generación y pedir
+  respuestas concisas, tres ejecuciones consecutivas completaron los nueve casos sin errores
+  de ejecución, en aproximadamente 21, 16 y 20 s por run, con trazas de target y juez.
+  Un fallo de puntuación sigue siendo un resultado válido; un JSON truncado o un timeout
+  sigue siendo un error y hace fallar el seed. Estos ajustes estabilizan la demo pequeña,
+  no garantizan la calidad del juez de 1.5B para cualquier entrada.
+- `code/resources/compose` conserva el Compose de PostgreSQL para el flujo de desarrollo Python
+  backend. `make down` detiene el stack raíz; `make clean` borra además sus volúmenes.
+- Pendiente para fases posteriores: `web/Dockerfile`, el servicio `web`, el build/release de
+  imágenes a GHCR y el CI web (lint, typecheck, test y build).
 - **CI gating**: CLI `evalscore gate --evaluation <id> [--prompt-ref …] --wait` (entrypoint en
   el paquete) que lanza el run, espera y sale con código ≠0 si el gate falla. Se acompaña de un
   ejemplo de GitHub Action.
@@ -304,10 +325,10 @@ integraciones dotprompt/Langfuse).
 | — | `pin-deepeval` | `deepeval>=4.3.2,<4.4` | ✅ |
 | — | `full-traces` | Trazas completas, previews y `/trace` (contrato 0.1.4) | ✅ |
 | 1 | `contract-v020` | Contrato 0.2.0: catálogo de métricas y perfiles, traza enriquecida (usage, coste, latencia, TTFT, toolCalls, jerarquía), health | ✅ publicado |
-| 1 | `back-foundations` | CORS, health, perfiles discriminados de juez, `JudgeModelResolver` + probes/catálogo por proveedor | 🔄 #30 |
-| 1 | `back-trace-enrichment` | Usage/coste/latencia/TTFT/toolCalls/jerarquía en trazas | 🔄 #30 |
-| 1 | `local-stack` | Dockerfiles, compose raíz, seed y Makefile raíz | ⏳ |
-| 1 | `db-migrations` | Migraciones versionadas *forward-only* con Alembic | 🔄 #31 |
+| 1 | `back-foundations` | CORS, health, perfiles discriminados de juez, `JudgeModelResolver` + probes/catálogo por proveedor | ✅ #30 |
+| 1 | `back-trace-enrichment` | Usage/coste/latencia/TTFT/toolCalls/jerarquía en trazas | ✅ #30 |
+| 1 | `local-stack` | Dockerfiles, compose raíz, seed y Makefile raíz | 🔄 #38 · validado localmente · pendiente de merge |
+| 1 | `db-migrations` | Migraciones versionadas *forward-only* con Alembic | ✅ #31/#32 |
 | 2 | `contract-v030` | Contrato 0.3.0: scorecards, casos ampliados, import/export | ⏳ |
 | 2 | `back-scorecards` | Multimétrica, catálogo DeepEval de respuesta/seguridad/conversación, métricas deterministas, coste del juez | ⏳ |
 | 2 | `back-cases-extended` | variables, context, expectedTools, tags, import/export JSONL/CSV | ⏳ |
