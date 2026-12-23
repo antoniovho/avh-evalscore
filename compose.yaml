@@ -50,7 +50,7 @@ services:
       DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE: '${DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE:-900}'
       DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE: '${DEEPEVAL_PER_TASK_TIMEOUT_SECONDS_OVERRIDE:-1800}'
       # Demo profiles point to the "demo" services; without them they report UNAVAILABLE.
-      PROVIDERS_JUDGE_PROFILES: '${PROVIDERS_JUDGE_PROFILES:-{"local-judge":{"provider":"OLLAMA","base_url":"http://ollama:11434"}}}'
+      PROVIDERS_JUDGE_PROFILES: '${PROVIDERS_JUDGE_PROFILES:-{"local-judge":{"provider":"OLLAMA","base_url":"http://ollama:11434","max_tokens":1024}}}'
       PROVIDERS_LITELLM_PROFILES: '${PROVIDERS_LITELLM_PROFILES:-{"local-gateway":{"api_key":"sk-local-demo","api_base":"http://litellm:4000"}}}'
       PROVIDERS_HTTP_TARGET_PROFILES: '${PROVIDERS_HTTP_TARGET_PROFILES:-{}}'
       PROVIDERS_AILLM_RUNTIME_PROFILES: '${PROVIDERS_AILLM_RUNTIME_PROFILES:-{}}'

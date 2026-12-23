@@ -8,6 +8,7 @@ from deepeval.metrics import GEval
 from deepeval.models import AzureOpenAIModel, LiteLLMModel, OpenAIModel
 from deepeval.test_case import LLMTestCase, SingleTurnParams
 from pydantic import SecretStr
+from pytest_mock import MockerFixture
 
 from evalscore.config import (
     AzureOpenAIJudgeProfile,
@@ -27,6 +28,30 @@ from evalscore.infrastructure.adapters.output.providers.deepeval.judge_models im
 
 
 class TestJudgeModelResolver:
+    @pytest.mark.parametrize(
+        ("max_tokens", "options"),
+        [(1024, {"temperature": 0.0, "num_predict": 1024}), (None, {"temperature": 0.0})],
+        ids=["bounded", "existing-default"],
+    )
+    def test_when_ollama_profile_has_token_limit_expect_chat_options_match(
+        self, mocker: MockerFixture, max_tokens: int | None, options: dict
+    ) -> None:
+        chat = mocker.patch.object(
+            ollama.Client,
+            "chat",
+            return_value=SimpleNamespace(
+                message=SimpleNamespace(content="verdict"), prompt_eval_count=70, eval_count=30
+            ),
+        )
+        profile = OllamaJudgeProfile(provider="OLLAMA", max_tokens=max_tokens)
+        judge = JudgeModelResolver(_settings({"judge": profile})).resolve("judge", "llama3.1")
+
+        output = judge.generate("prompt")
+
+        assert output == ("verdict", 0)
+        assert chat.call_args.kwargs["options"] == options
+        assert judge.trace.steps[0].usage == TokenUsage(70, 30, 100, 0)
+
     @pytest.mark.parametrize(
         ("profile", "model", "expected_type"),
         [

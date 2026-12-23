@@ -21,17 +21,17 @@ TERMINAL = {"COMPLETED", "FAILED", "CANCELLED"}
 
 CASES = [
     {
-        "input": "How can I change the shipping address of an order?",
+        "input": "In one sentence, how can I change the shipping address of an order?",
         "expectedOutput": (
             "Explain that the address can be changed before dispatch from the order page."
         ),
     },
     {
-        "input": "What is your refund policy for damaged items?",
+        "input": "In one sentence, what is your refund policy for damaged items?",
         "expectedOutput": "Damaged items can be refunded or replaced after a short claim.",
     },
     {
-        "input": "Can I pay with a gift card and a credit card at the same time?",
+        "input": "In one sentence, can I pay with a gift card and a credit card at the same time?",
         "expectedOutput": "Explain whether split payments are supported.",
     },
 ]

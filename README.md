@@ -29,6 +29,12 @@ make seed
 The first demo startup downloads the configured Ollama model. CPU-only runs may
 take several minutes; the local judge timeout defaults to 900 seconds per attempt
 and the seed waits up to 3600 seconds for the run.
+To prevent runaway generations on a local CPU, the demo target defaults to 512
+output tokens and the judge to 1024 per call. Seed questions request one-sentence
+answers to keep structured judging manageable for the small model.
+These are demo limits, not changes
+to other provider profiles; reaching a limit does not turn a provider error into
+a passing result.
 Ollama cloud access and LiteLLM telemetry are disabled in this profile.
 The API is at
 <http://localhost:8080> and its interactive docs are at <http://localhost:8080/docs>.
