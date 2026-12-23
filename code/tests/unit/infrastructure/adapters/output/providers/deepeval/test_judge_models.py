@@ -78,6 +78,16 @@ class TestJudgeModelResolver:
         assert judge.deployment_name == "my-deploy"
         assert judge.api_version == "2024-10-21"
 
+    def test_when_litellm_profile_uses_a_gateway_expect_proxy_route(self) -> None:
+        profile = LiteLLMJudgeProfile(
+            provider="LITELLM", api_key=SecretStr("k"), api_base="http://litellm:4000"
+        )
+
+        judge = JudgeModelResolver(_settings({"judge": profile})).resolve("judge", "local-model")
+
+        assert judge.name == "litellm_proxy/local-model"
+        assert judge.base_url.rstrip("/") == "http://litellm:4000"
+
     def test_when_profile_is_missing_expect_configuration_error(self) -> None:
         resolver = JudgeModelResolver(_settings({}))
 
