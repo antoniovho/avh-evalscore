@@ -118,3 +118,29 @@ class TestLiteLLMTargetInvokerAdapter:
         assert step.usage == TokenUsage(1000, 200, 1200, 0)
         assert step.tool_calls == (ToolCall("get_order", '{"id": "1"}', "call-1"),)
         assert step.cost_usd is not None and step.cost_usd > 0
+
+    async def test_when_profile_uses_a_gateway_expect_proxy_route_and_configured_name_in_trace(
+        self, mocker: MockerFixture
+    ) -> None:
+        response = mocker.Mock(choices=[mocker.Mock(message=mocker.Mock(content="OK"))])
+        response.model_dump.return_value = {}
+        completion = mocker.patch(
+            "evalscore.infrastructure.adapters.output.providers.litellm.target_invoker_adapter.acompletion",
+            new_callable=mocker.AsyncMock,
+            return_value=response,
+        )
+        profiles = ProviderProfilesSettings.model_validate(
+            {"litellm_profiles": {"gw": {"api_key": "k", "api_base": "http://litellm:4000"}}}
+        )
+        evaluation = replace(
+            an_evaluation(),
+            target=TargetConfiguration(kind=TargetKind.LITELLM, profile="gw", model="local-model"),
+        )
+
+        result = await LiteLLMTargetInvokerAdapter(profiles).invoke(
+            evaluation, a_trajectory_case(), asyncio.Event()
+        )
+
+        assert completion.await_args.kwargs["model"] == "litellm_proxy/local-model"
+        assert completion.await_args.kwargs["api_base"] == "http://litellm:4000/"
+        assert result.trace is not None and result.trace.steps[0].name == "local-model"

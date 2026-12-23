@@ -19,6 +19,9 @@ from evalscore.domain.model.traces.evaluation_trace import (
     TraceStep,
     TraceStepKind,
 )
+from evalscore.infrastructure.adapters.output.providers.common.configuration import (
+    _litellm_route,
+)
 from evalscore.infrastructure.adapters.output.providers.common.tracing import (
     _response_for_trace,
     _trace_json,
@@ -160,7 +163,7 @@ class JudgeModelResolver:
         trace = {"trace_profile": profile_name, "trace_provider": profile.provider}
         if isinstance(profile, LiteLLMJudgeProfile):
             return TracingLiteLLMJudge(
-                model=model,
+                model=_litellm_route(model, profile.api_base),
                 api_key=profile.api_key.get_secret_value(),
                 base_url=str(profile.api_base) if profile.api_base is not None else None,
                 temperature=0,
