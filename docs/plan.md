@@ -12,7 +12,7 @@
 | Fase 1: catálogo, jueces por proveedor, trazas enriquecidas, health, CORS | ✅ mergeado · contrato 0.2.0 publicado | #29/#30, app-devtools#83/#84 |
 | Migraciones versionadas con Alembic | ✅ mergeado | #31/#32 |
 | Corrección de routing para modelos tras LiteLLM gateway | ✅ mergeado | #34/#35 |
-| `local-stack` (Dockerfile, compose raíz, seed, Makefile) | 🔄 validado localmente · pendiente de merge | #33 |
+| `local-stack` (Dockerfile, compose raíz, seed, Makefile) | 🔄 PR #38 en borrador · demo pendiente de estabilizar | #33 |
 
 Ya disponible en `main` (no repetir en fases posteriores):
 - Un puerto y un caso de uso por fichero (`application/ports/input/**`, `application/use_cases/**`).
@@ -297,6 +297,10 @@ integraciones dotprompt/Langfuse).
   administración; un job crea esa base si no existe y LiteLLM aplica sus migraciones. La demo
   guarda prompts y respuestas de las nuevas llamadas para inspeccionarlos localmente; no deben
   enviarse datos sensibles. Estas llamadas no incluyen al juez, que conecta directamente a Ollama.
+- Validación de #38: 429 tests unitarios, build de imagen y checks de CI correctos. Hubo
+  ejecuciones completas del seed sin errores, pero la última repetición agotó los 3600 s de
+  espera y el run terminó con dos errores de timeout (juez y target) y un fallo de puntuación.
+  La estabilidad de la demo con inferencia local queda pendiente antes del merge.
 - `code/resources/compose` conserva el Compose de PostgreSQL para el flujo de desarrollo Python
   backend. `make down` detiene el stack raíz; `make clean` borra además sus volúmenes.
 - Pendiente para fases posteriores: `web/Dockerfile`, el servicio `web`, el build/release de
@@ -316,7 +320,7 @@ integraciones dotprompt/Langfuse).
 | 1 | `contract-v020` | Contrato 0.2.0: catálogo de métricas y perfiles, traza enriquecida (usage, coste, latencia, TTFT, toolCalls, jerarquía), health | ✅ publicado |
 | 1 | `back-foundations` | CORS, health, perfiles discriminados de juez, `JudgeModelResolver` + probes/catálogo por proveedor | ✅ #30 |
 | 1 | `back-trace-enrichment` | Usage/coste/latencia/TTFT/toolCalls/jerarquía en trazas | ✅ #30 |
-| 1 | `local-stack` | Dockerfiles, compose raíz, seed y Makefile raíz | 🔄 validado localmente · pendiente de merge |
+| 1 | `local-stack` | Dockerfiles, compose raíz, seed y Makefile raíz | 🔄 #38 en borrador · demo pendiente de estabilizar |
 | 1 | `db-migrations` | Migraciones versionadas *forward-only* con Alembic | ✅ #31/#32 |
 | 2 | `contract-v030` | Contrato 0.3.0: scorecards, casos ampliados, import/export | ⏳ |
 | 2 | `back-scorecards` | Multimétrica, catálogo DeepEval de respuesta/seguridad/conversación, métricas deterministas, coste del juez | ⏳ |
