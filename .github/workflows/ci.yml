@@ -15,6 +15,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  build-api-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Build API image
+        run: docker build --tag avh-evalscore-api:ci ./code
+      - name: Validate demo configuration
+        run: docker compose --profile demo config --quiet
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -32,6 +42,6 @@ jobs:
           enable-cache: true
           cache-dependency-glob: "code/uv.lock"
       - run: uv sync --extra dev --locked
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
+      - run: uv run ruff check . ../deploy/seed/seed_demo.py
+      - run: uv run ruff format --check . ../deploy/seed/seed_demo.py
       - run: uv run pytest
