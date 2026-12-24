@@ -66,7 +66,7 @@ async def list_catalog_metrics(
         get_token_bearerAuth
     ),
 ) -> MetricCatalog:
-    """Returns every metric an evaluator can apply, with its family, description and authoring requirements."""
+    """Returns each supported metric with its family, case kinds, required case fields, configuration parameters and judge requirements."""
     
     if not BaseCatalogApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
