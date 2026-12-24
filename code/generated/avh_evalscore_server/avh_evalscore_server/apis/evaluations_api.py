@@ -17,6 +17,7 @@ from fastapi import (  # noqa: F401
     HTTPException,
     Path,
     Query,
+    Request,
     Response,
     Security,
     status,
@@ -50,16 +51,31 @@ for _, name, _ in pkgutil.iter_modules(ns_pkg.__path__, ns_pkg.__name__ + "."):
 @router.get(
     "/v1/evaluations",
     responses={
-        200: {"model": EvaluationListResponse, "description": "Evaluations"},
-        400: {"model": ErrorDetails, "description": "The request is invalid."},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        200: {
+            "description": "Evaluations",
+            "model": EvaluationListResponse,
+        },
+        400: {
+            "description": "The request is invalid.",
+            "model": ErrorDetails,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=200,
     tags=["Evaluations"],
     summary="List evaluations",
-    response_model_by_alias=True,
 )
 async def list_evaluations(
     offset: Annotated[Optional[Annotated[int, Field(ge=0)]], Field(description="Number of records to skip.")] = Query(0, description="Number of records to skip.", alias="offset", ge=0),
@@ -73,6 +89,7 @@ async def list_evaluations(
     ),
 ) -> EvaluationListResponse:
     """Returns a paginated list of evaluation definitions available for execution."""
+    
     if not BaseEvaluationsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseEvaluationsApi.subclasses[0]().list_evaluations(offset, limit, order, sort_by, name, target_kind)
@@ -80,16 +97,31 @@ async def list_evaluations(
 @router.post(
     "/v1/evaluations",
     responses={
-        201: {"model": Evaluation, "description": "Evaluation created"},
-        400: {"model": ErrorDetails, "description": "The request is invalid."},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        201: {
+            "description": "Evaluation created",
+            "model": Evaluation,
+        },
+        400: {
+            "description": "The request is invalid.",
+            "model": ErrorDetails,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=201,
     tags=["Evaluations"],
     summary="Create an evaluation",
-    response_model_by_alias=True,
 )
 async def create_evaluation(
     create_evaluation_request: CreateEvaluationRequest = Body(..., description=""),
@@ -98,6 +130,7 @@ async def create_evaluation(
     ),
 ) -> Evaluation:
     """Creates an evaluation definition with a configured target and evaluation engine."""
+    
     if not BaseEvaluationsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseEvaluationsApi.subclasses[0]().create_evaluation(create_evaluation_request)
@@ -105,16 +138,31 @@ async def create_evaluation(
 @router.get(
     "/v1/evaluations/{evaluationId}",
     responses={
-        200: {"model": Evaluation, "description": "Evaluation"},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        404: {"model": ErrorDetails, "description": "The requested resource was not found."},
-        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        200: {
+            "description": "Evaluation",
+            "model": Evaluation,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=200,
     tags=["Evaluations"],
     summary="Get an evaluation",
-    response_model_by_alias=True,
 )
 async def get_evaluation(
     evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
@@ -123,6 +171,7 @@ async def get_evaluation(
     ),
 ) -> Evaluation:
     """Returns the current configuration of the requested evaluation definition."""
+    
     if not BaseEvaluationsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseEvaluationsApi.subclasses[0]().get_evaluation(evaluationId)
@@ -130,17 +179,35 @@ async def get_evaluation(
 @router.patch(
     "/v1/evaluations/{evaluationId}",
     responses={
-        200: {"model": Evaluation, "description": "Evaluation updated"},
-        400: {"model": ErrorDetails, "description": "The request is invalid."},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        404: {"model": ErrorDetails, "description": "The requested resource was not found."},
-        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        200: {
+            "description": "Evaluation updated",
+            "model": Evaluation,
+        },
+        400: {
+            "description": "The request is invalid.",
+            "model": ErrorDetails,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=200,
     tags=["Evaluations"],
     summary="Update an evaluation",
-    response_model_by_alias=True,
 )
 async def update_evaluation(
     evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
@@ -150,6 +217,7 @@ async def update_evaluation(
     ),
 ) -> Evaluation:
     """Applies a partial update to an evaluation definition without changing its identity."""
+    
     if not BaseEvaluationsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseEvaluationsApi.subclasses[0]().update_evaluation(evaluationId, update_evaluation_request)
@@ -157,16 +225,31 @@ async def update_evaluation(
 @router.get(
     "/v1/evaluations/{evaluationId}/cases",
     responses={
-        200: {"model": EvaluationCaseListResponse, "description": "Evaluation cases"},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        404: {"model": ErrorDetails, "description": "The requested resource was not found."},
-        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        200: {
+            "description": "Evaluation cases",
+            "model": EvaluationCaseListResponse,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=200,
     tags=["Evaluations"],
     summary="List evaluation cases",
-    response_model_by_alias=True,
 )
 async def list_evaluation_cases(
     evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
@@ -180,6 +263,7 @@ async def list_evaluation_cases(
     ),
 ) -> EvaluationCaseListResponse:
     """Returns a paginated list of cases belonging to the requested evaluation."""
+    
     if not BaseEvaluationsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseEvaluationsApi.subclasses[0]().list_evaluation_cases(evaluationId, offset, limit, order, sort_by, kind)
@@ -187,17 +271,35 @@ async def list_evaluation_cases(
 @router.post(
     "/v1/evaluations/{evaluationId}/cases",
     responses={
-        201: {"model": EvaluationCase, "description": "Evaluation case created"},
-        400: {"model": ErrorDetails, "description": "The request is invalid."},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        404: {"model": ErrorDetails, "description": "The requested resource was not found."},
-        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        201: {
+            "description": "Evaluation case created",
+            "model": EvaluationCase,
+        },
+        400: {
+            "description": "The request is invalid.",
+            "model": ErrorDetails,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=201,
     tags=["Evaluations"],
     summary="Create an evaluation case",
-    response_model_by_alias=True,
 )
 async def create_evaluation_case(
     evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
@@ -207,6 +309,7 @@ async def create_evaluation_case(
     ),
 ) -> EvaluationCase:
     """Adds a single-turn, multi-turn, or trajectory case to an evaluation definition."""
+    
     if not BaseEvaluationsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseEvaluationsApi.subclasses[0]().create_evaluation_case(evaluationId, create_evaluation_case_request)
@@ -214,16 +317,31 @@ async def create_evaluation_case(
 @router.get(
     "/v1/evaluations/{evaluationId}/cases/{caseId}",
     responses={
-        200: {"model": EvaluationCase, "description": "Evaluation case"},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        404: {"model": ErrorDetails, "description": "The requested resource was not found."},
-        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        200: {
+            "description": "Evaluation case",
+            "model": EvaluationCase,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=200,
     tags=["Evaluations"],
     summary="Get an evaluation case",
-    response_model_by_alias=True,
 )
 async def get_evaluation_case(
     evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
@@ -233,6 +351,7 @@ async def get_evaluation_case(
     ),
 ) -> EvaluationCase:
     """Returns one case from the requested evaluation definition."""
+    
     if not BaseEvaluationsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseEvaluationsApi.subclasses[0]().get_evaluation_case(evaluationId, caseId)
@@ -240,17 +359,35 @@ async def get_evaluation_case(
 @router.patch(
     "/v1/evaluations/{evaluationId}/cases/{caseId}",
     responses={
-        200: {"model": EvaluationCase, "description": "Evaluation case updated"},
-        400: {"model": ErrorDetails, "description": "The request is invalid."},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        404: {"model": ErrorDetails, "description": "The requested resource was not found."},
-        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        200: {
+            "description": "Evaluation case updated",
+            "model": EvaluationCase,
+        },
+        400: {
+            "description": "The request is invalid.",
+            "model": ErrorDetails,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=200,
     tags=["Evaluations"],
     summary="Update an evaluation case",
-    response_model_by_alias=True,
 )
 async def update_evaluation_case(
     evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
@@ -261,6 +398,7 @@ async def update_evaluation_case(
     ),
 ) -> EvaluationCase:
     """Replaces the input and expectations of an existing case in an evaluation."""
+    
     if not BaseEvaluationsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseEvaluationsApi.subclasses[0]().update_evaluation_case(evaluationId, caseId, create_evaluation_case_request)
