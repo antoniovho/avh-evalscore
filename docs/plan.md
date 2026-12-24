@@ -116,8 +116,11 @@ integraciones dotprompt/Langfuse).
 
 ### 4.1 Dominio (nuevos conceptos / cambios)
 - **Scorecard**: `Evaluation.evaluator` (una métrica) → `Evaluation.scorecard`:
-  `judge {profile, model}` + `metrics: [MetricSpec {id, kind, threshold, weight, params}]`
-  (1–100 métricas, `id` único). El juez es obligatorio para todo scorecard. `profile`
+  `judge? {profile, model}` + `metrics: [MetricSpec {id, kind, threshold, weight, params}]`
+  (1–100 métricas, `id` único). El juez es opcional: el dominio exige juez (`ValidationError`
+  → 422) si alguna métrica tiene `requiresJudge` en el catálogo, al crear y al actualizar la
+  evaluación. Un scorecard solo determinista (`EXACT_MATCH`, `PATTERN_MATCH`) no necesita
+  credenciales de LLM, no comprueba disponibilidad del juez y reporta uso del juez a cero. `profile`
   referencia configuración de entorno y secretos y define el proveedor (`LITELLM`, `OPENAI`,
   `AZURE_OPENAI`, `OLLAMA`); no hay campo `provider` en el contrato para evitar
   contradicciones. `params` según el tipo: `criteria`/`evaluationSteps` (GEval),
@@ -335,7 +338,7 @@ integraciones dotprompt/Langfuse).
 | 1 | `local-stack` | Dockerfiles, compose raíz, seed y Makefile raíz | ✅ #33/#38 |
 | 1 | `db-migrations` | Migraciones versionadas *forward-only* con Alembic | ✅ #31/#32 |
 | 2 | `contract-v030` | Contrato 0.3.0: scorecards, casos ampliados, import/export | 🔄 app-devtools#86 · sin release hasta la implementación |
-| 2 | `back-scorecards` | Multimétrica, catálogo DeepEval de respuesta/seguridad/conversación, métricas deterministas, coste del juez | ⏳ |
+| 2 | `back-scorecards` | Multimétrica, catálogo DeepEval de respuesta/seguridad/conversación, métricas deterministas, juez opcional (422 si una métrica `requiresJudge` no lo tiene), coste del juez | ⏳ |
 | 2 | `back-cases-extended` | variables, context, expectedTools, tags, import/export JSONL | ⏳ |
 | 3 | `contract-v040` | Contrato 0.4.0: toolset simulado, parámetros, eficiencia y auditoría de decisiones | ⏳ |
 | 3 | `back-agent-loop-mocks` | Bucle agente en el target LITELLM con tools simuladas | ⏳ |
