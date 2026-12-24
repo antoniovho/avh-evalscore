@@ -1,10 +1,11 @@
-"""Evaluation definitions and target/judge configuration."""
+"""Evaluation definitions and their target configuration."""
 
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
+from evalscore.domain.model.evaluations.scorecard import Scorecard
 from evalscore.domain.model.exceptions.validation_error import ValidationError
 
 
@@ -14,14 +15,6 @@ class TargetKind(StrEnum):
     LITELLM = "LITELLM"
     HTTP = "HTTP"
     AILLM_RUNTIME = "AILLM_RUNTIME"
-
-
-class DeepEvalMetricKind(StrEnum):
-    """DeepEval metrics implemented by this version of Evalscore."""
-
-    G_EVAL = "G_EVAL"
-    ANSWER_RELEVANCY = "ANSWER_RELEVANCY"
-    TOXICITY = "TOXICITY"
 
 
 @dataclass(frozen=True)
@@ -41,27 +34,6 @@ class TargetConfiguration:
             raise ValidationError("an HTTP target cannot define a model")
 
 
-@dataclass(frozen=True)
-class EvaluatorConfiguration:
-    """Configuration for the DeepEval metric and its LLM-as-a-judge model."""
-
-    profile: str
-    model: str
-    threshold: float
-    criteria: str | None
-    metric: DeepEvalMetricKind
-
-    def __post_init__(self) -> None:
-        if not self.profile.strip() or not self.model.strip():
-            raise ValidationError("evaluator profile and model cannot be empty")
-        if not 0 <= self.threshold <= 1:
-            raise ValidationError("evaluator threshold must be between zero and one")
-        if self.metric is DeepEvalMetricKind.G_EVAL and not (
-            self.criteria and self.criteria.strip()
-        ):
-            raise ValidationError("the DeepEval G_EVAL metric requires criteria")
-
-
 @dataclass
 class Evaluation:
     """Aggregate root that owns authoring configuration and evaluation cases."""
@@ -70,7 +42,7 @@ class Evaluation:
     name: str
     description: str | None
     target: TargetConfiguration
-    evaluator: EvaluatorConfiguration
+    scorecard: Scorecard
     repetitions: int
     concurrency: int
     created_at: datetime
@@ -84,7 +56,7 @@ class Evaluation:
         name: str,
         description: str | None,
         target: TargetConfiguration,
-        evaluator: EvaluatorConfiguration,
+        scorecard: Scorecard,
         repetitions: int,
         concurrency: int,
         updated_at: datetime,
@@ -93,7 +65,7 @@ class Evaluation:
         self.name = name
         self.description = description
         self.target = target
-        self.evaluator = evaluator
+        self.scorecard = scorecard
         self.repetitions = repetitions
         self.concurrency = concurrency
         self.updated_at = updated_at
