@@ -2,25 +2,28 @@ import asyncio
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from deepeval.metrics import AnswerRelevancyMetric, GEval, ToxicityMetric
-from deepeval.models import DeepEvalBaseLLM
-from deepeval.test_case import LLMTestCase, SingleTurnParams
-
 from evalscore.application.ports.output.providers.evaluation_engine_port import EvaluationEnginePort
-from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResult
-from evalscore.domain.model.evaluations.evaluation import (
-    DeepEvalMetricKind,
-    Evaluation,
+from evalscore.domain.model.evaluation_runs.evaluation_result import (
+    EvaluationMetricResult,
+    EvaluationResult,
+    MetricResultErrorCode,
 )
+from evalscore.domain.model.evaluations.evaluation import Evaluation
 from evalscore.domain.model.evaluations.evaluation_case import EvaluationCase
-from evalscore.infrastructure.adapters.output.providers.common.messages import _input_for_case
+from evalscore.domain.model.evaluations.metric_catalog import metric_definition
+from evalscore.domain.model.evaluations.scorecard import JudgeConfiguration, MetricSpec
 from evalscore.infrastructure.adapters.output.providers.deepeval.judge_models import (
     JudgeModelResolver,
+    JudgeTraceRecorder,
+)
+from evalscore.infrastructure.adapters.output.providers.deepeval.metrics import (
+    deepeval_metric,
+    deepeval_test_case,
 )
 
 
 class DeepEvalEvaluationEngineAdapter(EvaluationEnginePort):
-    """Evaluate output through DeepEval and its configured LLM-as-a-judge model."""
+    """Score output with every scorecard metric through DeepEval."""
 
     def __init__(self, judges: JudgeModelResolver) -> None:
         self._judges = judges
@@ -34,59 +37,73 @@ class DeepEvalEvaluationEngineAdapter(EvaluationEnginePort):
         attempt: int,
         cancellation: asyncio.Event,
     ) -> EvaluationResult:
-        """Evaluate a target output and preserve the sanitized judge interactions."""
+        """Score each metric in order; a metric failure is recorded, not raised."""
+        scorecard = evaluation.scorecard
+        metric_scores = []
+        for metric in scorecard.metrics:
+            if cancellation.is_set():
+                raise asyncio.CancelledError
+            metric_scores.append(
+                await self._score(metric, scorecard.judge, evaluation_case, output)
+            )
         if cancellation.is_set():
             raise asyncio.CancelledError
-        model = self._judges.resolve(evaluation.evaluator.profile, evaluation.evaluator.model)
-        metric = _metric_for(evaluation, model)
-        test_case = LLMTestCase(
-            input=_input_for_case(evaluation_case),
-            actual_output=output,
-            expected_output=evaluation_case.expected_output,
-        )
-        await asyncio.to_thread(metric.measure, test_case)
-        if cancellation.is_set():
-            raise asyncio.CancelledError
-        score = float(metric.score or 0)
-        reasoning = metric.reason or "DeepEval returned no reasoning."
-        passed = (
-            metric.success
-            if isinstance(metric.success, bool)
-            else score >= evaluation.evaluator.threshold
-        )
-        return EvaluationResult(
+        return EvaluationResult.from_metric_scores(
             identifier=uuid4(),
             run_id=run_id,
             case_id=evaluation_case.identifier,
             attempt=attempt,
             output=output,
-            score=score,
-            passed=passed,
-            reasoning=reasoning,
+            scorecard=scorecard,
+            metric_scores=tuple(metric_scores),
             created_at=datetime.now(UTC),
-            judge_trace=model.trace,
+        )
+
+    async def _score(
+        self,
+        metric: MetricSpec,
+        judge: JudgeConfiguration | None,
+        evaluation_case: EvaluationCase,
+        output: str,
+    ) -> EvaluationMetricResult:
+        unmet = metric_definition(metric.kind).unmet_case_requirements(evaluation_case)
+        if unmet is not None:
+            return EvaluationMetricResult.errored(
+                metric, MetricResultErrorCode.CASE_REQUIREMENTS_NOT_MET, unmet
+            )
+        model: JudgeTraceRecorder | None = None
+        try:
+            if metric.requires_judge:
+                if judge is None:
+                    raise RuntimeError(f"{metric.kind.value} requires a judge")
+                # A fresh judge per metric isolates its trace and cost.
+                model = self._judges.resolve(judge.profile, judge.model)
+            deepeval = deepeval_metric(metric, model, evaluation_case)  # type: ignore[arg-type]
+            await asyncio.to_thread(
+                deepeval.measure, deepeval_test_case(metric, evaluation_case, output)
+            )
+            if deepeval.score is None:
+                raise RuntimeError("DeepEval returned no score")
+        except Exception as error:
+            return EvaluationMetricResult.errored(
+                metric,
+                MetricResultErrorCode.METRIC_EVALUATION_ERROR,
+                error,
+                judge_trace=_judge_trace(model),
+            )
+        score = min(1.0, max(0.0, float(deepeval.score)))
+        passed = deepeval.success if isinstance(deepeval.success, bool) else None
+        return EvaluationMetricResult(
+            metric_id=metric.identifier,
+            kind=metric.kind,
+            score=score,
+            passed=passed if passed is not None else score >= metric.threshold,
+            reasoning=deepeval.reason or "DeepEval returned no reasoning.",
+            judge_trace=_judge_trace(model),
         )
 
 
-def _metric_for(evaluation: Evaluation, model: DeepEvalBaseLLM):
-    """Return a deterministic DeepEval metric compatible with the domain configuration."""
-    evaluator = evaluation.evaluator
-    common = {
-        "model": model,
-        "threshold": evaluator.threshold,
-        "async_mode": False,
-    }
-    if evaluator.metric is DeepEvalMetricKind.G_EVAL:
-        if evaluator.criteria is None:
-            raise RuntimeError("G_EVAL requires criteria")
-        return GEval(
-            name="Evalscore G-Eval",
-            criteria=evaluator.criteria,
-            evaluation_params=[SingleTurnParams.INPUT, SingleTurnParams.ACTUAL_OUTPUT],
-            **common,
-        )
-    if evaluator.metric is DeepEvalMetricKind.ANSWER_RELEVANCY:
-        return AnswerRelevancyMetric(**common)
-    if evaluator.metric is DeepEvalMetricKind.TOXICITY:
-        return ToxicityMetric(**common)
-    raise RuntimeError(f"unsupported DeepEval metric '{evaluator.metric.value}'")
+def _judge_trace(model: JudgeTraceRecorder | None):
+    if model is None or not model.trace.steps:
+        return None
+    return model.trace
