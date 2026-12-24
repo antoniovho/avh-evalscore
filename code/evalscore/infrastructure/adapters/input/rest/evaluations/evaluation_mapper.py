@@ -11,10 +11,8 @@ from avh_evalscore_server.models.evaluation import Evaluation as ApiEvaluation
 from avh_evalscore_server.models.evaluation_case import EvaluationCase as ApiEvaluationCase
 from avh_evalscore_server.models.evaluation_case_list_response import EvaluationCaseListResponse
 from avh_evalscore_server.models.evaluation_list_response import EvaluationListResponse
-from avh_evalscore_server.models.evaluator_configuration import (
-    EvaluatorConfiguration as ApiEvaluatorConfiguration,
-)
 from avh_evalscore_server.models.pagination import Pagination
+from avh_evalscore_server.models.scorecard import Scorecard as ApiScorecard
 from avh_evalscore_server.models.target_configuration import (
     TargetConfiguration as ApiTargetConfiguration,
 )
@@ -35,9 +33,7 @@ from evalscore.application.queries.evaluations import (
     ListEvaluationsQuery,
 )
 from evalscore.domain.model.evaluations.evaluation import (
-    DeepEvalMetricKind,
     Evaluation,
-    EvaluatorConfiguration,
     TargetConfiguration,
     TargetKind,
 )
@@ -46,6 +42,12 @@ from evalscore.domain.model.evaluations.evaluation_case import (
     EvaluationCase,
     EvaluationCaseKind,
     TrajectoryStepExpectation,
+)
+from evalscore.domain.model.evaluations.metric_catalog import MetricKind
+from evalscore.domain.model.evaluations.scorecard import (
+    JudgeConfiguration,
+    MetricSpec,
+    Scorecard,
 )
 from evalscore.domain.model.exceptions.validation_error import ValidationError
 from evalscore.domain.model.traces.evaluation_trace import TraceStepKind
@@ -62,7 +64,7 @@ class EvaluationRestMapper:
             name=request.name,
             description=request.description,
             target=EvaluationRestMapper._target_from_api(request.target),
-            evaluator=EvaluationRestMapper._evaluator_from_api(request.evaluator),
+            scorecard=EvaluationRestMapper._scorecard_from_api(request.scorecard),
             repetitions=_required(request.repetitions, "repetitions"),
             concurrency=_required(request.concurrency, "concurrency"),
         )
@@ -80,10 +82,10 @@ class EvaluationRestMapper:
                 if "target" in fields
                 else current.target
             ),
-            evaluator=(
-                EvaluationRestMapper._evaluator_from_api(_required(request.evaluator, "evaluator"))
-                if "evaluator" in fields
-                else current.evaluator
+            scorecard=(
+                EvaluationRestMapper._scorecard_from_api(_required(request.scorecard, "scorecard"))
+                if "scorecard" in fields
+                else current.scorecard
             ),
             repetitions=(
                 _required(request.repetitions, "repetitions")
@@ -161,17 +163,7 @@ class EvaluationRestMapper:
                         else {}
                     ),
                 },
-                "evaluator": {
-                    "profile": evaluation.evaluator.profile,
-                    "model": evaluation.evaluator.model,
-                    "metric": evaluation.evaluator.metric.value,
-                    "threshold": evaluation.evaluator.threshold,
-                    **(
-                        {"criteria": evaluation.evaluator.criteria}
-                        if evaluation.evaluator.criteria is not None
-                        else {}
-                    ),
-                },
+                "scorecard": EvaluationRestMapper._scorecard_to_api(evaluation.scorecard),
                 "repetitions": evaluation.repetitions,
                 "concurrency": evaluation.concurrency,
                 "createdAt": evaluation.created_at.isoformat(),
@@ -232,14 +224,43 @@ class EvaluationRestMapper:
         )
 
     @staticmethod
-    def _evaluator_from_api(evaluator: ApiEvaluatorConfiguration) -> EvaluatorConfiguration:
-        return EvaluatorConfiguration(
-            profile=evaluator.profile,
-            model=evaluator.model,
-            metric=DeepEvalMetricKind(enum_value(evaluator.metric)),
-            criteria=evaluator.criteria,
-            threshold=float(evaluator.threshold),
+    def _scorecard_from_api(scorecard: ApiScorecard) -> Scorecard:
+        judge = scorecard.judge
+        return Scorecard(
+            judge=(
+                JudgeConfiguration(profile=judge.profile, model=judge.model)
+                if judge is not None
+                else None
+            ),
+            metrics=tuple(
+                MetricSpec(
+                    identifier=metric.id,
+                    kind=MetricKind(enum_value(metric.kind)),
+                    threshold=float(metric.threshold),
+                    weight=float(metric.weight),
+                    params=dict(metric.params),
+                )
+                for metric in scorecard.metrics
+            ),
         )
+
+    @staticmethod
+    def _scorecard_to_api(scorecard: Scorecard) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "metrics": [
+                {
+                    "id": metric.identifier,
+                    "kind": metric.kind.value,
+                    "threshold": metric.threshold,
+                    "weight": metric.weight,
+                    "params": dict(metric.params),
+                }
+                for metric in scorecard.metrics
+            ]
+        }
+        if scorecard.judge is not None:
+            payload["judge"] = {"profile": scorecard.judge.profile, "model": scorecard.judge.model}
+        return payload
 
     @staticmethod
     def _case_fields(request: CreateEvaluationCaseRequest) -> dict[str, Any]:

@@ -19,6 +19,7 @@ from evalscore.application.queries.evaluation_runs import (
     ListEvaluationRunsQuery,
 )
 from evalscore.domain.model.evaluation_runs.evaluation_result import (
+    EvaluationMetricResult,
     EvaluationResult,
     EvaluationResultStatus,
 )
@@ -139,14 +140,13 @@ class EvaluationRunRestMapper:
             "score": result.score,
             "passed": result.passed,
             "reasoning": result.reasoning,
+            "metricScores": [_metric_score(metric) for metric in result.metric_scores],
             "errorCode": result.error_code.value if result.error_code is not None else None,
             "errorMessage": result.error_message,
             "createdAt": result.created_at.isoformat(),
         }
         if result.trace is not None:
             payload["trace"] = TraceRestMapper.to_trace(result.trace)
-        if result.judge_trace is not None:
-            payload["judgeTrace"] = TraceRestMapper.to_trace(result.judge_trace)
         usage = result.usage
         payload["usage"] = {
             "target": TraceRestMapper.to_usage_totals(usage.target),
@@ -176,8 +176,13 @@ class EvaluationRunRestMapper:
         }
         if result.trace is not None:
             payload["trace"] = TraceRestMapper.to_trace(result.trace)
-        if result.judge_trace is not None:
-            payload["judgeTrace"] = TraceRestMapper.to_trace(result.judge_trace)
+        metric_traces = [
+            {"metricId": metric.metric_id, "trace": TraceRestMapper.to_trace(metric.judge_trace)}
+            for metric in result.metric_scores
+            if metric.judge_trace is not None
+        ]
+        if metric_traces:
+            payload["metricTraces"] = metric_traces
         return EvaluationResultTrace.from_dict(payload)
 
     @staticmethod
@@ -193,6 +198,24 @@ class EvaluationRunRestMapper:
             data=[EvaluationRunRestMapper.to_evaluation_result(item) for item in page.data],
             pagination=Pagination(offset=page.offset, limit=page.limit, total=page.total),
         )
+
+
+def _metric_score(metric: EvaluationMetricResult) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "metricId": metric.metric_id,
+        "kind": metric.kind.value,
+        "status": metric.status.value,
+        "score": metric.score,
+        "passed": metric.passed,
+        "reasoning": metric.reasoning,
+        "judgeCostUsd": metric.judge_cost_usd,
+    }
+    if metric.judge_trace is not None:
+        payload["judgeTrace"] = TraceRestMapper.to_trace(metric.judge_trace)
+    if metric.error_code is not None:
+        payload["errorCode"] = metric.error_code.value
+        payload["errorMessage"] = metric.error_message
+    return payload
 
 
 def _run_sort(value: str | Enum | None) -> EvaluationRunSortBy:
