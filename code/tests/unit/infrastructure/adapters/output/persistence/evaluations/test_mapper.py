@@ -1,10 +1,9 @@
+from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import uuid4
 
 from evalscore.domain.model.evaluations.evaluation import (
-    DeepEvalMetricKind,
     Evaluation,
-    EvaluatorConfiguration,
     TargetConfiguration,
     TargetKind,
 )
@@ -13,6 +12,8 @@ from evalscore.domain.model.evaluations.evaluation_case import (
     EvaluationCaseKind,
     TrajectoryStepExpectation,
 )
+from evalscore.domain.model.evaluations.metric_catalog import MetricKind
+from evalscore.domain.model.evaluations.scorecard import MetricSpec, Scorecard
 from evalscore.domain.model.traces.evaluation_trace import EvaluationTrace, TraceStep, TraceStepKind
 from evalscore.infrastructure.adapters.output.commons.persistence.trace_mapper import (
     trace_from_payload,
@@ -23,6 +24,12 @@ from evalscore.infrastructure.adapters.output.evaluations.persistence.mappers.ev
     case_to_payload,
     evaluation_from_payload,
     evaluation_to_payload,
+)
+from tests.mothers.evaluations import (
+    a_deterministic_metric,
+    a_judged_metric,
+    a_scorecard,
+    an_evaluation,
 )
 
 NOW = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
@@ -41,13 +48,7 @@ class TestPersistenceMappers:
                 profile="runtime",
                 model="gemini-3.5-flash",
             ),
-            evaluator=EvaluatorConfiguration(
-                profile="judge",
-                model="openai/gpt-4.1-mini",
-                metric=DeepEvalMetricKind.ANSWER_RELEVANCY,
-                criteria=None,
-                threshold=0.8,
-            ),
+            scorecard=a_scorecard(a_judged_metric(), a_deterministic_metric()),
             repetitions=1,
             concurrency=1,
             created_at=NOW,
@@ -83,3 +84,24 @@ class TestPersistenceMappers:
         assert evaluation_from_payload(evaluation_to_payload(evaluation)) == evaluation
         assert case_from_payload(case_to_payload(evaluation_case)) == evaluation_case
         assert trace_from_payload(trace_to_payload(trace)) == trace
+
+    def test_when_scorecard_has_no_judge_and_typed_params_expect_round_trip(self) -> None:
+        evaluation = replace(
+            an_evaluation(),
+            scorecard=Scorecard(
+                judge=None,
+                metrics=(
+                    MetricSpec(
+                        identifier="order-id",
+                        kind=MetricKind.PATTERN_MATCH,
+                        threshold=0.5,
+                        weight=2,
+                        params={"pattern": "ORD-\\d+", "ignoreCase": True},
+                    ),
+                ),
+            ),
+        )
+
+        restored = evaluation_from_payload(evaluation_to_payload(evaluation))
+
+        assert restored == evaluation

@@ -25,12 +25,13 @@ from evalscore.application.services.availability import (
     EvaluationAvailability,
     ModelAvailability,
 )
-from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResult
+from evalscore.domain.model.evaluation_runs.evaluation_result import (
+    EvaluationMetricResult,
+    EvaluationResult,
+)
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
 from evalscore.domain.model.evaluations.evaluation import (
-    DeepEvalMetricKind,
     Evaluation,
-    EvaluatorConfiguration,
     TargetConfiguration,
     TargetKind,
 )
@@ -44,6 +45,7 @@ from evalscore.domain.model.traces.evaluation_trace import (
     TraceStep,
     TraceStepKind,
 )
+from tests.mothers.evaluations import a_scorecard
 
 FIXED_TIME = datetime(2026, 10, 30, 12, 0, tzinfo=UTC)
 
@@ -248,6 +250,16 @@ class StubEvaluationEngine:
             score=1.0,
             passed=True,
             reasoning="The output meets the configured criteria.",
+            metric_scores=tuple(
+                EvaluationMetricResult(
+                    metric_id=metric.identifier,
+                    kind=metric.kind,
+                    score=1.0,
+                    passed=True,
+                    reasoning="The output meets the configured criteria.",
+                )
+                for metric in evaluation.scorecard.metrics
+            ),
             created_at=FIXED_TIME,
         )
 
@@ -283,8 +295,8 @@ class AvailableEvaluationChecker:
         checks = [
             ModelAvailability(
                 role="judge",
-                profile=evaluation.evaluator.profile,
-                model=evaluation.evaluator.model,
+                profile=evaluation.scorecard.judge.profile,
+                model=evaluation.scorecard.judge.model,
                 status=AvailabilityStatus.AVAILABLE,
             )
         ]
@@ -306,8 +318,8 @@ class UnavailableEvaluationChecker:
             checks=(
                 ModelAvailability(
                     role="judge",
-                    profile=evaluation.evaluator.profile,
-                    model=evaluation.evaluator.model,
+                    profile=evaluation.scorecard.judge.profile,
+                    model=evaluation.scorecard.judge.model,
                     status=AvailabilityStatus.UNAVAILABLE,
                     detail="the model is not available to this gateway profile",
                 ),
@@ -324,13 +336,7 @@ def _a_create_evaluation_command() -> CreateEvaluationCommand:
             profile="openai",
             model="openai/gpt-4.1-mini",
         ),
-        evaluator=EvaluatorConfiguration(
-            profile="openai",
-            model="openai/gpt-4.1-mini",
-            criteria="The response must be accurate and helpful.",
-            metric=DeepEvalMetricKind.G_EVAL,
-            threshold=0.8,
-        ),
+        scorecard=a_scorecard(),
     )
 
 
@@ -351,7 +357,7 @@ def _an_evaluation(repetitions: int) -> Evaluation:
         name=command.name,
         description=command.description,
         target=command.target,
-        evaluator=command.evaluator,
+        scorecard=command.scorecard,
         repetitions=repetitions,
         concurrency=1,
         created_at=FIXED_TIME,

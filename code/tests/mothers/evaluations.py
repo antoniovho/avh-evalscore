@@ -2,14 +2,13 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from evalscore.domain.model.evaluation_runs.evaluation_result import (
+    EvaluationMetricResult,
     EvaluationResult,
     EvaluationResultErrorCode,
 )
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
 from evalscore.domain.model.evaluations.evaluation import (
-    DeepEvalMetricKind,
     Evaluation,
-    EvaluatorConfiguration,
     TargetConfiguration,
     TargetKind,
 )
@@ -17,6 +16,12 @@ from evalscore.domain.model.evaluations.evaluation_case import (
     EvaluationCase,
     EvaluationCaseKind,
     TrajectoryStepExpectation,
+)
+from evalscore.domain.model.evaluations.metric_catalog import MetricKind
+from evalscore.domain.model.evaluations.scorecard import (
+    JudgeConfiguration,
+    MetricSpec,
+    Scorecard,
 )
 from evalscore.domain.model.traces.evaluation_trace import (
     EvaluationTrace,
@@ -34,19 +39,37 @@ RUN_ID = UUID("00000000-0000-0000-0000-000000000003")
 RESULT_ID = UUID("00000000-0000-0000-0000-000000000004")
 
 
+def a_judged_metric(identifier: str = "accuracy") -> MetricSpec:
+    return MetricSpec(
+        identifier=identifier,
+        kind=MetricKind.G_EVAL,
+        threshold=0.8,
+        weight=1.0,
+        params={"criteria": "The answer must be accurate."},
+    )
+
+
+def a_deterministic_metric(identifier: str = "exact") -> MetricSpec:
+    return MetricSpec(identifier=identifier, kind=MetricKind.EXACT_MATCH, threshold=1.0, weight=1.0)
+
+
+def a_judge() -> JudgeConfiguration:
+    return JudgeConfiguration(profile="judge", model="openai/gpt-4.1-mini")
+
+
+def a_scorecard(*metrics: MetricSpec, judge: JudgeConfiguration | None = None) -> Scorecard:
+    chosen = metrics or (a_judged_metric(),)
+    needs_judge = any(metric.requires_judge for metric in chosen)
+    return Scorecard(judge=judge or (a_judge() if needs_judge else None), metrics=chosen)
+
+
 def an_evaluation() -> Evaluation:
     return Evaluation(
         identifier=EVALUATION_ID,
         name="Order support",
         description=None,
         target=TargetConfiguration(kind=TargetKind.HTTP, profile="runtime"),
-        evaluator=EvaluatorConfiguration(
-            profile="judge",
-            model="openai/gpt-4.1-mini",
-            metric=DeepEvalMetricKind.G_EVAL,
-            criteria="The answer must be accurate.",
-            threshold=0.8,
-        ),
+        scorecard=a_scorecard(),
         repetitions=1,
         concurrency=1,
         created_at=NOW,
@@ -96,6 +119,33 @@ def a_trace() -> EvaluationTrace:
     )
 
 
+def a_judge_trace() -> EvaluationTrace:
+    return EvaluationTrace(
+        steps=(
+            TraceStep(
+                kind=TraceStepKind.MODEL,
+                name="openai/gpt-4.1-mini",
+                input='{"prompt": "Judge the answer"}',
+                output='{"score": 1}',
+                started_at=NOW,
+                finished_at=NOW,
+                metadata={"role": "judge"},
+            ),
+        )
+    )
+
+
+def a_metric_result() -> EvaluationMetricResult:
+    return EvaluationMetricResult(
+        metric_id="accuracy",
+        kind=MetricKind.G_EVAL,
+        score=1.0,
+        passed=True,
+        reasoning="The target used the expected tool.",
+        judge_trace=a_judge_trace(),
+    )
+
+
 def a_result() -> EvaluationResult:
     return EvaluationResult(
         identifier=RESULT_ID,
@@ -105,22 +155,10 @@ def a_result() -> EvaluationResult:
         output="Order ORD-123 is dispatched.",
         score=1.0,
         passed=True,
-        reasoning="The target used the expected tool.",
+        reasoning="All configured metrics met their thresholds.",
+        metric_scores=(a_metric_result(),),
         created_at=NOW,
         trace=a_trace(),
-        judge_trace=EvaluationTrace(
-            steps=(
-                TraceStep(
-                    kind=TraceStepKind.MODEL,
-                    name="openai/gpt-4.1-mini",
-                    input='{"prompt": "Judge the answer"}',
-                    output='{"score": 1}',
-                    started_at=NOW,
-                    finished_at=NOW,
-                    metadata={"role": "judge"},
-                ),
-            )
-        ),
     )
 
 
@@ -130,6 +168,7 @@ def an_errored_result() -> EvaluationResult:
         run_id=RUN_ID,
         case_id=CASE_ID,
         attempt=2,
+        scorecard=a_scorecard(),
         error_code=EvaluationResultErrorCode.EVALUATION_ENGINE_ERROR,
         error=TimeoutError("judge did not answer"),
         created_at=NOW,

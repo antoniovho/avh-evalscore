@@ -8,9 +8,7 @@ from evalscore.config import TraceSettings
 from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResult
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
 from evalscore.domain.model.evaluations.evaluation import (
-    DeepEvalMetricKind,
     Evaluation,
-    EvaluatorConfiguration,
     TargetConfiguration,
     TargetKind,
 )
@@ -38,7 +36,15 @@ from evalscore.infrastructure.adapters.output.evaluations.persistence.evaluation
 from evalscore.infrastructure.adapters.output.evaluations.persistence.repositories.evaluation_repository import (  # noqa: E501
     EvaluationRepository,
 )
-from tests.mothers.evaluations import RUN_ID, a_result, a_run, a_trajectory_case, an_evaluation
+from tests.mothers.evaluations import (
+    RUN_ID,
+    a_metric_result,
+    a_result,
+    a_run,
+    a_scorecard,
+    a_trajectory_case,
+    an_evaluation,
+)
 
 NOW = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
 
@@ -95,18 +101,23 @@ async def test_postgres_repositories_round_trip_authoring_run_and_trace(
                 ),
             )
         ),
-        judge_trace=EvaluationTrace(
-            steps=(
-                TraceStep(
-                    kind=TraceStepKind.MODEL,
-                    name="openai/gpt-4.1-mini",
-                    input='{"prompt": "Judge the answer"}',
-                    output='{"score": 1}',
-                    started_at=NOW,
-                    finished_at=NOW,
-                    metadata={"role": "judge"},
+        metric_scores=(
+            replace(
+                a_metric_result(),
+                judge_trace=EvaluationTrace(
+                    steps=(
+                        TraceStep(
+                            kind=TraceStepKind.MODEL,
+                            name="openai/gpt-4.1-mini",
+                            input='{"prompt": "Judge the answer"}',
+                            output='{"score": 1}',
+                            started_at=NOW,
+                            finished_at=NOW,
+                            metadata={"role": "judge"},
+                        ),
+                    )
                 ),
-            )
+            ),
         ),
     )
     await run_repository.save_result(result)
@@ -116,7 +127,7 @@ async def test_postgres_repositories_round_trip_authoring_run_and_trace(
 
     assert persisted_cases == [evaluation_case]
     assert persisted_results[0].trace == result.trace
-    assert persisted_results[0].judge_trace == result.judge_trace
+    assert persisted_results[0].metric_scores == result.metric_scores
 
 
 @pytest.mark.integration
@@ -157,13 +168,7 @@ def _evaluation() -> Evaluation:
             kind=TargetKind.HTTP,
             profile="runtime",
         ),
-        evaluator=EvaluatorConfiguration(
-            profile="judge",
-            model="openai/gpt-4.1-mini",
-            metric=DeepEvalMetricKind.G_EVAL,
-            criteria="The answer must be accurate.",
-            threshold=0.8,
-        ),
+        scorecard=a_scorecard(),
         repetitions=1,
         concurrency=1,
         created_at=NOW,

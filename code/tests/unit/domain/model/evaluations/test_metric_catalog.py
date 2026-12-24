@@ -1,5 +1,9 @@
-from evalscore.domain.model.evaluations.evaluation import DeepEvalMetricKind
-from evalscore.domain.model.evaluations.metric_catalog import METRIC_CATALOG
+from evalscore.domain.model.evaluations.metric_catalog import (
+    METRIC_CATALOG,
+    MetricKind,
+    metric_definition,
+)
+from tests.mothers.evaluations import a_trajectory_case
 
 
 class TestMetricCatalog:
@@ -8,11 +12,34 @@ class TestMetricCatalog:
     ) -> None:
         kinds = [definition.kind for definition in METRIC_CATALOG]
 
-        assert sorted(kinds) == sorted(DeepEvalMetricKind)
+        assert sorted(kinds) == sorted(MetricKind)
 
-    def test_when_metric_requires_criteria_expect_only_g_eval(self) -> None:
-        requiring = {
-            definition.kind for definition in METRIC_CATALOG if definition.requires_criteria
+    def test_when_metric_needs_no_judge_expect_only_deterministic_metrics(self) -> None:
+        without_judge = {
+            definition.kind for definition in METRIC_CATALOG if not definition.requires_judge
         }
 
-        assert requiring == {DeepEvalMetricKind.G_EVAL}
+        assert without_judge == {MetricKind.EXACT_MATCH, MetricKind.PATTERN_MATCH}
+
+
+class TestUnmetCaseRequirements:
+    def test_when_case_has_required_fields_expect_none(self) -> None:
+        definition = metric_definition(MetricKind.EXACT_MATCH)
+
+        assert definition.unmet_case_requirements(a_trajectory_case()) is None
+
+    def test_when_case_kind_is_unsupported_expect_supported_kinds_listed(self) -> None:
+        definition = metric_definition(MetricKind.ROLE_ADHERENCE)
+
+        reason = definition.unmet_case_requirements(a_trajectory_case())
+
+        assert reason == (
+            "ROLE_ADHERENCE does not support TRAJECTORY cases; supported case kinds: MULTI_TURN"
+        )
+
+    def test_when_case_lacks_required_field_expect_missing_field_listed(self) -> None:
+        definition = metric_definition(MetricKind.FAITHFULNESS)
+
+        reason = definition.unmet_case_requirements(a_trajectory_case())
+
+        assert reason == "FAITHFULNESS requires case fields: retrievalContext"

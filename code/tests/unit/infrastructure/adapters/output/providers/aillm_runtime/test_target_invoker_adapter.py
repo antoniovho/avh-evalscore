@@ -5,7 +5,6 @@ import httpx
 
 from evalscore.config import ProviderProfilesSettings
 from evalscore.domain.model.evaluations.evaluation import (
-    DeepEvalMetricKind,
     Evaluation,
     TargetConfiguration,
     TargetKind,
@@ -90,7 +89,7 @@ class TestAillmRuntimeTargetInvokerAdapter:
 
 
 def _aillm_evaluation() -> Evaluation:
-    evaluation = _evaluation(DeepEvalMetricKind.G_EVAL)
+    evaluation = _evaluation()
     evaluation.target = TargetConfiguration(
         kind=TargetKind.AILLM_RUNTIME,
         profile="runtime",

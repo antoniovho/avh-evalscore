@@ -191,7 +191,7 @@ class TestProcessNextEvaluationRunUseCase:
 
         result = run_repository.results[0]
         assert result.passed is False
-        assert result.score == 0
+        assert result.score == 1.0
         assert result.trajectory_check is not None
         assert (
             result.trajectory_check.encountered_forbidden_steps == trajectory_case.forbidden_steps

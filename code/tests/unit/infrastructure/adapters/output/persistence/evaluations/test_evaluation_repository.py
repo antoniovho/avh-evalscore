@@ -45,7 +45,9 @@ class TestPostgresEvaluationRepository:
         assert record.id == evaluation.identifier
         assert record.target == {"kind": "HTTP", "profile": "runtime", "model": None}
         assert record.name == evaluation.name
-        assert record.evaluator["criteria"] == evaluation.evaluator.criteria
+        assert record.scorecard["metrics"][0]["params"] == {
+            "criteria": "The answer must be accurate."
+        }
         assert saved == evaluation
         session.commit.assert_awaited_once()
 

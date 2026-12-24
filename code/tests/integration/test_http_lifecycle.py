@@ -165,30 +165,54 @@ async def _wait_for_status(client: httpx.AsyncClient, run_id: str, status: str) 
             await asyncio.sleep(0.01)
 
 
+JUDGE = {"profile": "judge", "model": "openai/gpt-4.1-mini"}
+
+
+def _metric(identifier: str, kind: str, params: dict | None = None, weight: float = 1.0) -> dict:
+    return {
+        "id": identifier,
+        "kind": kind,
+        "params": params or {},
+        "weight": weight,
+        "threshold": 0.8,
+    }
+
+
+def _wire(scorecard: dict) -> dict:
+    # Optional non-nullable fields are serialized as null, as in the rest of the API.
+    return {"judge": None, **scorecard}
+
+
+G_EVAL = _metric("accuracy", "G_EVAL", {"criteria": "The answer must be accurate."})
+
+
 @pytest.mark.parametrize(
-    ("target_payload", "metric", "criteria"),
+    ("target_payload", "scorecard"),
     [
-        ({"kind": "HTTP", "profile": "runtime"}, "G_EVAL", "The answer must be accurate."),
+        ({"kind": "HTTP", "profile": "runtime"}, {"judge": JUDGE, "metrics": [G_EVAL]}),
         (
             {"kind": "LITELLM", "profile": "runtime", "model": "openai/gpt-4.1-mini"},
-            "G_EVAL",
-            "The answer must be accurate.",
+            {
+                "judge": JUDGE,
+                "metrics": [
+                    G_EVAL,
+                    _metric("exact", "EXACT_MATCH", weight=2.0),
+                ],
+            },
         ),
         (
             {"kind": "AILLM_RUNTIME", "profile": "runtime", "model": "openai/gpt-4.1-mini"},
-            "ANSWER_RELEVANCY",
-            None,
+            {"judge": JUDGE, "metrics": [_metric("relevancy", "ANSWER_RELEVANCY")]},
         ),
         (
-            {"kind": "AILLM_RUNTIME", "profile": "runtime", "model": "openai/gpt-4.1-mini"},
-            "TOXICITY",
-            None,
+            {"kind": "HTTP", "profile": "runtime"},
+            {"metrics": [_metric("pattern", "PATTERN_MATCH", {"pattern": "ORD-[0-9]+"})]},
         ),
     ],
-    ids=["http-g-eval", "litellm-g-eval", "aillm-answer-relevancy", "aillm-toxicity"],
+    ids=["http-g-eval", "litellm-mixed", "aillm-answer-relevancy", "http-without-judge"],
 )
 async def test_http_authoring_execution_results_and_cancellation(
-    http_client, target_payload: dict[str, str], metric: str, criteria: str | None
+    http_client, target_payload: dict[str, str], scorecard: dict
 ) -> None:
     client, target = http_client
 
@@ -197,13 +221,7 @@ async def test_http_authoring_execution_results_and_cancellation(
         json={
             "name": "Order support",
             "target": target_payload,
-            "evaluator": {
-                "profile": "judge",
-                "model": "openai/gpt-4.1-mini",
-                "metric": metric,
-                **({"criteria": criteria} if criteria is not None else {}),
-                "threshold": 0.8,
-            },
+            "scorecard": scorecard,
             "repetitions": 1,
             "concurrency": 1,
         },
@@ -212,13 +230,12 @@ async def test_http_authoring_execution_results_and_cancellation(
     evaluation = response.json()
     assert evaluation["name"] == "Order support"
     assert evaluation["target"] == target_payload
-    assert evaluation["evaluator"]["metric"] == metric
-    assert evaluation["evaluator"].get("criteria") == criteria
+    assert evaluation["scorecard"] == _wire(scorecard)
     evaluation_id = evaluation["id"]
     response = await client.get(f"/v1/evaluations/{evaluation_id}")
     assert response.status_code == 200, response.text
     assert response.json()["target"] == target_payload
-    assert response.json()["evaluator"]["metric"] == metric
+    assert response.json()["scorecard"] == _wire(scorecard)
     response = await client.post(
         f"/v1/evaluations/{evaluation_id}/cases",
         json={
@@ -244,9 +261,10 @@ async def test_http_authoring_execution_results_and_cancellation(
 
     assert completed["snapshot"]["name"] == "Order support"
     assert completed["snapshot"]["target"] == target_payload
-    assert completed["snapshot"]["evaluator"]["metric"] == metric
+    assert completed["snapshot"]["scorecard"] == _wire(scorecard)
     assert len(completed["results"]) == 1
-    assert completed["results"][0]["judgeTrace"]["steps"][0]["kind"] == "MODEL"
+    metric_score = completed["results"][0]["metricScores"][0]
+    assert metric_score["judgeTrace"]["steps"][0]["kind"] == "MODEL"
     response = await client.get(f"/v1/evaluation-runs/{run_id}/results")
     assert response.status_code == 200, response.text
     results = response.json()
@@ -256,9 +274,10 @@ async def test_http_authoring_execution_results_and_cancellation(
     assert result["score"] == 1.0
     assert result["passed"] is True
     assert result["trace"]["steps"][0]["name"] == "get_order"
-    assert result["judgeTrace"]["steps"][0]["input"] == '{"prompt": "Judge the answer"}'
-    assert result["judgeTrace"]["steps"][0]["output"] == '{"score": 1}'
-    assert result["judgeTrace"]["steps"][0]["metadata"] == {"role": "judge"}
+    judge_step = result["metricScores"][0]["judgeTrace"]["steps"][0]
+    assert judge_step["input"] == '{"prompt": "Judge the answer"}'
+    assert judge_step["output"] == '{"score": 1}'
+    assert judge_step["metadata"] == {"role": "judge"}
     assert result["trajectory"]["passed"] is True
     assert len(result["output"]) == 5000
     assert result["outputTruncated"] is True
@@ -271,18 +290,18 @@ async def test_http_authoring_execution_results_and_cancellation(
     assert complete["outputTruncated"] is False
     assert complete["trace"]["steps"][0]["output"] == "y" * 60_000
     assert complete["trace"]["steps"][0]["truncated"] is False
-    assert complete["judgeTrace"]["steps"][0]["metadata"] == {"role": "judge"}
+    assert complete["metricTraces"][0]["metricId"] == "accuracy"
+    assert complete["metricTraces"][0]["trace"]["steps"][0]["metadata"] == {"role": "judge"}
     response = await client.get(f"/v1/evaluation-runs/{run_id}/results/{uuid4()}/trace")
     assert response.status_code == 404, response.text
     assert result["usage"]["judge"]["modelCalls"] == 1
     assert result["usage"]["target"]["modelCalls"] == 0
     response = await client.get("/v1/catalog/metrics")
     assert response.status_code == 200, response.text
-    assert {metric["kind"] for metric in response.json()["data"]} == {
-        "G_EVAL",
-        "ANSWER_RELEVANCY",
-        "TOXICITY",
-    }
+    catalog = {metric["kind"]: metric for metric in response.json()["data"]}
+    assert len(catalog) == 24
+    assert catalog["G_EVAL"]["requiresJudge"] is True
+    assert catalog["EXACT_MATCH"]["requiresJudge"] is False
     response = await client.get("/health/ready")
     assert response.status_code == 200, response.text
     assert response.json() == {"status": "UP", "checks": [{"name": "database", "status": "UP"}]}
@@ -302,7 +321,7 @@ async def test_http_authoring_execution_results_and_cancellation(
     assert response.json()["description"] == "Updated description"
     assert response.json()["name"] == "Order support"
     assert response.json()["target"] == target_payload
-    assert response.json()["evaluator"]["metric"] == metric
+    assert response.json()["scorecard"] == _wire(scorecard)
     response = await client.post(f"/v1/evaluation-runs/{run_id}/cancellations")
     assert response.status_code == 409, response.text
     assert response.headers["content-type"] == "application/problem+json"
@@ -343,15 +362,22 @@ async def test_http_errors_use_problem_details(
 
 
 @pytest.mark.parametrize(
-    ("target", "metric", "status"),
+    ("target", "scorecard"),
     [
-        ({"kind": "HTTP", "profile": "runtime"}, "G_EVAL", 422),
-        ({"kind": "AILLM_RUNTIME", "profile": "runtime"}, "TOXICITY", 422),
+        (
+            {"kind": "HTTP", "profile": "runtime"},
+            {"judge": JUDGE, "metrics": [_metric("a", "G_EVAL")]},
+        ),
+        (
+            {"kind": "AILLM_RUNTIME", "profile": "runtime"},
+            {"judge": JUDGE, "metrics": [_metric("toxicity", "TOXICITY")]},
+        ),
+        ({"kind": "HTTP", "profile": "runtime"}, {"metrics": [G_EVAL]}),
     ],
-    ids=["g-eval-requires-criteria", "aillm-requires-model"],
+    ids=["g-eval-requires-criteria", "aillm-requires-model", "judged-metric-requires-judge"],
 )
 async def test_http_rejects_incomplete_configuration_without_persisting_evaluation(
-    http_client, target: dict[str, str], metric: str, status: int
+    http_client, target: dict[str, str], scorecard: dict
 ) -> None:
     client, _ = http_client
 
@@ -360,16 +386,11 @@ async def test_http_rejects_incomplete_configuration_without_persisting_evaluati
         json={
             "name": "Invalid configuration",
             "target": target,
-            "evaluator": {
-                "profile": "judge",
-                "model": "openai/gpt-4.1-mini",
-                "metric": metric,
-                "threshold": 0.8,
-            },
+            "scorecard": scorecard,
         },
     )
 
-    assert response.status_code == status, response.text
+    assert response.status_code == 422, response.text
     assert response.headers["content-type"] == "application/problem+json"
     response = await client.get("/v1/evaluations")
     assert response.status_code == 200
