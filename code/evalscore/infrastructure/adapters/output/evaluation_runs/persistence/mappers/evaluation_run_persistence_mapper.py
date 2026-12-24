@@ -1,14 +1,17 @@
 from collections.abc import Mapping
 
 from evalscore.domain.model.evaluation_runs.evaluation_result import (
+    EvaluationMetricResult,
     EvaluationResult,
     EvaluationResultErrorCode,
+    MetricResultErrorCode,
     TrajectoryCheck,
 )
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
 from evalscore.domain.model.evaluations.evaluation_case import (
     EvaluationCase,
 )
+from evalscore.domain.model.evaluations.metric_catalog import MetricKind
 from evalscore.infrastructure.adapters.output.commons.persistence.trace_mapper import (
     trace_from_payload,
     trace_to_payload,
@@ -22,6 +25,9 @@ from evalscore.infrastructure.adapters.output.commons.persistence.values import 
     _as_list,
     _as_mapping,
     _as_mapping_value,
+    _as_optional_mapping,
+    _as_optional_string,
+    _as_string,
 )
 from evalscore.infrastructure.adapters.output.evaluation_runs.persistence.dtos.evaluation_run_dto import (  # noqa: E501
     EvaluationResultRecord,
@@ -64,9 +70,12 @@ def result_from_record(record: EvaluationResultRecord) -> EvaluationResult:
         score=record.score,
         passed=record.passed,
         reasoning=record.reasoning,
+        metric_scores=tuple(
+            metric_result_from_payload(_as_mapping_value(metric, "metric_score"))
+            for metric in record.metric_scores
+        ),
         created_at=record.created_at,
         trace=trace_from_payload(record.trace),
-        judge_trace=trace_from_payload(record.judge_trace),
         trajectory_check=trajectory_check_from_payload(record.trajectory_check),
         error_code=(
             EvaluationResultErrorCode(record.error_code) if record.error_code is not None else None
@@ -112,10 +121,45 @@ def result_to_record(result: EvaluationResult) -> EvaluationResultRecord:
         error_code=result.error_code.value if result.error_code is not None else None,
         error_message=result.error_message,
         trace=trace_to_payload(result.trace),
-        judge_trace=trace_to_payload(result.judge_trace),
+        metric_scores=[metric_result_to_payload(metric) for metric in result.metric_scores],
         trajectory_check=trajectory_check_to_payload(result.trajectory_check),
         created_at=result.created_at,
         updated_at=result.created_at,
+    )
+
+
+def metric_result_to_payload(metric: EvaluationMetricResult) -> dict[str, object]:
+    """Serialize one metric outcome with its full judge evidence."""
+    return {
+        "id": metric.metric_id,
+        "kind": metric.kind.value,
+        "score": metric.score,
+        "passed": metric.passed,
+        "reasoning": metric.reasoning,
+        "judge_trace": trace_to_payload(metric.judge_trace),
+        "error_code": metric.error_code.value if metric.error_code is not None else None,
+        "error_message": metric.error_message,
+    }
+
+
+def metric_result_from_payload(payload: Mapping[str, object]) -> EvaluationMetricResult:
+    """Rehydrate one metric outcome of a result."""
+    score = payload.get("score")
+    if score is not None and (isinstance(score, bool) or not isinstance(score, (float, int))):
+        raise ValueError("metric score must be numeric")
+    passed = payload.get("passed")
+    if passed is not None and not isinstance(passed, bool):
+        raise ValueError("metric passed must be boolean")
+    error_code = _as_optional_string(payload, "error_code")
+    return EvaluationMetricResult(
+        metric_id=_as_string(payload, "id"),
+        kind=MetricKind(_as_string(payload, "kind")),
+        score=float(score) if score is not None else None,
+        passed=passed,
+        reasoning=_as_optional_string(payload, "reasoning"),
+        judge_trace=trace_from_payload(_as_optional_mapping(payload, "judge_trace")),
+        error_code=MetricResultErrorCode(error_code) if error_code is not None else None,
+        error_message=_as_optional_string(payload, "error_message"),
     )
 
 

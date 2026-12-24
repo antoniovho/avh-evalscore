@@ -27,7 +27,7 @@ class EvaluationRecord(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
     target: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
-    evaluator: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
+    scorecard: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
     repetitions: Mapped[int] = mapped_column(Integer, nullable=False)
     concurrency: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
