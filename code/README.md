@@ -74,11 +74,18 @@ Ordered expectations consume distinct trace steps as a subsequence; unordered
 expectations check presence. Forbidden steps fail either mode, and a missing
 trace is an explicit failed check.
 
-Each attempt is persisted with a status. `PASSED` and `FAILED` come from the
-judge verdict. When the target invocation or the judge raises, the attempt is
-stored as `ERROR` with an `error_code` (`TARGET_INVOCATION_ERROR` or
+Each attempt is persisted with a status and one `metricScores` entry per
+scorecard metric (score, verdict, reasoning, judge cost and its own judge
+trace). An attempt is `PASSED` only when every metric meets its threshold and,
+for trajectory cases, the trajectory check passes; a failed trajectory keeps the
+aggregate score and only sets the verdict to failed. The attempt `score` is the
+weight-averaged metric score and is informational: it never decides the verdict.
+When the target invocation or any metric raises, the attempt is stored as
+`ERROR` with an `error_code` (`TARGET_INVOCATION_ERROR` or
 `EVALUATION_ENGINE_ERROR`), a message bounded to 1,000 characters, no
 score/verdict/reasoning, and whatever target evidence was already gathered.
+Metrics whose case requirements are missing (for example `expectedOutput` for
+`EXACT_MATCH`) fail as `CASE_REQUIREMENTS_NOT_MET` before calling a judge.
 A failing attempt never fails the run: the run finishes `COMPLETED` and its
 `summary` counts passed, failed and errored attempts. `FAILED` is reserved for
 run-level failures (unavailable configuration, persistence errors). Cases run in
@@ -103,18 +110,24 @@ to 502, and internal failures to 500. Only user-origin descriptions are exposed
 to clients; provider and internal failures receive generic details.
 
 DeepEval is the evaluation engine, pinned to the 4.3 minor because metric
-semantics and internals change between minors. It exposes `G_EVAL`,
-`ANSWER_RELEVANCY`, and `TOXICITY`. `G_EVAL` requires explicit `criteria`; the
-other metrics use DeepEval's built-in rubric. Every metric scores in the same
-direction: 1 is a pass and `threshold` is the minimum passing score. Since
-DeepEval 4.3 this also applies to `TOXICITY` (a threshold of 0.8 means "at most
-20% violations"). `GET /v1/catalog/metrics` describes each metric.
+semantics and internals change between minors. An evaluation defines a
+`scorecard`: 1 to 100 metrics, each with a unique `id`, a `kind`, typed
+`params`, a `weight` and a `threshold`, plus an optional `judge`. The catalog
+in `domain/model/evaluations/metric_catalog.py` declares 24 single-turn,
+RAG, safety and conversational metrics (`GET /v1/catalog/metrics` exposes their
+parameters, case requirements and `requiresJudge`). `EXACT_MATCH` and
+`PATTERN_MATCH` are deterministic; every other metric requires the judge, and a
+scorecard that needs one without defining it is rejected with 422. Each judged
+metric gets its own judge instance so traces and costs are attributed per
+metric. Every metric scores in the same direction: 1 is a pass and `threshold`
+is the minimum passing score (`TOXICITY` 0.8 means "at most 20% violations").
+DAG and agentic metrics are out of scope for this phase.
 
 The judge comes from a judge profile (`PROVIDERS_JUDGE_PROFILES`) whose
 `provider` is `LITELLM`, `OPENAI`, `AZURE_OPENAI` or `OLLAMA`.
 `infrastructure/adapters/output/providers/deepeval/judge_models.py` resolves the
 profile to the matching DeepEval model, so DeepEval no longer depends on
-LiteLLM. Every judge records the same sanitized `judgeTrace`: one `MODEL` step per
+LiteLLM. Every judge records the same sanitized judge trace: one `MODEL` step per
 generation with token usage and, when the model price is known, its cost
 (Ollama reports zero cost). Judge profiles are separate from LiteLLM target
 profiles: an existing configuration that used a `PROVIDERS_LITELLM_PROFILES`
@@ -324,11 +337,12 @@ Verify the generated package's source distribution and wheel with:
 uv build generated/avh_evalscore_server
 ```
 
-The pinned contract and generated server are `0.2.0`. The HTTP API accepts
-`AILLM_RUNTIME` targets with an explicit `profile` and `model`, as well as the
-`ANSWER_RELEVANCY` and `TOXICITY` metrics without `criteria`. `G_EVAL` still
-requires criteria. Execution results expose the persisted `judgeTrace`, both
-inside a run and through its results endpoint. Results also expose `status`,
+The pinned contract and generated server are `0.3.0`. Evaluations carry a
+`scorecard` instead of the former single `evaluator`; migration `0002` turns
+existing evaluations, run snapshots and results into single-metric scorecards
+(downgrade is refused once a scorecard has no judge or other than one Phase 1
+metric). Results expose `metricScores` with each metric's judge trace preview,
+and the trace endpoint returns the complete `metricTraces`. Results also expose `status`,
 `errorCode` and `errorMessage` (filterable by `status`), and runs expose a
 `summary` of attempt outcomes. Listings return 5,000-character previews of
 outputs and trace steps; the trace endpoint returns their complete content.
@@ -389,8 +403,9 @@ routers, and use real PostgreSQL repositories. They create an evaluation and
 trajectory case, execute a run, read results and traces, exercise pagination
 and partial updates, and cancel a running case execution. The lifecycle is
 verified with HTTP and LiteLLM targets and with AILLM Runtime targets using
-each built-in metric; run snapshots and `judgeTrace` are checked after
-persistence. Invalid configurations are rejected without creating an
+judged, mixed and judge-less scorecards; run snapshots and per-metric judge
+traces are checked after persistence. Migration tests upgrade Phase 1 rows to
+scorecards and back. Invalid configurations are rejected without creating an
 evaluation. JWT validation and
 external availability/target/judge adapters are replaced only in the tests;
 no LiteLLM, DeepEval, AILLM Runtime, or JWKS service is contacted.
