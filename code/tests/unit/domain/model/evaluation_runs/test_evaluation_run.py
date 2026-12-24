@@ -10,14 +10,12 @@ from evalscore.domain.model.evaluation_runs.evaluation_run import (
     EvaluationRunSummary,
 )
 from evalscore.domain.model.evaluations.evaluation import (
-    DeepEvalMetricKind,
     Evaluation,
-    EvaluatorConfiguration,
     TargetConfiguration,
     TargetKind,
 )
 from evalscore.domain.model.exceptions.invalid_run_transition_error import InvalidRunTransitionError
-from tests.mothers.evaluations import a_result, an_errored_result
+from tests.mothers.evaluations import a_result, a_scorecard, an_errored_result
 
 FIXED_TIME = datetime(2026, 10, 30, 12, 0, tzinfo=UTC)
 EVALUATION_ID = UUID("00000000-0000-0000-0000-000000000001")
@@ -110,13 +108,7 @@ def _a_created_evaluation_run() -> EvaluationRun:
             profile="openai",
             model="openai/gpt-4.1-mini",
         ),
-        evaluator=EvaluatorConfiguration(
-            profile="openai",
-            model="openai/gpt-4.1-mini",
-            criteria="The response must be accurate and helpful.",
-            metric=DeepEvalMetricKind.G_EVAL,
-            threshold=0.8,
-        ),
+        scorecard=a_scorecard(),
         repetitions=1,
         concurrency=1,
         created_at=FIXED_TIME,

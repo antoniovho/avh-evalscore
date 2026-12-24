@@ -5,13 +5,13 @@ import pytest
 from evalscore.application.services.availability import AvailabilityStatus, ModelAvailability
 from evalscore.application.services.catalog import ProfileModels
 from evalscore.domain.model.evaluations.evaluation import (
-    DeepEvalMetricKind,
     TargetConfiguration,
     TargetKind,
 )
 from evalscore.infrastructure.adapters.output.providers.availability_adapter import (
     ProviderAvailabilityAdapter,
 )
+from tests.mothers.evaluations import a_deterministic_metric, a_scorecard
 from tests.mothers.providers import _evaluation
 
 
@@ -50,9 +50,7 @@ class TestProviderAvailabilityAdapter:
     ) -> None:
         catalog.judge_models.return_value = models
 
-        availability = await ProviderAvailabilityAdapter(catalog).check(
-            _evaluation(DeepEvalMetricKind.TOXICITY)
-        )
+        availability = await ProviderAvailabilityAdapter(catalog).check(_evaluation())
 
         assert availability.checks == (
             ModelAvailability("judge", "judge", "openai/gpt-4.1-mini", status, detail),
@@ -69,7 +67,7 @@ class TestProviderAvailabilityAdapter:
             "runtime", AvailabilityStatus.AVAILABLE, ("llama3.1:latest",)
         )
         evaluation = replace(
-            _evaluation(DeepEvalMetricKind.TOXICITY),
+            _evaluation(),
             target=TargetConfiguration(
                 kind=TargetKind.AILLM_RUNTIME, profile="runtime", model="llama3.1"
             ),
@@ -91,10 +89,18 @@ class TestProviderAvailabilityAdapter:
         )
         catalog.target_models.return_value = None
         evaluation = replace(
-            _evaluation(DeepEvalMetricKind.TOXICITY),
+            _evaluation(),
             target=TargetConfiguration(kind=TargetKind.LITELLM, profile="gw", model="m"),
         )
 
         availability = await ProviderAvailabilityAdapter(catalog).check(evaluation)
 
         assert availability.checks[1].detail == "LITELLM target profile 'gw' is not configured"
+
+    async def test_when_scorecard_has_no_judge_expect_judge_not_checked(self, catalog) -> None:
+        evaluation = _evaluation(a_scorecard(a_deterministic_metric()))
+
+        availability = await ProviderAvailabilityAdapter(catalog).check(evaluation)
+
+        assert availability.checks == ()
+        catalog.judge_models.assert_not_awaited()

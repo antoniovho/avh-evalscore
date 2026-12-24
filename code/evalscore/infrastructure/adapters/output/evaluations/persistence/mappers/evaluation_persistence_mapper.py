@@ -2,9 +2,7 @@ from collections.abc import Mapping
 from typing import TypedDict
 
 from evalscore.domain.model.evaluations.evaluation import (
-    DeepEvalMetricKind,
     Evaluation,
-    EvaluatorConfiguration,
     TargetConfiguration,
     TargetKind,
 )
@@ -13,6 +11,12 @@ from evalscore.domain.model.evaluations.evaluation_case import (
     EvaluationCase,
     EvaluationCaseKind,
     TrajectoryStepExpectation,
+)
+from evalscore.domain.model.evaluations.metric_catalog import MetricKind
+from evalscore.domain.model.evaluations.scorecard import (
+    JudgeConfiguration,
+    MetricSpec,
+    Scorecard,
 )
 from evalscore.infrastructure.adapters.output.commons.persistence.trajectory_mapper import (
     step_expectation_from_payload,
@@ -49,7 +53,7 @@ def evaluation_to_payload(evaluation: Evaluation) -> dict[str, object]:
         "name": evaluation.name,
         "description": evaluation.description,
         "target": target_to_payload(evaluation.target),
-        "evaluator": evaluator_to_payload(evaluation.evaluator),
+        "scorecard": scorecard_to_payload(evaluation.scorecard),
         "repetitions": evaluation.repetitions,
         "concurrency": evaluation.concurrency,
         "created_at": evaluation.created_at.isoformat(),
@@ -80,14 +84,21 @@ def target_to_payload(target: TargetConfiguration) -> dict[str, object]:
     return {"kind": target.kind.value, "profile": target.profile, "model": target.model}
 
 
-def evaluator_to_payload(evaluator: EvaluatorConfiguration) -> dict[str, object]:
-    """Serialize evaluator configuration."""
+def scorecard_to_payload(scorecard: Scorecard) -> dict[str, object]:
+    """Serialize the scorecard: its optional judge and its ordered metrics."""
+    judge = scorecard.judge
     return {
-        "profile": evaluator.profile,
-        "model": evaluator.model,
-        "threshold": evaluator.threshold,
-        "criteria": evaluator.criteria,
-        "metric": evaluator.metric,
+        "judge": {"profile": judge.profile, "model": judge.model} if judge is not None else None,
+        "metrics": [
+            {
+                "id": metric.identifier,
+                "kind": metric.kind.value,
+                "threshold": metric.threshold,
+                "weight": metric.weight,
+                "params": dict(metric.params),
+            }
+            for metric in scorecard.metrics
+        ],
     }
 
 
@@ -98,7 +109,7 @@ def evaluation_to_record(evaluation: Evaluation) -> EvaluationRecord:
         name=evaluation.name,
         description=evaluation.description,
         target=target_to_payload(evaluation.target),
-        evaluator=evaluator_to_payload(evaluation.evaluator),
+        scorecard=scorecard_to_payload(evaluation.scorecard),
         repetitions=evaluation.repetitions,
         concurrency=evaluation.concurrency,
         created_at=evaluation.created_at,
@@ -131,7 +142,7 @@ def evaluation_from_record(record: EvaluationRecord) -> Evaluation:
         name=record.name,
         description=record.description,
         target=target_from_payload(record.target),
-        evaluator=evaluator_from_payload(record.evaluator),
+        scorecard=scorecard_from_payload(record.scorecard),
         repetitions=record.repetitions,
         concurrency=record.concurrency,
         created_at=record.created_at,
@@ -149,7 +160,7 @@ def evaluation_from_payload(payload: Mapping[str, object]) -> Evaluation:
         name=_as_string(payload, "name"),
         description=_as_optional_string(payload, "description"),
         target=target_from_payload(_as_mapping(payload, "target")),
-        evaluator=evaluator_from_payload(_as_mapping(payload, "evaluator")),
+        scorecard=scorecard_from_payload(_as_mapping(payload, "scorecard")),
         repetitions=_as_integer(payload, "repetitions"),
         concurrency=_as_integer(payload, "concurrency"),
         created_at=datetime.fromisoformat(_as_string(payload, "created_at")),
@@ -211,18 +222,39 @@ def target_from_payload(payload: Mapping[str, object]) -> TargetConfiguration:
     )
 
 
-def evaluator_from_payload(payload: Mapping[str, object]) -> EvaluatorConfiguration:
-    """Deserialize evaluator configuration from JSON data."""
-    threshold = payload.get("threshold")
-    if not isinstance(threshold, (float, int)):
-        raise ValueError("evaluator threshold must be numeric")
-    return EvaluatorConfiguration(
-        profile=_as_string(payload, "profile"),
-        model=_as_string(payload, "model"),
-        threshold=float(threshold),
-        criteria=_as_optional_string(payload, "criteria"),
-        metric=DeepEvalMetricKind(_as_string(payload, "metric")),
+def scorecard_from_payload(payload: Mapping[str, object]) -> Scorecard:
+    """Deserialize a scorecard from JSON data."""
+    judge = _as_optional_mapping(payload, "judge")
+    return Scorecard(
+        judge=(
+            JudgeConfiguration(
+                profile=_as_string(judge, "profile"), model=_as_string(judge, "model")
+            )
+            if judge is not None
+            else None
+        ),
+        metrics=tuple(
+            _metric_from_payload(_as_mapping_value(metric, "metric"))
+            for metric in _as_list(payload, "metrics")
+        ),
     )
+
+
+def _metric_from_payload(payload: Mapping[str, object]) -> MetricSpec:
+    return MetricSpec(
+        identifier=_as_string(payload, "id"),
+        kind=MetricKind(_as_string(payload, "kind")),
+        threshold=_as_number(payload, "threshold"),
+        weight=_as_number(payload, "weight"),
+        params=dict(_as_mapping(payload, "params")),
+    )
+
+
+def _as_number(payload: Mapping[str, object], key: str) -> float:
+    value = payload.get(key)
+    if isinstance(value, bool) or not isinstance(value, (float, int)):
+        raise ValueError(f"{key} must be numeric")
+    return float(value)
 
 
 def trajectory_to_payload(evaluation_case: EvaluationCase) -> dict[str, object] | None:

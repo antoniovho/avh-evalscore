@@ -20,17 +20,19 @@ class ProviderAvailabilityAdapter(EvaluationAvailabilityPort):
         self._catalog = catalog
 
     async def check(self, evaluation: Evaluation) -> EvaluationAvailability:
-        """Check the judge and, for model-backed targets, the target model."""
-        evaluator = evaluation.evaluator
-        checks = [
-            _availability(
-                "judge",
-                evaluator.profile,
-                evaluator.model,
-                await self._catalog.judge_models(evaluator.profile),
-                f"judge profile '{evaluator.profile}' is not configured",
+        """Check the scorecard judge, when configured, and any target model."""
+        judge = evaluation.scorecard.judge
+        checks = []
+        if judge is not None:
+            checks.append(
+                _availability(
+                    "judge",
+                    judge.profile,
+                    judge.model,
+                    await self._catalog.judge_models(judge.profile),
+                    f"judge profile '{judge.profile}' is not configured",
+                )
             )
-        ]
         target = evaluation.target
         if target.kind is not TargetKind.HTTP and target.model is not None:
             checks.append(

@@ -89,7 +89,7 @@ class TestPostgresEvaluationRunRepository:
         assert "FOR UPDATE SKIP LOCKED" in str(statement.compile(dialect=postgresql.dialect()))
         session.flush.assert_awaited_once()
 
-    async def test_when_new_result_is_saved_expect_both_traces_persisted(
+    async def test_when_new_result_is_saved_expect_trace_and_metric_scores_persisted(
         self, database, session
     ) -> None:
         result = a_result()
@@ -100,7 +100,8 @@ class TestPostgresEvaluationRunRepository:
         assert isinstance(record, EvaluationResultRecord)
         assert saved == result
         assert record.trace["steps"][0]["name"] == "get_order"
-        assert record.judge_trace["steps"][0]["metadata"] == {"role": "judge"}
+        assert record.metric_scores[0]["id"] == "accuracy"
+        assert record.metric_scores[0]["judge_trace"]["steps"][0]["metadata"] == {"role": "judge"}
         session.commit.assert_awaited_once()
 
     async def test_when_result_is_saved_again_expect_original_immutable_result(

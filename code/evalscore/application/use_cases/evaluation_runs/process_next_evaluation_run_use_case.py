@@ -245,6 +245,7 @@ class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
             run_id=evaluation_run.identifier,
             case_id=evaluation_case.identifier,
             attempt=attempt,
+            scorecard=evaluation_run.snapshot.scorecard,
             error_code=error_code,
             error=error,
             created_at=self._clock.now(),

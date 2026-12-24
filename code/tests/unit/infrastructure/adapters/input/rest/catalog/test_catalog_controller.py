@@ -63,7 +63,11 @@ class TestCatalogController:
         metric = response.to_dict()["data"][0]
         assert metric["kind"] == "G_EVAL"
         assert metric["family"] == "RESPONSE"
-        assert metric["requiresCriteria"] is True
+        assert metric["requiresJudge"] is True
+        assert metric["parameters"][0]["name"] == "criteria"
+        assert {"caseKind": "SINGLE_TURN", "requiredFields": ["input"]} in metric[
+            "caseRequirements"
+        ]
         assert len(response.data) == len(METRIC_CATALOG)
 
     async def test_when_judge_profiles_are_listed_expect_name_and_provider(self, ports) -> None:

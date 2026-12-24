@@ -2,8 +2,8 @@
 
 from typing import ClassVar, Dict, List, Tuple  # noqa: F401
 
-from pydantic import Field
-from typing import Optional
+from pydantic import Field, StrictBytes, StrictStr
+from typing import Optional, Tuple, Union
 from typing_extensions import Annotated
 from uuid import UUID
 from avh_evalscore_server.models.create_evaluation_case_request import CreateEvaluationCaseRequest
@@ -11,6 +11,9 @@ from avh_evalscore_server.models.create_evaluation_request import CreateEvaluati
 from avh_evalscore_server.models.error_details import ErrorDetails
 from avh_evalscore_server.models.evaluation import Evaluation
 from avh_evalscore_server.models.evaluation_case import EvaluationCase
+from avh_evalscore_server.models.evaluation_case_import_limit_problem import EvaluationCaseImportLimitProblem
+from avh_evalscore_server.models.evaluation_case_import_problem import EvaluationCaseImportProblem
+from avh_evalscore_server.models.evaluation_case_import_response import EvaluationCaseImportResponse
 from avh_evalscore_server.models.evaluation_case_kind import EvaluationCaseKind
 from avh_evalscore_server.models.evaluation_case_list_response import EvaluationCaseListResponse
 from avh_evalscore_server.models.evaluation_case_sort_by import EvaluationCaseSortBy
@@ -84,6 +87,23 @@ class BaseEvaluationsApi:
         create_evaluation_case_request: CreateEvaluationCaseRequest,
     ) -> EvaluationCase:
         """Adds a single-turn, multi-turn, or trajectory case to an evaluation definition."""
+        ...
+
+
+    async def import_evaluation_cases(
+        self,
+        evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")],
+        body: bytes,
+    ) -> EvaluationCaseImportResponse:
+        """Atomically appends cases from a JSON Lines document. The document may be at most 5 MiB and contain at most 1,000 records. Each non-empty line must be one case object accepted by the evaluation case create schema. If any record is invalid, no cases are added and the response identifies invalid line numbers."""
+        ...
+
+
+    async def export_evaluation_cases(
+        self,
+        evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")],
+    ) -> bytes:
+        """Returns all cases belonging to the evaluation as a JSON Lines document, with one create-request-shaped case object per line and no pagination. Server-generated id and timestamp fields are omitted, so the exported records can be imported again; a re-import creates new case identifiers. Exports of more than 1,000 cases or 5 MiB must be split into several documents to respect the import limits."""
         ...
 
 

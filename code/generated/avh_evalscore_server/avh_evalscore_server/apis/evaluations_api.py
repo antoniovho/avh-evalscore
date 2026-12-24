@@ -23,8 +23,8 @@ from fastapi import (  # noqa: F401
     status,
 )
 from avh_evalscore_server.models.extra_models import TokenModel  # noqa: F401
-from pydantic import Field
-from typing import Optional
+from pydantic import Field, StrictBytes, StrictStr
+from typing import Optional, Tuple, Union
 from typing_extensions import Annotated
 from uuid import UUID
 from avh_evalscore_server.models.create_evaluation_case_request import CreateEvaluationCaseRequest
@@ -32,6 +32,9 @@ from avh_evalscore_server.models.create_evaluation_request import CreateEvaluati
 from avh_evalscore_server.models.error_details import ErrorDetails
 from avh_evalscore_server.models.evaluation import Evaluation
 from avh_evalscore_server.models.evaluation_case import EvaluationCase
+from avh_evalscore_server.models.evaluation_case_import_limit_problem import EvaluationCaseImportLimitProblem
+from avh_evalscore_server.models.evaluation_case_import_problem import EvaluationCaseImportProblem
+from avh_evalscore_server.models.evaluation_case_import_response import EvaluationCaseImportResponse
 from avh_evalscore_server.models.evaluation_case_kind import EvaluationCaseKind
 from avh_evalscore_server.models.evaluation_case_list_response import EvaluationCaseListResponse
 from avh_evalscore_server.models.evaluation_case_sort_by import EvaluationCaseSortBy
@@ -313,6 +316,119 @@ async def create_evaluation_case(
     if not BaseEvaluationsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseEvaluationsApi.subclasses[0]().create_evaluation_case(evaluationId, create_evaluation_case_request)
+
+@router.post(
+    "/v1/evaluations/{evaluationId}/cases:import",
+    responses={
+        200: {
+            "description": "All cases were imported atomically.",
+            "model": EvaluationCaseImportResponse,
+        },
+        400: {
+            "description": "The JSONL document is malformed. No cases were added.",
+            "model": EvaluationCaseImportProblem,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        413: {
+            "description": "The JSONL document exceeds 5 MiB or contains more than 1,000 records. For a record-count violation, detail identifies the first excess line (line 1,001).",
+            "model": EvaluationCaseImportLimitProblem,
+        },
+        415: {
+            "description": "The request Content-Type is not application/x-ndjson.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "One or more case records violate the case schema. No cases were added.",
+            "model": EvaluationCaseImportProblem,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
+    },
+    response_model_by_alias=True,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/x-ndjson": {"schema": {"type": "string", "format": "binary"}}
+            },
+        },
+    },
+    status_code=200,
+    tags=["Evaluations"],
+    summary="Import evaluation cases",
+)
+async def import_evaluation_cases(
+    _request: Request,
+    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
+    token_bearerAuth: TokenModel = Security(
+        get_token_bearerAuth
+    ),
+) -> EvaluationCaseImportResponse:
+    """Atomically appends cases from a JSON Lines document. The document may be at most 5 MiB and contain at most 1,000 records. Each non-empty line must be one case object accepted by the evaluation case create schema. If any record is invalid, no cases are added and the response identifies invalid line numbers."""
+    
+    _content_type = _request.headers.get("content-type", "").partition(";")[0].strip().lower()
+    if _content_type not in {
+        "application/x-ndjson".lower()
+    }:
+        raise HTTPException(status_code=415, detail="Unsupported media type")
+    
+    if not BaseEvaluationsApi.subclasses:
+        raise HTTPException(status_code=500, detail="Not implemented")
+    return await BaseEvaluationsApi.subclasses[0]().import_evaluation_cases(evaluationId, await _request.body())
+
+@router.get(
+    "/v1/evaluations/{evaluationId}/cases:export",
+    responses={
+        200: {
+            "description": "Evaluation cases in JSON Lines format.",
+            "content": {
+                "application/x-ndjson": {"schema": {"type": "string", "format": "binary"}}
+                
+            },
+            
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
+    },
+    response_class=Response,
+    response_model=None,
+    status_code=200,
+    tags=["Evaluations"],
+    summary="Export evaluation cases",
+)
+async def export_evaluation_cases(
+    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
+    token_bearerAuth: TokenModel = Security(
+        get_token_bearerAuth
+    ),
+) -> Response:
+    """Returns all cases belonging to the evaluation as a JSON Lines document, with one create-request-shaped case object per line and no pagination. Server-generated id and timestamp fields are omitted, so the exported records can be imported again; a re-import creates new case identifiers. Exports of more than 1,000 cases or 5 MiB must be split into several documents to respect the import limits."""
+    
+    if not BaseEvaluationsApi.subclasses:
+        raise HTTPException(status_code=500, detail="Not implemented")
+    return Response(
+        content=await BaseEvaluationsApi.subclasses[0]().export_evaluation_cases(evaluationId),
+        media_type="application/x-ndjson",
+    )
 
 @router.get(
     "/v1/evaluations/{evaluationId}/cases/{caseId}",

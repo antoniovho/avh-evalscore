@@ -24,8 +24,25 @@ class CatalogRestMapper:
                         "name": metric.name,
                         "family": metric.family.value,
                         "description": metric.description,
-                        "requiresCriteria": metric.requires_criteria,
-                        "requiresExpectedOutput": metric.requires_expected_output,
+                        "requiresJudge": metric.requires_judge,
+                        "caseRequirements": [
+                            {
+                                "caseKind": requirement.case_kind.value,
+                                "requiredFields": [
+                                    field.value for field in requirement.required_fields
+                                ],
+                            }
+                            for requirement in metric.case_requirements
+                        ],
+                        "parameters": [
+                            {
+                                "name": parameter.name,
+                                "type": parameter.type.value,
+                                "isRequired": parameter.is_required,
+                                "description": parameter.description,
+                            }
+                            for parameter in metric.parameters
+                        ],
                     }
                     for metric in metrics
                 ]

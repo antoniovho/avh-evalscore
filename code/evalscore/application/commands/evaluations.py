@@ -1,15 +1,13 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from evalscore.domain.model.evaluations.evaluation import (
-    EvaluatorConfiguration,
-    TargetConfiguration,
-)
+from evalscore.domain.model.evaluations.evaluation import TargetConfiguration
 from evalscore.domain.model.evaluations.evaluation_case import (
     ConversationMessage,
     EvaluationCaseKind,
     TrajectoryStepExpectation,
 )
+from evalscore.domain.model.evaluations.scorecard import Scorecard
 
 
 @dataclass(frozen=True)
@@ -19,7 +17,7 @@ class CreateEvaluationCommand:
     name: str
     description: str | None
     target: TargetConfiguration
-    evaluator: EvaluatorConfiguration
+    scorecard: Scorecard
     repetitions: int = 1
     concurrency: int = 1
 
@@ -45,7 +43,7 @@ class UpdateEvaluationCommand:
     name: str
     description: str | None
     target: TargetConfiguration
-    evaluator: EvaluatorConfiguration
+    scorecard: Scorecard
     repetitions: int
     concurrency: int
 

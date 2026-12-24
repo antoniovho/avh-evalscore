@@ -65,11 +65,17 @@ def main() -> None:
             "name": "Demo · customer support",
             "description": "Local demo: LiteLLM proxy target judged by an Ollama model.",
             "target": {"kind": "LITELLM", "profile": "local-gateway", "model": "local-model"},
-            "evaluator": {
-                "profile": "local-judge",
-                "model": DEMO_MODEL,
-                "metric": "ANSWER_RELEVANCY",
-                "threshold": 0.5,
+            "scorecard": {
+                "judge": {"profile": "local-judge", "model": DEMO_MODEL},
+                "metrics": [
+                    {
+                        "id": "answer-relevancy",
+                        "kind": "ANSWER_RELEVANCY",
+                        "threshold": 0.5,
+                        "weight": 1,
+                        "params": {},
+                    }
+                ],
             },
             "repetitions": 1,
             "concurrency": 1,
@@ -103,7 +109,9 @@ def main() -> None:
             f"/v1/evaluation-runs/{run['id']}/results/{result['id']}/trace",
         )
         target_traced = has_model_step(trace.get("trace"))
-        judge_traced = has_model_step(trace.get("judgeTrace"))
+        judge_traced = any(
+            has_model_step(metric.get("trace")) for metric in trace.get("metricTraces", [])
+        )
         error_message = f" error={result['errorMessage']}" if result.get("errorMessage") else ""
         print(
             f"- {result['status']:<7} score={result['score']} "

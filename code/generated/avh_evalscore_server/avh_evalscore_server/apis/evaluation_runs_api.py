@@ -297,11 +297,11 @@ async def list_evaluation_run_results(
     limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")] = Query(20, description="Maximum records to return.", alias="limit", ge=1, le=100),
     order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")] = Query('DESC', description="Direction applied to the selected sort field.", alias="order"),
     sort_by: Annotated[Optional[EvaluationResultSortBy], Field(description="Field used to order evaluation results.")] = Query('CREATED_AT', description="Field used to order evaluation results.", alias="sortBy"),
-    passed: Annotated[Optional[bool], Field(description="Return only passing or failing result attempts.")] = Query(None, description="Return only passing or failing result attempts.", alias="passed"),
+    passed: Annotated[Optional[bool], Field(description="Return attempts where all metrics and trajectory constraints passed or failed.")] = Query(None, description="Return attempts where all metrics and trajectory constraints passed or failed.", alias="passed"),
     status: Annotated[Optional[EvaluationResultStatus], Field(description="Return only result attempts with this outcome.")] = Query(None, description="Return only result attempts with this outcome.", alias="status"),
     case_id: Annotated[Optional[Annotated[UUID, Field(strict=True)]], Field(description="Return only result attempts for this evaluation case.")] = Query(None, description="Return only result attempts for this evaluation case.", alias="caseId"),
-    min_score: Annotated[Optional[Annotated[float, Field(le=1, ge=0)]], Field(description="Inclusive lower score bound.")] = Query(None, description="Inclusive lower score bound.", alias="minScore"),
-    max_score: Annotated[Optional[Annotated[float, Field(le=1, ge=0)]], Field(description="Inclusive upper score bound.")] = Query(None, description="Inclusive upper score bound.", alias="maxScore"),
+    min_score: Annotated[Optional[Annotated[float, Field(le=1, ge=0)]], Field(description="Inclusive lower bound for the informational weighted aggregate score.")] = Query(None, description="Inclusive lower bound for the informational weighted aggregate score.", alias="minScore"),
+    max_score: Annotated[Optional[Annotated[float, Field(le=1, ge=0)]], Field(description="Inclusive upper bound for the informational weighted aggregate score.")] = Query(None, description="Inclusive upper bound for the informational weighted aggregate score.", alias="maxScore"),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -348,7 +348,7 @@ async def get_evaluation_run_result_trace(
         get_token_bearerAuth
     ),
 ) -> EvaluationResultTrace:
-    """Returns the complete persisted output, target trace, and judge trace of one result attempt. Listings only return previews of this content."""
+    """Returns the complete persisted output, target trace, and judge traces produced for each metric of one result attempt. Listings only return previews of this content."""
     
     if not BaseEvaluationRunsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")

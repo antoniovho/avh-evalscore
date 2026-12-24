@@ -13,6 +13,7 @@ from avh_evalscore_server.models.evaluation_case_sort_by import (
     EvaluationCaseSortBy as ApiEvaluationCaseSortBy,
 )
 from avh_evalscore_server.models.evaluation_sort_by import EvaluationSortBy as ApiEvaluationSortBy
+from avh_evalscore_server.models.scorecard import Scorecard as ApiScorecard
 from avh_evalscore_server.models.sort_order import SortOrder as ApiSortOrder
 from avh_evalscore_server.models.target_kind import TargetKind as ApiTargetKind
 from avh_evalscore_server.models.update_evaluation_request import UpdateEvaluationRequest
@@ -26,17 +27,23 @@ from evalscore.application.queries.evaluations import (
 )
 from evalscore.application.queries.pagination import SortOrder
 from evalscore.domain.model.evaluations.evaluation import (
-    DeepEvalMetricKind,
     TargetConfiguration,
     TargetKind,
 )
 from evalscore.domain.model.evaluations.evaluation_case import EvaluationCase, EvaluationCaseKind
+from evalscore.domain.model.evaluations.metric_catalog import MetricKind
+from evalscore.domain.model.evaluations.scorecard import MetricSpec, Scorecard
 from evalscore.domain.model.exceptions.validation_error import ValidationError
 from evalscore.domain.model.traces.evaluation_trace import TraceStepKind
 from evalscore.infrastructure.adapters.input.rest.evaluations.evaluation_mapper import (
     EvaluationRestMapper,
 )
-from tests.mothers.evaluations import an_evaluation
+from tests.mothers.evaluations import (
+    a_deterministic_metric,
+    a_judged_metric,
+    a_scorecard,
+    an_evaluation,
+)
 
 EVALUATION_ID = UUID("00000000-0000-0000-0000-000000000001")
 CASE_ID = UUID("00000000-0000-0000-0000-000000000002")
@@ -114,7 +121,7 @@ class TestEvaluationRestMapper:
             if isinstance(value, Enum):
                 assert getattr(query, field) is getattr(expected, field)
 
-    @pytest.mark.parametrize("field", ["name", "target", "evaluator", "repetitions", "concurrency"])
+    @pytest.mark.parametrize("field", ["name", "target", "scorecard", "repetitions", "concurrency"])
     def test_when_patch_explicitly_nulls_required_field_expect_validation_error(
         self, field: str
     ) -> None:
@@ -126,63 +133,81 @@ class TestEvaluationRestMapper:
         "kind", [TargetKind.LITELLM, TargetKind.AILLM_RUNTIME], ids=["litellm", "aillm-runtime"]
     )
     @pytest.mark.parametrize(
-        "metric",
+        "scorecard",
         [
-            DeepEvalMetricKind.G_EVAL,
-            DeepEvalMetricKind.ANSWER_RELEVANCY,
-            DeepEvalMetricKind.TOXICITY,
+            a_scorecard(),
+            a_scorecard(a_judged_metric(), replace(a_deterministic_metric(), weight=2.5)),
+            a_scorecard(
+                MetricSpec(
+                    identifier="order-id",
+                    kind=MetricKind.PATTERN_MATCH,
+                    threshold=1.0,
+                    weight=1.0,
+                    params={"pattern": "ORD-\\d+", "ignoreCase": True},
+                )
+            ),
         ],
-        ids=["g-eval", "answer-relevancy", "toxicity"],
+        ids=["judged", "mixed", "without-judge"],
     )
     def test_when_model_target_is_mapped_expect_contract_round_trip(
-        self, kind: TargetKind, metric: DeepEvalMetricKind
+        self, kind: TargetKind, scorecard: Scorecard
     ) -> None:
-        original = replace(an_evaluation(), description="Customer order response quality")
         evaluation = replace(
-            original,
+            an_evaluation(),
+            description="Customer order response quality",
             target=TargetConfiguration(kind=kind, profile="runtime", model="openai/gpt-4.1-mini"),
-            evaluator=replace(
-                original.evaluator,
-                metric=metric,
-                criteria="The answer must be accurate."
-                if metric is DeepEvalMetricKind.G_EVAL
-                else None,
-            ),
+            scorecard=scorecard,
         )
+
         payload = EvaluationRestMapper.to_evaluation(evaluation).to_dict()
         command = EvaluationRestMapper.to_create_evaluation_command(
             CreateEvaluationRequest.from_dict(payload)
         )
-        assert payload["target"]["model"] == evaluation.target.model
+
         assert command == CreateEvaluationCommand(
             name=evaluation.name,
             description=evaluation.description,
             target=evaluation.target,
-            evaluator=evaluation.evaluator,
+            scorecard=scorecard,
             repetitions=evaluation.repetitions,
             concurrency=evaluation.concurrency,
         )
-        assert payload == {
-            "id": evaluation.identifier,
-            "name": evaluation.name,
-            "description": evaluation.description,
-            "target": {
-                "kind": kind.value,
-                "profile": evaluation.target.profile,
-                "model": evaluation.target.model,
-            },
-            "evaluator": {
-                "profile": evaluation.evaluator.profile,
-                "model": evaluation.evaluator.model,
-                "metric": metric.value,
-                "criteria": evaluation.evaluator.criteria,
-                "threshold": evaluation.evaluator.threshold,
-            },
-            "repetitions": evaluation.repetitions,
-            "concurrency": evaluation.concurrency,
-            "createdAt": evaluation.created_at,
-            "updatedAt": evaluation.updated_at,
+        assert payload["target"] == {
+            "kind": kind.value,
+            "profile": evaluation.target.profile,
+            "model": evaluation.target.model,
         }
+        assert payload["scorecard"]["metrics"] == [
+            {
+                "id": metric.identifier,
+                "kind": metric.kind.value,
+                "threshold": metric.threshold,
+                "weight": metric.weight,
+                "params": dict(metric.params),
+            }
+            for metric in scorecard.metrics
+        ]
+        assert ("judge" in payload["scorecard"]) is (scorecard.judge is not None)
+
+    def test_when_scorecard_needs_missing_judge_expect_validation_error(self) -> None:
+        request = UpdateEvaluationRequest(
+            scorecard=ApiScorecard.from_dict(
+                {
+                    "metrics": [
+                        {
+                            "id": "accuracy",
+                            "kind": "G_EVAL",
+                            "threshold": 0.8,
+                            "weight": 1,
+                            "params": {"criteria": "Be accurate."},
+                        }
+                    ]
+                }
+            )
+        )
+
+        with pytest.raises(ValidationError, match="a judge is required by scorecard metrics"):
+            EvaluationRestMapper.to_update_evaluation_command(an_evaluation(), request)
 
     def test_when_trajectory_is_direct_object_expect_create_and_read_round_trip(self) -> None:
         request = CreateEvaluationCaseRequest.from_dict(

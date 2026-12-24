@@ -116,7 +116,7 @@ def _apply_evaluation(target: EvaluationRecord, source: EvaluationRecord) -> Non
     target.name = source.name
     target.description = source.description
     target.target = source.target
-    target.evaluator = source.evaluator
+    target.scorecard = source.scorecard
     target.repetitions = source.repetitions
     target.concurrency = source.concurrency
     target.updated_at = source.updated_at

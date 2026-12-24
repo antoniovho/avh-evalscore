@@ -81,6 +81,18 @@ class UsageTotals:
     cached_tokens: int = 0
     cost_usd: float | None = None
 
+    def plus(self, other: "UsageTotals") -> "UsageTotals":
+        """Add two totals; the cost stays unknown only when neither reports one."""
+        costs = [cost for cost in (self.cost_usd, other.cost_usd) if cost is not None]
+        return UsageTotals(
+            model_calls=self.model_calls + other.model_calls,
+            prompt_tokens=self.prompt_tokens + other.prompt_tokens,
+            completion_tokens=self.completion_tokens + other.completion_tokens,
+            total_tokens=self.total_tokens + other.total_tokens,
+            cached_tokens=self.cached_tokens + other.cached_tokens,
+            cost_usd=sum(costs) if costs else None,
+        )
+
 
 @dataclass(frozen=True)
 class TraceStep:

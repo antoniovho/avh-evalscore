@@ -4,6 +4,7 @@ import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import Connection, inspect, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from evalscore.infrastructure.adapters.output.commons.persistence.postgres.base import (
@@ -76,3 +77,140 @@ async def test_when_downgraded_to_base_expect_application_tables_removed(connect
     await connection.commit()
 
     assert await connection.run_sync(_tables) == {"alembic_version"}
+
+
+_EVALUATION_ID = "00000000-0000-0000-0000-000000000001"
+_CASE_ID = "00000000-0000-0000-0000-000000000002"
+_RUN_ID = "00000000-0000-0000-0000-000000000003"
+_RESULT_ID = "00000000-0000-0000-0000-000000000004"
+_EVALUATOR = (
+    '{"profile": "judge", "model": "openai/gpt-4.1-mini", "metric": "G_EVAL",'
+    ' "criteria": "Be accurate.", "threshold": 0.8}'
+)
+_JUDGE_TRACE = '{"steps": [{"kind": "MODEL", "name": "judge"}]}'
+
+
+async def _insert_phase_one_rows(connection) -> None:
+    await connection.execute(
+        text(
+            f"""
+            INSERT INTO {DATABASE_SCHEMA}.evaluations
+                (id, name, target, evaluator, repetitions, concurrency)
+            VALUES (:id, 'Legacy', '{{"kind": "HTTP", "profile": "runtime"}}',
+                CAST(:evaluator AS jsonb), 1, 1)
+            """
+        ),
+        {"id": _EVALUATION_ID, "evaluator": _EVALUATOR},
+    )
+    await connection.execute(
+        text(
+            f"""
+            INSERT INTO {DATABASE_SCHEMA}.evaluation_cases (id, evaluation_id, kind, input)
+            VALUES (:id, :evaluation_id, 'SINGLE_TURN', 'Where is my order?')
+            """
+        ),
+        {"id": _CASE_ID, "evaluation_id": _EVALUATION_ID},
+    )
+    await connection.execute(
+        text(
+            f"""
+            INSERT INTO {DATABASE_SCHEMA}.evaluation_runs (id, evaluation_id, snapshot, status)
+            VALUES (:id, :evaluation_id,
+                jsonb_build_object('evaluation', jsonb_build_object(
+                    'name', 'Legacy', 'evaluator', CAST(:evaluator AS jsonb)
+                ), 'cases', '[]'::jsonb),
+                'COMPLETED')
+            """
+        ),
+        {"id": _RUN_ID, "evaluation_id": _EVALUATION_ID, "evaluator": _EVALUATOR},
+    )
+    await connection.execute(
+        text(
+            f"""
+            INSERT INTO {DATABASE_SCHEMA}.evaluation_results
+                (id, run_id, case_id, attempt, status, score, passed, reasoning, judge_trace)
+            VALUES (:id, :run_id, :case_id, 1, 'PASSED', 0.9, true, 'Accurate.',
+                CAST(:trace AS jsonb))
+            """
+        ),
+        {"id": _RESULT_ID, "run_id": _RUN_ID, "case_id": _CASE_ID, "trace": _JUDGE_TRACE},
+    )
+
+
+async def test_when_phase_one_data_is_migrated_expect_single_metric_scorecard(
+    connection,
+) -> None:
+    await connection.run_sync(run_alembic, "upgrade", "0001")
+    await _insert_phase_one_rows(connection)
+    await connection.commit()
+
+    await connection.run_sync(run_alembic, "upgrade", "0002")
+    await connection.commit()
+
+    scorecard = (
+        await connection.execute(text(f"SELECT scorecard FROM {DATABASE_SCHEMA}.evaluations"))
+    ).scalar_one()
+    expected_scorecard = {
+        "judge": {"profile": "judge", "model": "openai/gpt-4.1-mini"},
+        "metrics": [
+            {
+                "id": "g-eval",
+                "kind": "G_EVAL",
+                "threshold": 0.8,
+                "weight": 1,
+                "params": {"criteria": "Be accurate."},
+            }
+        ],
+    }
+    assert scorecard == expected_scorecard
+    snapshot = (
+        await connection.execute(text(f"SELECT snapshot FROM {DATABASE_SCHEMA}.evaluation_runs"))
+    ).scalar_one()
+    assert snapshot["evaluation"] == {"name": "Legacy", "scorecard": expected_scorecard}
+    metric_scores = (
+        await connection.execute(
+            text(f"SELECT metric_scores FROM {DATABASE_SCHEMA}.evaluation_results")
+        )
+    ).scalar_one()
+    assert metric_scores == [
+        {
+            "id": "g-eval",
+            "kind": "G_EVAL",
+            "score": 0.9,
+            "passed": True,
+            "reasoning": "Accurate.",
+            "judge_trace": {"steps": [{"kind": "MODEL", "name": "judge"}]},
+            "error_code": None,
+            "error_message": None,
+        }
+    ]
+
+    await connection.run_sync(run_alembic, "downgrade", "0001")
+    await connection.commit()
+
+    evaluator = (
+        await connection.execute(text(f"SELECT evaluator FROM {DATABASE_SCHEMA}.evaluations"))
+    ).scalar_one()
+    assert evaluator["metric"] == "G_EVAL"
+    assert evaluator["criteria"] == "Be accurate."
+    judge_trace = (
+        await connection.execute(
+            text(f"SELECT judge_trace FROM {DATABASE_SCHEMA}.evaluation_results")
+        )
+    ).scalar_one()
+    assert judge_trace == {"steps": [{"kind": "MODEL", "name": "judge"}]}
+
+
+async def test_when_scorecard_has_no_judge_expect_downgrade_rejected(connection) -> None:
+    await connection.run_sync(run_alembic, "upgrade", "0001")
+    await _insert_phase_one_rows(connection)
+    await connection.commit()
+    await connection.run_sync(run_alembic, "upgrade", "0002")
+    await connection.execute(
+        text(f"UPDATE {DATABASE_SCHEMA}.evaluations SET scorecard = scorecard - 'judge'")
+    )
+    await connection.commit()
+
+    with pytest.raises(DBAPIError, match="cannot be downgraded"):
+        await connection.run_sync(run_alembic, "downgrade", "0001")
+    await connection.rollback()

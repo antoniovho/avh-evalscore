@@ -22,7 +22,7 @@ class BaseCatalogApi:
     async def list_catalog_metrics(
         self,
     ) -> MetricCatalog:
-        """Returns every metric an evaluator can apply, with its family, description and authoring requirements."""
+        """Returns each supported metric with its family, case kinds, required case fields, configuration parameters and judge requirements."""
         ...
 
 

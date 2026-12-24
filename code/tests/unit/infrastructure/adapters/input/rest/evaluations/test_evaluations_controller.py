@@ -134,12 +134,17 @@ class TestEvaluationsController:
                     "profile": "target",
                     "model": "gemini-3.5-flash",
                 },
-                "evaluator": {
-                    "profile": "judge",
-                    "model": "openai/gpt-4.1-mini",
-                    "metric": "G_EVAL",
-                    "criteria": "The response is accurate.",
-                    "threshold": 0.8,
+                "scorecard": {
+                    "judge": {"profile": "judge", "model": "openai/gpt-4.1-mini"},
+                    "metrics": [
+                        {
+                            "id": "accuracy",
+                            "kind": "G_EVAL",
+                            "threshold": 0.8,
+                            "weight": 1,
+                            "params": {"criteria": "The response is accurate."},
+                        }
+                    ],
                 },
             }
         )
@@ -148,4 +153,5 @@ class TestEvaluationsController:
 
         command = create.execute.await_args.args[0]
         assert command.target.model == "gemini-3.5-flash"
+        assert command.scorecard.metrics[0].params == {"criteria": "The response is accurate."}
         assert response.to_dict()["id"] == EVALUATION_ID

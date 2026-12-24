@@ -83,11 +83,11 @@ class BaseEvaluationRunsApi:
         limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")],
         order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")],
         sort_by: Annotated[Optional[EvaluationResultSortBy], Field(description="Field used to order evaluation results.")],
-        passed: Annotated[Optional[bool], Field(description="Return only passing or failing result attempts.")],
+        passed: Annotated[Optional[bool], Field(description="Return attempts where all metrics and trajectory constraints passed or failed.")],
         status: Annotated[Optional[EvaluationResultStatus], Field(description="Return only result attempts with this outcome.")],
         case_id: Annotated[Optional[Annotated[UUID, Field(strict=True)]], Field(description="Return only result attempts for this evaluation case.")],
-        min_score: Annotated[Optional[Annotated[float, Field(le=1, ge=0)]], Field(description="Inclusive lower score bound.")],
-        max_score: Annotated[Optional[Annotated[float, Field(le=1, ge=0)]], Field(description="Inclusive upper score bound.")],
+        min_score: Annotated[Optional[Annotated[float, Field(le=1, ge=0)]], Field(description="Inclusive lower bound for the informational weighted aggregate score.")],
+        max_score: Annotated[Optional[Annotated[float, Field(le=1, ge=0)]], Field(description="Inclusive upper bound for the informational weighted aggregate score.")],
     ) -> EvaluationResultListResponse:
         """Returns a paginated list of result attempts produced by the requested run."""
         ...
@@ -98,7 +98,7 @@ class BaseEvaluationRunsApi:
         runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")],
         resultId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation result attempt.")],
     ) -> EvaluationResultTrace:
-        """Returns the complete persisted output, target trace, and judge trace of one result attempt. Listings only return previews of this content."""
+        """Returns the complete persisted output, target trace, and judge traces produced for each metric of one result attempt. Listings only return previews of this content."""
         ...
 
 

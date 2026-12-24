@@ -48,12 +48,11 @@ from evalscore.application.ports.input.evaluations.update_evaluation_port import
 )
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
 from evalscore.domain.model.evaluations.evaluation import (
-    DeepEvalMetricKind,
     Evaluation,
-    EvaluatorConfiguration,
     TargetConfiguration,
     TargetKind,
 )
+from tests.mothers.evaluations import a_scorecard
 
 NOW = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
 
@@ -118,13 +117,7 @@ def _evaluation() -> Evaluation:
             profile="target",
             model="gemini-3.5-flash",
         ),
-        evaluator=EvaluatorConfiguration(
-            profile="judge",
-            model="openai/gpt-4.1-mini",
-            metric=DeepEvalMetricKind.G_EVAL,
-            criteria="The response is accurate.",
-            threshold=0.8,
-        ),
+        scorecard=a_scorecard(),
         repetitions=1,
         concurrency=1,
         created_at=NOW,

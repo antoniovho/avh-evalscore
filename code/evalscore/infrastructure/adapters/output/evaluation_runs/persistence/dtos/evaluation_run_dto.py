@@ -109,7 +109,7 @@ class EvaluationResultRecord(Base):
     error_code: Mapped[str | None] = mapped_column(String(100))
     error_message: Mapped[str | None] = mapped_column(Text)
     trace: Mapped[dict[str, object] | None] = mapped_column(JSONB)
-    judge_trace: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    metric_scores: Mapped[list[dict[str, object]]] = mapped_column(JSONB, nullable=False)
     trajectory_check: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

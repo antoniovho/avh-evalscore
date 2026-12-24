@@ -168,16 +168,36 @@ class TestEvaluationRunRestMapper:
             if isinstance(value, Enum):
                 assert getattr(query, field) is getattr(expected, field)
 
-    def test_when_judge_trace_is_mapped_expect_prompt_response_and_metadata_preserved(self) -> None:
+    def test_when_metric_score_is_mapped_expect_judge_trace_and_verdict_preserved(self) -> None:
         result = a_result()
-        response = EvaluationRunRestMapper.to_evaluation_result(result)
-        assert response.judge_trace is not None
-        step = response.judge_trace.steps[0]
-        assert step.kind == "MODEL"
-        assert step.input == '{"prompt": "Judge the answer"}'
-        assert step.output == '{"score": 1}'
-        assert step.metadata == {"role": "judge"}
-        assert "judgeTrace" in response.to_dict()
+
+        response = EvaluationRunRestMapper.to_evaluation_result(result).to_dict()
+
+        metric = response["metricScores"][0]
+        assert {key: metric[key] for key in ("metricId", "kind", "status", "score", "passed")} == {
+            "metricId": "accuracy",
+            "kind": "G_EVAL",
+            "status": "PASSED",
+            "score": 1.0,
+            "passed": True,
+        }
+        step = metric["judgeTrace"]["steps"][0]
+        assert (step["kind"], step["input"], step["output"]) == (
+            "MODEL",
+            '{"prompt": "Judge the answer"}',
+            '{"score": 1}',
+        )
+        assert step["metadata"] == {"role": "judge"}
+
+    def test_when_errored_result_is_mapped_expect_every_metric_with_error_fields(self) -> None:
+        result = an_errored_result()
+
+        response = EvaluationRunRestMapper.to_evaluation_result(result).to_dict()
+
+        assert [
+            (metric["status"], metric["errorCode"], metric["score"])
+            for metric in response["metricScores"]
+        ] == [("ERROR", "EVALUATION_ENGINE_ERROR", None)]
 
     def test_when_errored_result_is_mapped_expect_status_error_and_null_verdict(self) -> None:
         result = an_errored_result()
@@ -236,7 +256,7 @@ class TestEvaluationRunRestMapper:
         assert response["outputTruncated"] is True
         assert len(step["input"]) == LISTING_PREVIEW_CHARS
         assert (step["output"], step["truncated"]) == ("short", True)
-        assert response["judgeTrace"]["steps"][0]["truncated"] is False
+        assert response["metricScores"][0]["judgeTrace"]["steps"][0]["truncated"] is False
 
     def test_when_listed_result_fits_preview_expect_content_unchanged(self) -> None:
         result = a_result()
@@ -256,7 +276,8 @@ class TestEvaluationRunRestMapper:
         assert response["output"] == "o" * 60_000
         assert response["outputTruncated"] is True
         assert response["trace"]["steps"][0]["input"] == '{"orderId": "ORD-123"}'
-        assert response["judgeTrace"]["steps"][0]["metadata"] == {"role": "judge"}
+        assert response["metricTraces"][0]["metricId"] == "accuracy"
+        assert response["metricTraces"][0]["trace"]["steps"][0]["metadata"] == {"role": "judge"}
 
     def test_when_result_trace_has_no_evidence_expect_only_output_fields(self) -> None:
         result = replace(an_errored_result(), output=None, trace=None)

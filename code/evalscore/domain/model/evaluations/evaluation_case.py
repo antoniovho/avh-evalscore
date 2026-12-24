@@ -17,6 +17,20 @@ class EvaluationCaseKind(StrEnum):
     TRAJECTORY = "TRAJECTORY"
 
 
+class EvaluationCaseField(StrEnum):
+    """Case fields a metric can require, named as in the public API."""
+
+    INPUT = "input"
+    MESSAGES = "messages"
+    EXPECTED_OUTPUT = "expectedOutput"
+    TRAJECTORY = "trajectory"
+    VARIABLES = "variables"
+    CONTEXT = "context"
+    RETRIEVAL_CONTEXT = "retrievalContext"
+    EXPECTED_TOOLS = "expectedTools"
+    TAGS = "tags"
+
+
 @dataclass(frozen=True)
 class ConversationMessage:
     """One message supplied to a multi-turn target."""
@@ -75,3 +89,13 @@ class EvaluationCase:
                 )
         elif self.expected_steps or self.forbidden_steps:
             raise ValidationError("only trajectory evaluation cases can define trajectory steps")
+
+    def has_field(self, field: EvaluationCaseField) -> bool:
+        """Return whether the case provides a non-empty value for ``field``."""
+        values: dict[EvaluationCaseField, object] = {
+            EvaluationCaseField.INPUT: self.input,
+            EvaluationCaseField.MESSAGES: self.messages,
+            EvaluationCaseField.EXPECTED_OUTPUT: self.expected_output,
+            EvaluationCaseField.TRAJECTORY: self.expected_steps or self.forbidden_steps,
+        }
+        return bool(values.get(field))
