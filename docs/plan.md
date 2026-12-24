@@ -12,7 +12,8 @@
 | Fase 1: catálogo, jueces por proveedor, trazas enriquecidas, health, CORS | ✅ mergeado · contrato 0.2.0 publicado | #29/#30, app-devtools#83/#84 |
 | Migraciones versionadas con Alembic | ✅ mergeado | #31/#32 |
 | Corrección de routing para modelos tras LiteLLM gateway | ✅ mergeado | #34/#35 |
-| `local-stack` (Dockerfile, compose raíz, seed, Makefile) | 🔄 PR #38 · validación local correcta · pendiente de merge | #33 |
+| `local-stack` (Dockerfile, compose raíz, seed, Makefile) | ✅ mergeado | #33/#38 |
+| Contrato 0.3.0 (Fase 2): scorecards, catálogo, resultados por métrica, JSONL | 🔄 en revisión · release junto con la implementación · toolkit v0.3.0 publicado | app-devtools#85/#86 |
 
 Ya disponible en `main` (no repetir en fases posteriores):
 - Un puerto y un caso de uso por fichero (`application/ports/input/**`, `application/use_cases/**`).
@@ -115,13 +116,15 @@ integraciones dotprompt/Langfuse).
 
 ### 4.1 Dominio (nuevos conceptos / cambios)
 - **Scorecard**: `Evaluation.evaluator` (una métrica) → `Evaluation.scorecard`:
-  `judge {provider, profile, model}` + `metrics: [MetricSpec {kind, threshold, weight, params}]`.
-  `provider` describe cómo construir el juez (`LITELLM`, `OPENAI`, `AZURE_OPENAI`, `OLLAMA`),
-  mientras que `profile` referencia exclusivamente configuración de entorno y secretos. `params`
-  según el tipo: `criteria`/`evaluationSteps` (GEval), árbol DAG, `jsonSchema`,
-  `allowedTools`/`deniedTools`, `pattern`… Validación por tipo en el dominio.
+  `judge {profile, model}` + `metrics: [MetricSpec {id, kind, threshold, weight, params}]`
+  (1–100 métricas, `id` único). El juez es obligatorio para todo scorecard. `profile`
+  referencia configuración de entorno y secretos y define el proveedor (`LITELLM`, `OPENAI`,
+  `AZURE_OPENAI`, `OLLAMA`); no hay campo `provider` en el contrato para evitar
+  contradicciones. `params` según el tipo: `criteria`/`evaluationSteps` (GEval),
+  `jsonSchema`, `allowedTools`/`deniedTools`, `pattern`… Validación por tipo en el dominio.
+  DAG queda fuera de la Fase 2.
 - **Catálogo de métricas** (`MetricKind`), agrupadas por familia:
-  - Respuesta: `G_EVAL`, `DAG`, `ANSWER_RELEVANCY`, `FAITHFULNESS`, `HALLUCINATION`,
+  - Respuesta: `G_EVAL`, `ANSWER_RELEVANCY`, `FAITHFULNESS`, `HALLUCINATION`,
     `CONTEXTUAL_*`, `SUMMARIZATION`, `PROMPT_ALIGNMENT`, `JSON_CORRECTNESS`, `EXACT_MATCH`,
     `PATTERN_MATCH`.
   - Seguridad: `TOXICITY`, `BIAS`, `PII_LEAKAGE`, `MISUSE`, `ROLE_VIOLATION`, `NON_ADVICE`.
@@ -130,8 +133,9 @@ integraciones dotprompt/Langfuse).
   - Agente: `TASK_COMPLETION`, `TOOL_CORRECTNESS`, `ARGUMENT_CORRECTNESS`, `TOOL_PERMISSION`,
     `TOOL_USE`, `PLAN_QUALITY`, `PLAN_ADHERENCE`, `STEP_EFFICIENCY`, `GOAL_ACCURACY`,
     `AGENT_LOOP_DETECTION`, `MCP_USE`.
-  - Propias: `DECISION_QUALITY` (auditoría paso a paso) y `TRAJECTORY` (la determinista
-    actual, ahora como métrica).
+  - Propias: `DECISION_QUALITY` (auditoría paso a paso). La validación determinista de
+    trayectoria permanece como condición obligatoria adicional, no como métrica
+    ponderada.
 - **TraceStep enriquecido**: `id`/`parentId` (jerarquía), `usage {promptTokens,
   completionTokens, cachedTokens, costUsd}`, `latencyMs`, `ttftMs`, `toolCalls [{id, name,
   arguments}]`, `status/error`. *(Hecho en 0.1.4: contenido completo en BD, previews con
@@ -139,14 +143,15 @@ integraciones dotprompt/Langfuse).
 - **EvaluationCase**: añade `variables` (para plantillas de prompt), `context` /
   `retrievalContext` (faithfulness/RAG), `expectedTools [{name, arguments?}]` (generaliza
   `TrajectoryStepExpectation` con argumentos opcionales), `tags`. Importación/exportación masiva
-  en JSONL/CSV.
+  exclusivamente en JSONL.
 - **Target**: `LITELLM` añade `prompt: PromptRef?`, `parameters {temperature, maxTokens, topP,
   seed…}`, `toolset: MockTool[]` (JSON schema + respuestas fijas por coincidencia de argumentos,
   más una respuesta por defecto), `maxAgentTurns`. El invoker ejecuta un bucle agente con las
   tools simuladas → orquestación evaluable de forma determinista y sin efectos secundarios.
 - **EvaluationResult** (ya tiene `status`, `errorCode`, `errorMessage` y `outputTruncated`) →
-  `metricScores [{kind, score, passed, reason, judgeTrace, judgeCostUsd, error?}]` (un fallo del
-  juez en una métrica no invalida las demás),
+  `metricScores [{metricId, kind, score, passed, reasoning, judgeTrace, judgeCostUsd, error?}]`
+  (cualquier error de métrica deja el intento en `ERROR` con score agregado nulo, pero se
+  conservan los resultados y trazas del resto de métricas),
   `efficiency {modelCalls, toolCalls, redundantToolCalls, loopsDetected, totalTokens, costUsd,
   latencyMs, ttftMs}`, `decisionAudit [{stepId, availableTools, chosenAction, verdict
   OPTIMAL|ACCEPTABLE|SUBOPTIMAL|WRONG, betterAlternative, reason}]` y un `score` agregado
@@ -199,7 +204,7 @@ integraciones dotprompt/Langfuse).
   privado `_trace_dict`: queda aislado en el adaptador, con tests de contrato y versión de
   deepeval fijada a una minor (hecho: `>=4.3.2,<4.4`; subir de minor es un cambio explícito
   con revisión de semántica, p. ej. 4.3 invirtió `ToxicityMetric`).
-- `JudgeModelResolverAdapter`: selecciona un adaptador de juez por `JudgeRef.provider`.
+- `JudgeModelResolverAdapter`: selecciona un adaptador de juez por el proveedor del perfil.
   `LiteLLMJudgeModelAdapter`, `OpenAIJudgeModelAdapter`, `AzureOpenAIJudgeModelAdapter` y
   `OllamaJudgeModelAdapter` implementan `DeepEvalBaseLLM` y emiten una `judgeTrace` saneada con
   el mismo formato neutral. Cada proveedor aporta su comprobación de disponibilidad y catálogo
@@ -259,7 +264,7 @@ integraciones dotprompt/Langfuse).
 - **Pantallas**:
   - **Dashboard**: últimos runs, tendencia de pass rate, coste del periodo.
   - **Suites**: lista y detalle.
-    - Casos: tabla, editor e importación JSONL/CSV.
+    - Casos: tabla, editor e importación/exportación JSONL.
     - **Editor de scorecard**: selector de métricas con descripción y parámetros, todo desde
       `/catalog`.
     - Historial de runs con tendencia y baseline.
@@ -327,11 +332,11 @@ integraciones dotprompt/Langfuse).
 | 1 | `contract-v020` | Contrato 0.2.0: catálogo de métricas y perfiles, traza enriquecida (usage, coste, latencia, TTFT, toolCalls, jerarquía), health | ✅ publicado |
 | 1 | `back-foundations` | CORS, health, perfiles discriminados de juez, `JudgeModelResolver` + probes/catálogo por proveedor | ✅ #30 |
 | 1 | `back-trace-enrichment` | Usage/coste/latencia/TTFT/toolCalls/jerarquía en trazas | ✅ #30 |
-| 1 | `local-stack` | Dockerfiles, compose raíz, seed y Makefile raíz | 🔄 #38 · validado localmente · pendiente de merge |
+| 1 | `local-stack` | Dockerfiles, compose raíz, seed y Makefile raíz | ✅ #33/#38 |
 | 1 | `db-migrations` | Migraciones versionadas *forward-only* con Alembic | ✅ #31/#32 |
-| 2 | `contract-v030` | Contrato 0.3.0: scorecards, casos ampliados, import/export | ⏳ |
+| 2 | `contract-v030` | Contrato 0.3.0: scorecards, casos ampliados, import/export | 🔄 app-devtools#86 · sin release hasta la implementación |
 | 2 | `back-scorecards` | Multimétrica, catálogo DeepEval de respuesta/seguridad/conversación, métricas deterministas, coste del juez | ⏳ |
-| 2 | `back-cases-extended` | variables, context, expectedTools, tags, import/export JSONL/CSV | ⏳ |
+| 2 | `back-cases-extended` | variables, context, expectedTools, tags, import/export JSONL | ⏳ |
 | 3 | `contract-v040` | Contrato 0.4.0: toolset simulado, parámetros, eficiencia y auditoría de decisiones | ⏳ |
 | 3 | `back-agent-loop-mocks` | Bucle agente en el target LITELLM con tools simuladas | ⏳ |
 | 3 | `back-efficiency` | Informe de eficiencia determinista + loops y redundancias | ⏳ |
