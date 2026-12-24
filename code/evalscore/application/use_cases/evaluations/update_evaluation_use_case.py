@@ -37,7 +37,7 @@ class UpdateEvaluationUseCase(UpdateEvaluationPort):
             name=command.name,
             description=command.description,
             target=command.target,
-            evaluator=command.evaluator,
+            scorecard=command.scorecard,
             repetitions=command.repetitions,
             concurrency=command.concurrency,
             updated_at=self._clock.now(),

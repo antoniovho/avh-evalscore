@@ -31,14 +31,14 @@ class CreateEvaluationUseCase(CreateEvaluationPort):
         self._availability = availability
 
     async def execute(self, command: CreateEvaluationCommand) -> Evaluation:
-        """Create an evaluation with the configured target and evaluator."""
+        """Create an evaluation with the configured target and scorecard."""
         created_at = self._clock.now()
         evaluation = Evaluation(
             identifier=self._identifier_generator.new(),
             name=command.name,
             description=command.description,
             target=command.target,
-            evaluator=command.evaluator,
+            scorecard=command.scorecard,
             repetitions=command.repetitions,
             concurrency=command.concurrency,
             created_at=created_at,
