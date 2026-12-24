@@ -17,6 +17,7 @@ from fastapi import (  # noqa: F401
     HTTPException,
     Path,
     Query,
+    Request,
     Response,
     Security,
     status,
@@ -47,16 +48,31 @@ for _, name, _ in pkgutil.iter_modules(ns_pkg.__path__, ns_pkg.__name__ + "."):
 @router.get(
     "/v1/evaluations/{evaluationId}/cases/{caseId}/runs",
     responses={
-        200: {"model": EvaluationRunListResponse, "description": "Evaluation case runs"},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        404: {"model": ErrorDetails, "description": "The requested resource was not found."},
-        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        200: {
+            "description": "Evaluation case runs",
+            "model": EvaluationRunListResponse,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=200,
     tags=["Evaluation Runs"],
     summary="List evaluation case runs",
-    response_model_by_alias=True,
 )
 async def list_evaluation_case_runs(
     evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
@@ -71,6 +87,7 @@ async def list_evaluation_case_runs(
     ),
 ) -> EvaluationRunListResponse:
     """Returns a paginated history of runs whose immutable snapshot contains the case."""
+    
     if not BaseEvaluationRunsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseEvaluationRunsApi.subclasses[0]().list_evaluation_case_runs(evaluationId, caseId, offset, limit, order, sort_by, status)
@@ -78,16 +95,31 @@ async def list_evaluation_case_runs(
 @router.post(
     "/v1/evaluations/{evaluationId}/cases/{caseId}/runs",
     responses={
-        202: {"model": EvaluationRun, "description": "Evaluation case run accepted"},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        404: {"model": ErrorDetails, "description": "The requested resource was not found."},
-        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        202: {
+            "description": "Evaluation case run accepted",
+            "model": EvaluationRun,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=202,
     tags=["Evaluation Runs"],
     summary="Schedule one evaluation case",
-    response_model_by_alias=True,
 )
 async def schedule_evaluation_case_run(
     evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
@@ -97,6 +129,7 @@ async def schedule_evaluation_case_run(
     ),
 ) -> EvaluationRun:
     """Captures the current evaluation configuration and the requested owned case, then schedules its asynchronous execution. The resulting run contains a single immutable case snapshot."""
+    
     if not BaseEvaluationRunsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseEvaluationRunsApi.subclasses[0]().schedule_evaluation_case_run(evaluationId, caseId)
@@ -104,16 +137,31 @@ async def schedule_evaluation_case_run(
 @router.get(
     "/v1/evaluations/{evaluationId}/runs",
     responses={
-        200: {"model": EvaluationRunListResponse, "description": "Evaluation runs"},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        404: {"model": ErrorDetails, "description": "The requested resource was not found."},
-        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        200: {
+            "description": "Evaluation runs",
+            "model": EvaluationRunListResponse,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=200,
     tags=["Evaluation Runs"],
     summary="List evaluation runs",
-    response_model_by_alias=True,
 )
 async def list_evaluation_runs(
     evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
@@ -127,6 +175,7 @@ async def list_evaluation_runs(
     ),
 ) -> EvaluationRunListResponse:
     """Returns a paginated list of historical and active runs for an evaluation."""
+    
     if not BaseEvaluationRunsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseEvaluationRunsApi.subclasses[0]().list_evaluation_runs(evaluationId, offset, limit, order, sort_by, status)
@@ -134,16 +183,31 @@ async def list_evaluation_runs(
 @router.post(
     "/v1/evaluations/{evaluationId}/runs",
     responses={
-        202: {"model": EvaluationRun, "description": "Evaluation run accepted"},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        404: {"model": ErrorDetails, "description": "The requested resource was not found."},
-        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        202: {
+            "description": "Evaluation run accepted",
+            "model": EvaluationRun,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=202,
     tags=["Evaluation Runs"],
     summary="Schedule an evaluation run",
-    response_model_by_alias=True,
 )
 async def schedule_evaluation_run(
     evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
@@ -152,6 +216,7 @@ async def schedule_evaluation_run(
     ),
 ) -> EvaluationRun:
     """Captures the current evaluation definition and schedules it for asynchronous processing."""
+    
     if not BaseEvaluationRunsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseEvaluationRunsApi.subclasses[0]().schedule_evaluation_run(evaluationId)
@@ -159,16 +224,31 @@ async def schedule_evaluation_run(
 @router.get(
     "/v1/evaluation-runs/{runId}",
     responses={
-        200: {"model": EvaluationRun, "description": "Evaluation run"},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        404: {"model": ErrorDetails, "description": "The requested resource was not found."},
-        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        200: {
+            "description": "Evaluation run",
+            "model": EvaluationRun,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=200,
     tags=["Evaluation Runs"],
     summary="Get an evaluation run",
-    response_model_by_alias=True,
 )
 async def get_evaluation_run(
     runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")] = Path(..., description="UUID of the evaluation run."),
@@ -177,6 +257,7 @@ async def get_evaluation_run(
     ),
 ) -> EvaluationRun:
     """Returns the status, immutable configuration snapshot, and failure detail of one run."""
+    
     if not BaseEvaluationRunsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseEvaluationRunsApi.subclasses[0]().get_evaluation_run(runId)
@@ -184,16 +265,31 @@ async def get_evaluation_run(
 @router.get(
     "/v1/evaluation-runs/{runId}/results",
     responses={
-        200: {"model": EvaluationResultListResponse, "description": "Evaluation results"},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        404: {"model": ErrorDetails, "description": "The requested resource was not found."},
-        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        200: {
+            "description": "Evaluation results",
+            "model": EvaluationResultListResponse,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=200,
     tags=["Evaluation Runs"],
     summary="List immutable evaluation results",
-    response_model_by_alias=True,
 )
 async def list_evaluation_run_results(
     runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")] = Path(..., description="UUID of the evaluation run."),
@@ -211,6 +307,7 @@ async def list_evaluation_run_results(
     ),
 ) -> EvaluationResultListResponse:
     """Returns a paginated list of result attempts produced by the requested run."""
+    
     if not BaseEvaluationRunsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseEvaluationRunsApi.subclasses[0]().list_evaluation_run_results(runId, offset, limit, order, sort_by, passed, status, case_id, min_score, max_score)
@@ -218,16 +315,31 @@ async def list_evaluation_run_results(
 @router.get(
     "/v1/evaluation-runs/{runId}/results/{resultId}/trace",
     responses={
-        200: {"model": EvaluationResultTrace, "description": "Complete result trace"},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        404: {"model": ErrorDetails, "description": "The requested resource was not found."},
-        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        200: {
+            "description": "Complete result trace",
+            "model": EvaluationResultTrace,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=200,
     tags=["Evaluation Runs"],
     summary="Get the complete trace of a result attempt",
-    response_model_by_alias=True,
 )
 async def get_evaluation_run_result_trace(
     runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")] = Path(..., description="UUID of the evaluation run."),
@@ -237,6 +349,7 @@ async def get_evaluation_run_result_trace(
     ),
 ) -> EvaluationResultTrace:
     """Returns the complete persisted output, target trace, and judge trace of one result attempt. Listings only return previews of this content."""
+    
     if not BaseEvaluationRunsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseEvaluationRunsApi.subclasses[0]().get_evaluation_run_result_trace(runId, resultId)
@@ -244,16 +357,31 @@ async def get_evaluation_run_result_trace(
 @router.post(
     "/v1/evaluation-runs/{runId}/cancellations",
     responses={
-        200: {"model": EvaluationRun, "description": "Evaluation run cancelled"},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        404: {"model": ErrorDetails, "description": "The requested resource was not found."},
-        409: {"model": ErrorDetails, "description": "The operation conflicts with the current state of the resource."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        200: {
+            "description": "Evaluation run cancelled",
+            "model": EvaluationRun,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        409: {
+            "description": "The operation conflicts with the current state of the resource.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=200,
     tags=["Evaluation Runs"],
     summary="Cancel an evaluation run",
-    response_model_by_alias=True,
 )
 async def cancel_evaluation_run(
     runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")] = Path(..., description="UUID of the evaluation run."),
@@ -262,6 +390,7 @@ async def cancel_evaluation_run(
     ),
 ) -> EvaluationRun:
     """Requests cancellation of a run that has not reached a terminal state."""
+    
     if not BaseEvaluationRunsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseEvaluationRunsApi.subclasses[0]().cancel_evaluation_run(runId)

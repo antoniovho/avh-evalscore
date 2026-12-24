@@ -17,6 +17,7 @@ from fastapi import (  # noqa: F401
     HTTPException,
     Path,
     Query,
+    Request,
     Response,
     Security,
     status,
@@ -42,14 +43,23 @@ for _, name, _ in pkgutil.iter_modules(ns_pkg.__path__, ns_pkg.__name__ + "."):
 @router.get(
     "/v1/catalog/metrics",
     responses={
-        200: {"model": MetricCatalog, "description": "List supported metrics"},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        200: {
+            "description": "List supported metrics",
+            "model": MetricCatalog,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=200,
     tags=["Catalog"],
     summary="List supported metrics",
-    response_model_by_alias=True,
 )
 async def list_catalog_metrics(
     token_bearerAuth: TokenModel = Security(
@@ -57,6 +67,7 @@ async def list_catalog_metrics(
     ),
 ) -> MetricCatalog:
     """Returns every metric an evaluator can apply, with its family, description and authoring requirements."""
+    
     if not BaseCatalogApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseCatalogApi.subclasses[0]().list_catalog_metrics()
@@ -64,14 +75,23 @@ async def list_catalog_metrics(
 @router.get(
     "/v1/catalog/judge-profiles",
     responses={
-        200: {"model": JudgeProfileCatalog, "description": "List judge profiles"},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        200: {
+            "description": "List judge profiles",
+            "model": JudgeProfileCatalog,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=200,
     tags=["Catalog"],
     summary="List judge profiles",
-    response_model_by_alias=True,
 )
 async def list_judge_profiles(
     token_bearerAuth: TokenModel = Security(
@@ -79,6 +99,7 @@ async def list_judge_profiles(
     ),
 ) -> JudgeProfileCatalog:
     """Returns the judge profiles configured in the service environment and their provider. It does not contact any provider."""
+    
     if not BaseCatalogApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseCatalogApi.subclasses[0]().list_judge_profiles()
@@ -86,16 +107,31 @@ async def list_judge_profiles(
 @router.get(
     "/v1/catalog/judge-profiles/{profileName}/models",
     responses={
-        200: {"model": ProfileModels, "description": "List judge profile models"},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        404: {"model": ErrorDetails, "description": "The requested resource was not found."},
-        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        200: {
+            "description": "List judge profile models",
+            "model": ProfileModels,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=200,
     tags=["Catalog"],
     summary="List judge profile models",
-    response_model_by_alias=True,
 )
 async def list_judge_profile_models(
     profileName: Annotated[Annotated[str, Field(strict=True, min_length=1, max_length=100)], Field(description="Name of a provider profile configured in the service environment.")] = Path(..., description="Name of a provider profile configured in the service environment.", min_length=1, max_length=100),
@@ -104,6 +140,7 @@ async def list_judge_profile_models(
     ),
 ) -> ProfileModels:
     """Reads the model catalogue visible to one judge profile live from its provider. An unreachable provider returns status UNAVAILABLE with a safe detail instead of an error."""
+    
     if not BaseCatalogApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseCatalogApi.subclasses[0]().list_judge_profile_models(profileName)
@@ -111,15 +148,27 @@ async def list_judge_profile_models(
 @router.get(
     "/v1/catalog/target-profiles",
     responses={
-        200: {"model": TargetProfileCatalog, "description": "List target profiles"},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        200: {
+            "description": "List target profiles",
+            "model": TargetProfileCatalog,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=200,
     tags=["Catalog"],
     summary="List target profiles",
-    response_model_by_alias=True,
 )
 async def list_target_profiles(
     kind: Annotated[Optional[TargetKind], Field(description="Return only target profiles of this kind.")] = Query(None, description="Return only target profiles of this kind.", alias="kind"),
@@ -128,6 +177,7 @@ async def list_target_profiles(
     ),
 ) -> TargetProfileCatalog:
     """Returns the target profiles configured in the service environment and whether they require a model. It does not contact any provider."""
+    
     if not BaseCatalogApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseCatalogApi.subclasses[0]().list_target_profiles(kind)
@@ -135,16 +185,31 @@ async def list_target_profiles(
 @router.get(
     "/v1/catalog/target-profiles/{targetKind}/{profileName}/models",
     responses={
-        200: {"model": ProfileModels, "description": "List target profile models"},
-        401: {"model": ErrorDetails, "description": "Authentication is required or failed."},
-        404: {"model": ErrorDetails, "description": "The requested resource was not found."},
-        422: {"model": ErrorDetails, "description": "The request is syntactically valid but violates a domain rule."},
-        500: {"model": ErrorDetails, "description": "An unexpected server error occurred."},
+        200: {
+            "description": "List target profile models",
+            "model": ProfileModels,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
     },
+    response_model_by_alias=True,
     status_code=200,
     tags=["Catalog"],
     summary="List target profile models",
-    response_model_by_alias=True,
 )
 async def list_target_profile_models(
     targetKind: Annotated[TargetKind, Field(description="Kind of target profile.")] = Path(..., description="Kind of target profile."),
@@ -154,6 +219,7 @@ async def list_target_profile_models(
     ),
 ) -> ProfileModels:
     """Reads the model catalogue visible to one target profile live from its provider. HTTP target profiles return status UNKNOWN because their generic contract cannot expose a catalogue."""
+    
     if not BaseCatalogApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseCatalogApi.subclasses[0]().list_target_profile_models(targetKind, profileName)
