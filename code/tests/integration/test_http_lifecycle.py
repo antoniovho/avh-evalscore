@@ -1,4 +1,5 @@
 import asyncio
+import json
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from uuid import UUID, uuid4
@@ -395,3 +396,120 @@ async def test_http_rejects_incomplete_configuration_without_persisting_evaluati
     response = await client.get("/v1/evaluations")
     assert response.status_code == 200
     assert response.json()["pagination"]["total"] == 0
+
+
+NDJSON = {"Content-Type": "application/x-ndjson"}
+CASE_RECORDS = [
+    {
+        "kind": "SINGLE_TURN",
+        "input": "Where is my order?",
+        "expectedOutput": "Dispatched.",
+        "variables": {"customerName": "Ada"},
+        "context": ["Orders ship within 24 hours."],
+        "retrievalContext": ["ORD-123 left the warehouse."],
+        "expectedTools": [{"name": "get_order", "arguments": {"orderId": "ORD-123"}}],
+        "tags": ["orders"],
+    },
+    {
+        "kind": "MULTI_TURN",
+        "messages": [
+            {"role": "user", "content": "Hi"},
+            {"role": "assistant", "content": "Hello, how can I help?"},
+        ],
+    },
+    {
+        "kind": "TRAJECTORY",
+        "input": "Find the order.",
+        "trajectory": {"expectedSteps": [{"kind": "TOOL", "name": "get_order"}]},
+    },
+]
+
+
+async def _create_evaluation(client: httpx.AsyncClient) -> str:
+    response = await client.post(
+        "/v1/evaluations",
+        json={
+            "name": "Bulk cases",
+            "target": {"kind": "HTTP", "profile": "runtime"},
+            "scorecard": {"judge": JUDGE, "metrics": [G_EVAL]},
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+def _jsonl(*records: object) -> bytes:
+    return "".join(f"{json.dumps(record)}\n" for record in records).encode()
+
+
+async def test_http_imports_and_exports_cases_as_jsonl(http_client) -> None:
+    client, _ = http_client
+    evaluation_id = await _create_evaluation(client)
+
+    response = await client.post(
+        f"/v1/evaluations/{evaluation_id}/cases:import",
+        content=_jsonl(*CASE_RECORDS),
+        headers=NDJSON,
+    )
+    assert response.status_code == 200, response.text
+    assert response.json() == {"importedCount": 3}
+
+    response = await client.get(f"/v1/evaluations/{evaluation_id}/cases:export")
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"].startswith("application/x-ndjson")
+    exported = [json.loads(line) for line in response.text.splitlines()]
+    assert [record["kind"] for record in exported] == ["SINGLE_TURN", "MULTI_TURN", "TRAJECTORY"]
+    assert {key: exported[0][key] for key in CASE_RECORDS[0]} == CASE_RECORDS[0]
+    assert not {"id", "createdAt", "updatedAt"} & set(exported[0])
+
+    other_id = await _create_evaluation(client)
+    response = await client.post(
+        f"/v1/evaluations/{other_id}/cases:import", content=response.content, headers=NDJSON
+    )
+    assert response.status_code == 200, response.text
+    assert response.json() == {"importedCount": 3}
+
+
+@pytest.mark.parametrize(
+    ("document", "content_type", "expected_status", "problem_type"),
+    [
+        (b'{"kind": "SINGLE_TURN"', "application/x-ndjson", 400, "/problems/invalid-jsonl"),
+        (
+            _jsonl(CASE_RECORDS[0], {"kind": "SINGLE_TURN", "input": "x", "tags": ["a", "a"]}),
+            "application/x-ndjson",
+            422,
+            "/problems/invalid-evaluation-case",
+        ),
+        (_jsonl(CASE_RECORDS[0]), "application/json", 415, "/problems/unsupported-media-type"),
+        (b" " * (5 * 1024 * 1024 + 1), "application/x-ndjson", 413, "/problems/payload-too-large"),
+    ],
+    ids=["malformed", "invalid-case", "wrong-media-type", "too-large"],
+)
+async def test_http_rejected_import_adds_no_cases(
+    http_client, document: bytes, content_type: str, expected_status: int, problem_type: str
+) -> None:
+    client, _ = http_client
+    evaluation_id = await _create_evaluation(client)
+
+    response = await client.post(
+        f"/v1/evaluations/{evaluation_id}/cases:import",
+        content=document,
+        headers={"Content-Type": content_type},
+    )
+
+    assert response.status_code == expected_status, response.text
+    assert response.headers["content-type"] == "application/problem+json"
+    assert response.json()["type"] == problem_type
+    response = await client.get(f"/v1/evaluations/{evaluation_id}/cases")
+    assert response.json()["pagination"]["total"] == 0
+
+
+async def test_http_import_into_missing_evaluation_returns_not_found(http_client) -> None:
+    client, _ = http_client
+
+    response = await client.post(
+        f"/v1/evaluations/{uuid4()}/cases:import", content=_jsonl(*CASE_RECORDS), headers=NDJSON
+    )
+
+    assert response.status_code == 404
+    assert response.headers["content-type"] == "application/problem+json"

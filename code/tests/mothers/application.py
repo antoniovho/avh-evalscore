@@ -111,6 +111,11 @@ class InMemoryEvaluationRepository:
         cases.append(evaluation_case)
         return evaluation_case
 
+    async def save_cases(self, evaluation_cases: list[EvaluationCase]) -> list[EvaluationCase]:
+        for evaluation_case in evaluation_cases:
+            await self.save_case(evaluation_case)
+        return evaluation_cases
+
     async def list_cases(self, evaluation_id: UUID) -> list[EvaluationCase]:
         return self.cases.get(evaluation_id, [])
 
