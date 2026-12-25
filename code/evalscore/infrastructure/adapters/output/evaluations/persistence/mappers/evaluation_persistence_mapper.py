@@ -9,7 +9,9 @@ from evalscore.domain.model.evaluations.evaluation import (
 from evalscore.domain.model.evaluations.evaluation_case import (
     ConversationMessage,
     EvaluationCase,
+    EvaluationCaseDetails,
     EvaluationCaseKind,
+    ExpectedTool,
     TrajectoryStepExpectation,
 )
 from evalscore.domain.model.evaluations.metric_catalog import MetricKind
@@ -74,6 +76,7 @@ def case_to_payload(evaluation_case: EvaluationCase) -> dict[str, object]:
         ],
         "expected_output": evaluation_case.expected_output,
         "trajectory": trajectory_to_payload(evaluation_case),
+        **details_to_payload(evaluation_case.details),
         "created_at": evaluation_case.created_at.isoformat(),
         "updated_at": evaluation_case.updated_at.isoformat(),
     }
@@ -130,6 +133,7 @@ def case_to_record(evaluation_case: EvaluationCase) -> EvaluationCaseRecord:
         ],
         expected_output=evaluation_case.expected_output,
         trajectory=trajectory_to_payload(evaluation_case),
+        **details_to_payload(evaluation_case.details),
         created_at=evaluation_case.created_at,
         updated_at=evaluation_case.updated_at,
     )
@@ -183,6 +187,15 @@ def case_from_record(record: EvaluationCaseRecord) -> EvaluationCase:
         created_at=record.created_at,
         updated_at=record.updated_at,
         **trajectory_from_payload(record.trajectory),
+        details=details_from_payload(
+            {
+                "variables": record.variables,
+                "context": record.context,
+                "retrieval_context": record.retrieval_context,
+                "expected_tools": record.expected_tools,
+                "tags": record.tags,
+            }
+        ),
     )
 
 
@@ -210,6 +223,7 @@ def case_from_payload(payload: Mapping[str, object]) -> EvaluationCase:
         created_at=datetime.fromisoformat(_as_string(payload, "created_at")),
         updated_at=datetime.fromisoformat(_as_string(payload, "updated_at")),
         **trajectory_from_payload(_as_optional_mapping(payload, "trajectory")),
+        details=details_from_payload(payload),
     )
 
 
@@ -289,3 +303,53 @@ def trajectory_from_payload(
         ),
         "strict_order": _as_boolean(payload, "strict_order", default=True),
     }
+
+
+def details_to_payload(details: EvaluationCaseDetails) -> dict[str, object]:
+    """Serialize optional case details using their persistence column names."""
+    return {
+        "variables": dict(details.variables),
+        "context": list(details.context),
+        "retrieval_context": list(details.retrieval_context),
+        "expected_tools": [
+            {"name": tool.name, "arguments": dict(tool.arguments)}
+            if tool.arguments is not None
+            else {"name": tool.name}
+            for tool in details.expected_tools
+        ],
+        "tags": list(details.tags),
+    }
+
+
+def details_from_payload(payload: Mapping[str, object]) -> EvaluationCaseDetails:
+    """Rehydrate case details, treating keys absent from older snapshots as empty."""
+    variables = _as_optional_mapping(payload, "variables")
+    return EvaluationCaseDetails(
+        variables=dict(variables) if variables is not None else {},
+        context=_strings(payload, "context"),
+        retrieval_context=_strings(payload, "retrieval_context"),
+        expected_tools=tuple(
+            _expected_tool_from_payload(_as_mapping_value(tool, "expected_tool"))
+            for tool in _optional_list(payload, "expected_tools")
+        ),
+        tags=_strings(payload, "tags"),
+    )
+
+
+def _expected_tool_from_payload(payload: Mapping[str, object]) -> ExpectedTool:
+    arguments = _as_optional_mapping(payload, "arguments")
+    return ExpectedTool(
+        name=_as_string(payload, "name"),
+        arguments=dict(arguments) if arguments is not None else None,
+    )
+
+
+def _optional_list(payload: Mapping[str, object], key: str) -> list[object]:
+    return _as_list(payload, key) if payload.get(key) is not None else []
+
+
+def _strings(payload: Mapping[str, object], key: str) -> tuple[str, ...]:
+    values = _optional_list(payload, key)
+    if not all(isinstance(value, str) for value in values):
+        raise ValueError(f"{key} must contain only strings")
+    return tuple(str(value) for value in values)

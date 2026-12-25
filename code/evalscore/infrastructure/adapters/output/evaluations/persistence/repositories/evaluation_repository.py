@@ -74,6 +74,12 @@ class EvaluationRepository:
             await session.commit()
         return persisted
 
+    async def save_cases(self, records: list[EvaluationCaseRecord]) -> list[EvaluationCaseRecord]:
+        async with self._session_provider.session() as session:
+            session.add_all(records)
+            await session.commit()
+        return records
+
     async def list_cases(self, evaluation_id: UUID) -> list[EvaluationCaseRecord]:
         statement = (
             select(EvaluationCaseRecord)
@@ -128,4 +134,9 @@ def _apply_case(target: EvaluationCaseRecord, source: EvaluationCaseRecord) -> N
     target.messages = source.messages
     target.expected_output = source.expected_output
     target.trajectory = source.trajectory
+    target.variables = source.variables
+    target.context = source.context
+    target.retrieval_context = source.retrieval_context
+    target.expected_tools = source.expected_tools
+    target.tags = source.tags
     target.updated_at = source.updated_at
