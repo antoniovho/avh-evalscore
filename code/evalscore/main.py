@@ -19,6 +19,7 @@ from evalscore.application.ports.input.evaluation_runs.process_next_evaluation_r
 )
 from evalscore.bootstrap.container import get_injector
 from evalscore.config import AuthSettings, CorsSettings, WorkerSettings
+from evalscore.infrastructure.adapters.input.http.request_limits import ImportBodyLimitMiddleware
 from evalscore.infrastructure.adapters.input.http.security import (
     JwtAuthenticationMiddleware,
     SecurityHeadersMiddleware,
@@ -115,11 +116,13 @@ def create_application() -> FastAPI:
     """Create the configured ASGI application without exposing secret configuration."""
     application = FastAPI(
         title="Evalscore",
-        version="0.2.0",
+        version="0.3.0",
         docs_url="/docs",
         redoc_url="/redoc",
         lifespan=lifespan,
     )
+    # Added first so it runs after authentication, closest to the endpoint.
+    application.add_middleware(ImportBodyLimitMiddleware)
     application.add_middleware(SecurityHeadersMiddleware)
     application.add_middleware(
         JwtAuthenticationMiddleware,
