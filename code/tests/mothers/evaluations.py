@@ -1,6 +1,10 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
+from evalscore.domain.model.evaluation_runs.decision_audit import (
+    DecisionAuditEntry,
+    DecisionVerdict,
+)
 from evalscore.domain.model.evaluation_runs.evaluation_result import (
     EvaluationMetricResult,
     EvaluationResult,
@@ -310,4 +314,17 @@ def an_agent_trace() -> EvaluationTrace:
                 parent_id="agent",
             ),
         )
+    )
+
+
+def a_decision_audit_entry(
+    verdict: DecisionVerdict = DecisionVerdict.SUBOPTIMAL,
+) -> DecisionAuditEntry:
+    return DecisionAuditEntry(
+        step_id="model-1",
+        available_tools=("get_order", "cancel_order"),
+        chosen_action='cancel_order({"orderId": "ORD-123"})',
+        verdict=verdict,
+        reason="The order status was needed first.",
+        better_alternative='get_order({"orderId": "ORD-123"})',
     )

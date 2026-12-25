@@ -43,6 +43,8 @@ from evalscore.infrastructure.adapters.input.rest.evaluation_runs.evaluation_run
 )
 from tests.mothers.evaluations import (
     RUN_ID,
+    a_decision_audit_entry,
+    a_metric_result,
     a_result,
     a_run,
     an_enriched_trace,
@@ -204,6 +206,28 @@ class TestEvaluationRunRestMapper:
             '{"score": 1}',
         )
         assert step["metadata"] == {"role": "judge"}
+
+    def test_when_metric_has_decision_audit_expect_entries_in_trace_order(self) -> None:
+        metric = replace(a_metric_result(), decision_audit=(a_decision_audit_entry(),))
+        result = replace(a_result(), metric_scores=(metric,))
+
+        response = EvaluationRunRestMapper.to_evaluation_result(result).to_dict()
+
+        assert response["metricScores"][0]["decisionAudit"] == [
+            {
+                "stepId": "model-1",
+                "availableTools": ["get_order", "cancel_order"],
+                "chosenAction": 'cancel_order({"orderId": "ORD-123"})',
+                "verdict": "SUBOPTIMAL",
+                "betterAlternative": 'get_order({"orderId": "ORD-123"})',
+                "reason": "The order status was needed first.",
+            }
+        ]
+
+    def test_when_metric_has_no_decision_audit_expect_field_absent(self) -> None:
+        response = EvaluationRunRestMapper.to_evaluation_result(a_result()).to_dict()
+
+        assert "decisionAudit" not in response["metricScores"][0]
 
     def test_when_errored_result_is_mapped_expect_every_metric_with_error_fields(self) -> None:
         result = an_errored_result()

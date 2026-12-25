@@ -2,6 +2,12 @@ from dataclasses import replace
 
 import pytest
 
+from evalscore.domain.model.evaluation_runs.decision_audit import (
+    MAX_AUDIT_TEXT_LENGTH,
+    MAX_DECISION_AUDIT_ENTRIES,
+    DecisionAuditEntry,
+    DecisionVerdict,
+)
 from evalscore.domain.model.evaluation_runs.evaluation_result import (
     MAX_ERROR_MESSAGE_LENGTH,
     EvaluationMetricResult,
@@ -22,9 +28,11 @@ from tests.mothers.evaluations import (
     NOW,
     RESULT_ID,
     RUN_ID,
+    a_decision_audit_entry,
     a_deterministic_metric,
     a_judge_trace,
     a_judged_metric,
+    a_metric_result,
     a_result,
     a_scorecard,
     a_trace,
@@ -300,3 +308,29 @@ def _a_target_error(error: Exception) -> EvaluationResult:
         error=error,
         created_at=NOW,
     )
+
+
+class TestDecisionAudit:
+    def test_when_judge_output_is_too_long_expect_bounded_entry(self) -> None:
+        entry = DecisionAuditEntry.bounded(
+            step_id="m" * 200,
+            available_tools=[f"tool-{index}" for index in range(60)],
+            chosen_action="a" * (MAX_AUDIT_TEXT_LENGTH + 1),
+            verdict=DecisionVerdict.WRONG,
+            reason="r" * (MAX_AUDIT_TEXT_LENGTH + 1),
+        )
+
+        assert len(entry.step_id) == 100
+        assert len(entry.available_tools) == 50
+        assert len(entry.chosen_action) == len(entry.reason) == MAX_AUDIT_TEXT_LENGTH
+        assert entry.better_alternative is None
+
+    def test_when_entry_has_empty_step_id_expect_internal_result_error(self) -> None:
+        with pytest.raises(InvalidEvaluationResultError, match="step id"):
+            replace(a_decision_audit_entry(), step_id="")
+
+    def test_when_metric_result_exceeds_audit_limit_expect_internal_result_error(self) -> None:
+        entries = (a_decision_audit_entry(),) * (MAX_DECISION_AUDIT_ENTRIES + 1)
+
+        with pytest.raises(InvalidEvaluationResultError, match="decision audit entries"):
+            replace(a_metric_result(), decision_audit=entries)
