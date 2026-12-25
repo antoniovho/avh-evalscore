@@ -5,6 +5,13 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
+from evalscore.domain.model.evaluations.agent_toolset import (
+    DEFAULT_MAX_AGENT_TURNS,
+    MAX_AGENT_TURNS,
+    MIN_AGENT_TURNS,
+    AgentToolset,
+    ModelParameters,
+)
 from evalscore.domain.model.evaluations.scorecard import Scorecard
 from evalscore.domain.model.exceptions.validation_error import ValidationError
 
@@ -24,6 +31,9 @@ class TargetConfiguration:
     kind: TargetKind
     profile: str
     model: str | None = None
+    parameters: ModelParameters | None = None
+    toolset: AgentToolset | None = None
+    max_agent_turns: int = DEFAULT_MAX_AGENT_TURNS
 
     def __post_init__(self) -> None:
         if not self.profile.strip():
@@ -32,6 +42,23 @@ class TargetConfiguration:
             raise ValidationError(f"a {self.kind.value} target requires a model")
         if self.kind is TargetKind.HTTP and self.model is not None:
             raise ValidationError("an HTTP target cannot define a model")
+        if self.kind is not TargetKind.LITELLM and (
+            self.parameters is not None
+            or self.toolset is not None
+            or self.max_agent_turns != DEFAULT_MAX_AGENT_TURNS
+        ):
+            raise ValidationError(
+                f"a {self.kind.value} target cannot define parameters, toolset or maxAgentTurns"
+            )
+        if not MIN_AGENT_TURNS <= self.max_agent_turns <= MAX_AGENT_TURNS:
+            raise ValidationError(
+                f"target maxAgentTurns must be between {MIN_AGENT_TURNS} and {MAX_AGENT_TURNS}"
+            )
+
+    @property
+    def runs_as_agent(self) -> bool:
+        """Return whether the target answers simulated tool calls in an agent loop."""
+        return self.toolset is not None
 
 
 @dataclass
