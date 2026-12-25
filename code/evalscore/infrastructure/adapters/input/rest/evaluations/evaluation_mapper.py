@@ -57,9 +57,9 @@ from evalscore.domain.model.evaluations.scorecard import (
     MetricSpec,
     Scorecard,
 )
-from evalscore.domain.model.exceptions.validation_error import ValidationError
 from evalscore.domain.model.traces.evaluation_trace import TraceStepKind
 from evalscore.infrastructure.adapters.input.rest.common.api_value import enum_value, sort_order
+from evalscore.infrastructure.adapters.input.rest.common.request_validation import invalid_request
 from evalscore.infrastructure.adapters.input.rest.traces.trace_mapper import TraceRestMapper
 
 ApiCreateCase = (
@@ -362,5 +362,5 @@ class EvaluationRestMapper:
 
 def _required[T](value: T | None, field: str) -> T:
     if value is None:
-        raise ValidationError(f"{field} cannot be null")
+        raise invalid_request(("body", field), f"{field} cannot be null")
     return value

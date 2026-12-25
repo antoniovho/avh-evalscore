@@ -17,6 +17,7 @@ from avh_evalscore_server.models.scorecard import Scorecard as ApiScorecard
 from avh_evalscore_server.models.sort_order import SortOrder as ApiSortOrder
 from avh_evalscore_server.models.target_kind import TargetKind as ApiTargetKind
 from avh_evalscore_server.models.update_evaluation_request import UpdateEvaluationRequest
+from fastapi.exceptions import RequestValidationError
 
 from evalscore.application.commands.evaluations import CreateEvaluationCommand
 from evalscore.application.queries.evaluations import (
@@ -124,12 +125,22 @@ class TestEvaluationRestMapper:
                 assert getattr(query, field) is getattr(expected, field)
 
     @pytest.mark.parametrize("field", ["name", "target", "scorecard", "repetitions", "concurrency"])
-    def test_when_patch_explicitly_nulls_required_field_expect_validation_error(
+    def test_when_patch_explicitly_nulls_required_field_expect_request_validation_error(
         self, field: str
     ) -> None:
         request = UpdateEvaluationRequest(**{field: None})
-        with pytest.raises(ValidationError, match=f"{field} cannot be null"):
+
+        with pytest.raises(RequestValidationError) as raised:
             EvaluationRestMapper.to_update_evaluation_command(an_evaluation(), request)
+
+        assert raised.value.errors() == [
+            {
+                "type": "value_error",
+                "loc": ("body", field),
+                "msg": f"{field} cannot be null",
+                "input": None,
+            }
+        ]
 
     @pytest.mark.parametrize(
         "kind", [TargetKind.LITELLM, TargetKind.AILLM_RUNTIME], ids=["litellm", "aillm-runtime"]

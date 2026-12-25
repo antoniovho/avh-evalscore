@@ -29,6 +29,7 @@ from evalscore.domain.model.evaluation_runs.evaluation_run import (
     EvaluationRunSummary,
 )
 from evalscore.infrastructure.adapters.input.rest.common.api_value import enum_value, sort_order
+from evalscore.infrastructure.adapters.input.rest.common.request_validation import invalid_request
 from evalscore.infrastructure.adapters.input.rest.evaluations.evaluation_mapper import (
     EvaluationRestMapper,
 )
@@ -92,6 +93,8 @@ class EvaluationRunRestMapper:
         min_score: float | None,
         max_score: float | None,
     ) -> ListEvaluationRunResultsQuery:
+        if min_score is not None and max_score is not None and min_score > max_score:
+            raise invalid_request(("query", "minScore"), "minScore cannot be greater than maxScore")
         return ListEvaluationRunResultsQuery(
             run_id=run_id,
             offset=0 if offset is None else offset,
