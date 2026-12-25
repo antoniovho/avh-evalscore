@@ -33,6 +33,7 @@ from tests.mothers.evaluations import (
     a_judged_metric,
     a_scorecard,
     a_trajectory_case,
+    an_agent_target,
     an_evaluation,
 )
 
@@ -40,6 +41,26 @@ NOW = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
 
 
 class TestPersistenceMappers:
+    def test_when_agent_target_is_snapshotted_expect_round_trip(self) -> None:
+        evaluation = replace(an_evaluation(), target=an_agent_target())
+
+        restored = evaluation_from_payload(evaluation_to_payload(evaluation))
+
+        assert restored == evaluation
+
+    def test_when_target_payload_predates_agent_fields_expect_defaults(self) -> None:
+        payload = evaluation_to_payload(
+            replace(
+                an_evaluation(),
+                target=TargetConfiguration(kind=TargetKind.LITELLM, profile="gw", model="m"),
+            )
+        )
+        payload["target"] = {"kind": "LITELLM", "profile": "gw", "model": "m"}
+
+        target = evaluation_from_payload(payload).target
+
+        assert target == TargetConfiguration(kind=TargetKind.LITELLM, profile="gw", model="m")
+
     def test_when_domain_objects_are_snapshotted_expect_round_trip_without_secret_fields(
         self,
     ) -> None:
