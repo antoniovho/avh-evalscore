@@ -16,6 +16,9 @@
 | Contrato 0.3.0 (Fase 2): scorecards, catálogo, resultados por métrica, juez opcional, JSONL | ✅ mergeado · `avh-evalscore-api-v0.3.0` publicado · toolkit v0.3.1 | app-devtools#85/#86, #44 |
 | Fase 2 · `back-scorecards`: scorecards multimétrica, catálogo de 24 métricas, resultados por métrica, migración `0002` | ✅ mergeado | #45/#47 |
 | Fase 2 · `back-cases-extended`: variables, contextos, expectedTools, tags, import/export JSONL, migración `0003` | ✅ mergeado · backend `v0.3.0` publicado | #46/#48 |
+| Contrato 0.4.0 (Fase 3): toolset simulado, parámetros del target, eficiencia, familia AGENT y `decisionAudit` | 🔎 PR abierta, pendiente de merge y release | app-devtools#87/#88 |
+| Fase 3 · `back-agent-loop-mocks` + `back-efficiency`: bucle agente con tools simuladas e informe de eficiencia | 🔎 PR draft, a mergear junto con la siguiente | #53/#55 |
+| Fase 3 · `back-orchestration`: 10 métricas agénticas DeepEval + `DECISION_QUALITY` con auditoría por decisión | 🔎 PR draft apilada sobre #55 | #54/#56 |
 
 Ya disponible en `main` (no repetir en fases posteriores):
 - Un puerto y un caso de uso por fichero (`application/ports/input/**`, `application/use_cases/**`).
@@ -137,8 +140,11 @@ integraciones dotprompt/Langfuse).
     `CONVERSATION_COMPLETENESS`, `TURN_RELEVANCY`, `TOPIC_ADHERENCE`.
   - Agente: `TASK_COMPLETION`, `TOOL_CORRECTNESS`, `ARGUMENT_CORRECTNESS`, `TOOL_PERMISSION`,
     `TOOL_USE`, `PLAN_QUALITY`, `PLAN_ADHERENCE`, `STEP_EFFICIENCY`, `GOAL_ACCURACY`,
-    `AGENT_LOOP_DETECTION`, `MCP_USE`.
-  - Propias: `DECISION_QUALITY` (auditoría paso a paso). La validación determinista de
+    `AGENT_LOOP_DETECTION`. `MCP_USE` queda aplazada hasta que el target admita servidores
+    MCP. Todas exigen traza del target: sin ella la métrica termina en error.
+  - Propias: `DECISION_QUALITY` (auditoría paso a paso: el juez emite un veredicto por cada
+    decisión del modelo y el score es la media de pesos OPTIMAL 1, ACCEPTABLE 0,7,
+    SUBOPTIMAL 0,3, WRONG 0). La validación determinista de
     trayectoria permanece como condición obligatoria adicional, no como métrica
     ponderada.
 - **TraceStep enriquecido**: `id`/`parentId` (jerarquía), `usage {promptTokens,
@@ -158,9 +164,10 @@ integraciones dotprompt/Langfuse).
   (cualquier error de métrica deja el intento en `ERROR` con score agregado nulo, pero se
   conservan los resultados y trazas del resto de métricas),
   `efficiency {modelCalls, toolCalls, redundantToolCalls, loopsDetected, totalTokens, costUsd,
-  latencyMs, ttftMs}`, `decisionAudit [{stepId, availableTools, chosenAction, verdict
-  OPTIMAL|ACCEPTABLE|SUBOPTIMAL|WRONG, betterAlternative, reason}]` y un `score` agregado
-  ponderado.
+  latencyMs, ttftMs}` y un `score` agregado ponderado. La auditoría
+  `decisionAudit [{stepId, availableTools, chosenAction, verdict
+  OPTIMAL|ACCEPTABLE|SUBOPTIMAL|WRONG, betterAlternative, reason}]` vive en el
+  `metricScore` de `DECISION_QUALITY` (como máximo 1.000 entradas), no en el resultado.
 - **Prompt / PromptVersion** (registro LOCAL): plantilla de mensajes con `{{variables}}`,
   `origin MANUAL|OPTIMIZER|IMPORTED`, notas, autor (`sub` del JWT). `PromptRef {source
   LOCAL|LITELLM, id, version}`.
@@ -342,10 +349,10 @@ integraciones dotprompt/Langfuse).
 | 2 | `contract-v030` | Contrato 0.3.0: scorecards, casos ampliados, import/export | ✅ publicado (app-devtools#86) |
 | 2 | `back-scorecards` | Multimétrica, catálogo DeepEval de respuesta/seguridad/conversación, métricas deterministas, juez opcional (422 si una métrica `requiresJudge` no lo tiene), coste del juez | ✅ #45/#47 |
 | 2 | `back-cases-extended` | variables, context, expectedTools, tags, import/export JSONL | ✅ #46/#48 |
-| 3 | `contract-v040` | Contrato 0.4.0: toolset simulado, parámetros, eficiencia y auditoría de decisiones | ⏳ |
-| 3 | `back-agent-loop-mocks` | Bucle agente en el target LITELLM con tools simuladas | ⏳ |
-| 3 | `back-efficiency` | Informe de eficiencia determinista + loops y redundancias | ⏳ |
-| 3 | `back-orchestration` | Métricas agénticas DeepEval (trace dict) + `DecisionQualityMetric` | ⏳ |
+| 3 | `contract-v040` | Contrato 0.4.0: toolset simulado, parámetros, eficiencia y auditoría de decisiones | 🔎 app-devtools#88 |
+| 3 | `back-agent-loop-mocks` | Bucle agente en el target LITELLM con tools simuladas | 🔎 #55 |
+| 3 | `back-efficiency` | Informe de eficiencia determinista + loops y redundancias | 🔎 #55 |
+| 3 | `back-orchestration` | Métricas agénticas DeepEval (trace dict) + `DecisionQualityMetric` | 🔎 #56 |
 | 4 | `contract-v050` + `back-prompts` | Registro de prompts LOCAL + adaptador LiteLLM solo lectura + snapshot en el run | ⏳ |
 | 5 | `contract-v060` + `back-experiments` | Experimentos, leaderboard (IC, pass@k, Pareto, Elo con ArenaGEval, significancia), confusión de tools | ⏳ |
 | 5 | `back-comparison-gate` | Baseline, comparación de runs, GatePolicy (incluida la política para intentos `ERROR`) | ⏳ |
