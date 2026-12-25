@@ -28,6 +28,7 @@ from evalscore.domain.model.evaluation_runs.evaluation_run import (
     EvaluationRunStatus,
     EvaluationRunSummary,
 )
+from evalscore.domain.model.traces.trace_efficiency import EfficiencyReport
 from evalscore.infrastructure.adapters.input.rest.common.api_value import enum_value, sort_order
 from evalscore.infrastructure.adapters.input.rest.common.request_validation import invalid_request
 from evalscore.infrastructure.adapters.input.rest.evaluations.evaluation_mapper import (
@@ -132,6 +133,8 @@ class EvaluationRunRestMapper:
 
     @staticmethod
     def to_evaluation_result(result: EvaluationResult) -> ApiEvaluationResult:
+        # Measure before bounding, so truncated arguments cannot look like repeated calls.
+        efficiency = result.efficiency
         result = result.bounded(LISTING_PREVIEW_CHARS)
         payload: dict[str, Any] = {
             "id": str(result.identifier),
@@ -155,6 +158,8 @@ class EvaluationRunRestMapper:
             "target": TraceRestMapper.to_usage_totals(usage.target),
             "judge": TraceRestMapper.to_usage_totals(usage.judge),
         }
+        if efficiency is not None:
+            payload["efficiency"] = _efficiency(efficiency)
         if result.trajectory_check is not None:
             payload["trajectory"] = {
                 "traceAvailable": result.trajectory_check.trace_available,
@@ -235,4 +240,17 @@ def _summary(summary: EvaluationRunSummary) -> dict[str, int]:
         "passed": summary.passed,
         "failed": summary.failed,
         "errored": summary.errored,
+    }
+
+
+def _efficiency(report: EfficiencyReport) -> dict[str, Any]:
+    return {
+        "modelCalls": report.model_calls,
+        "toolCalls": report.tool_calls,
+        "redundantToolCalls": report.redundant_tool_calls,
+        "loopsDetected": report.loops_detected,
+        "totalTokens": report.total_tokens,
+        "costUsd": report.cost_usd,
+        "latencyMs": report.latency_ms,
+        "ttftMs": report.ttft_ms,
     }
