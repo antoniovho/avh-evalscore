@@ -1,6 +1,6 @@
 [project]
 name = "avh-evalscore"
-version = "0.1.0"
+version = "0.3.0"
 description = "Contract-first service for authoring and running reproducible LLM evaluations with DeepEval"
 readme = "README.md"
 requires-python = ">=3.12"
