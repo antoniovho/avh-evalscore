@@ -19,6 +19,15 @@ class DomainError(Enum):
     INVALID_JSONL = ("INVALID_JSONL", "Invalid JSONL document")
     INVALID_EVALUATION_CASE = ("INVALID_EVALUATION_CASE", "Invalid evaluation case")
     PAYLOAD_TOO_LARGE = ("PAYLOAD_TOO_LARGE", "Payload Too Large")
+    JUDGE_REQUIRED = ("JUDGE_REQUIRED", "A judge is required by the scorecard metrics")
+    INVALID_EVALUATION_RESULT = (
+        "INVALID_EVALUATION_RESULT",
+        "An evaluation result violates a domain invariant",
+    )
+    INVALID_EVALUATION_TRACE = (
+        "INVALID_EVALUATION_TRACE",
+        "An evaluation trace violates a domain invariant",
+    )
 
     @property
     def code(self) -> str:

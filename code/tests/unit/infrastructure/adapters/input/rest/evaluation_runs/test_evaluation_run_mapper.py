@@ -17,6 +17,7 @@ from avh_evalscore_server.models.evaluation_run_status import (
     EvaluationRunStatus as ApiEvaluationRunStatus,
 )
 from avh_evalscore_server.models.sort_order import SortOrder as ApiSortOrder
+from fastapi.exceptions import RequestValidationError
 
 from evalscore.application.queries.evaluation_runs import (
     EvaluationResultSortBy,
@@ -167,6 +168,21 @@ class TestEvaluationRunRestMapper:
         for field, value in filters.items():
             if isinstance(value, Enum):
                 assert getattr(query, field) is getattr(expected, field)
+
+    def test_when_min_score_exceeds_max_score_expect_request_validation_error(self) -> None:
+        with pytest.raises(RequestValidationError) as raised:
+            EvaluationRunRestMapper.to_list_evaluation_run_results_query(
+                RUN_ID, None, None, None, None, None, None, None, min_score=0.8, max_score=0.2
+            )
+
+        assert raised.value.errors() == [
+            {
+                "type": "value_error",
+                "loc": ("query", "minScore"),
+                "msg": "minScore cannot be greater than maxScore",
+                "input": None,
+            }
+        ]
 
     def test_when_metric_score_is_mapped_expect_judge_trace_and_verdict_preserved(self) -> None:
         result = a_result()

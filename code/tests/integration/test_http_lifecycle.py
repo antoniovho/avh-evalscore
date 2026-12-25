@@ -363,22 +363,28 @@ async def test_http_errors_use_problem_details(
 
 
 @pytest.mark.parametrize(
-    ("target", "scorecard"),
+    ("target", "scorecard", "problem_type"),
     [
         (
             {"kind": "HTTP", "profile": "runtime"},
             {"judge": JUDGE, "metrics": [_metric("a", "G_EVAL")]},
+            "/problems/validation-error",
         ),
         (
             {"kind": "AILLM_RUNTIME", "profile": "runtime"},
             {"judge": JUDGE, "metrics": [_metric("toxicity", "TOXICITY")]},
+            "/problems/request-validation",
         ),
-        ({"kind": "HTTP", "profile": "runtime"}, {"metrics": [G_EVAL]}),
+        (
+            {"kind": "HTTP", "profile": "runtime"},
+            {"metrics": [G_EVAL]},
+            "/problems/judge-required",
+        ),
     ],
     ids=["g-eval-requires-criteria", "aillm-requires-model", "judged-metric-requires-judge"],
 )
 async def test_http_rejects_incomplete_configuration_without_persisting_evaluation(
-    http_client, target: dict[str, str], scorecard: dict
+    http_client, target: dict[str, str], scorecard: dict, problem_type: str
 ) -> None:
     client, _ = http_client
 
@@ -393,6 +399,7 @@ async def test_http_rejects_incomplete_configuration_without_persisting_evaluati
 
     assert response.status_code == 422, response.text
     assert response.headers["content-type"] == "application/problem+json"
+    assert response.json()["type"] == problem_type
     response = await client.get("/v1/evaluations")
     assert response.status_code == 200
     assert response.json()["pagination"]["total"] == 0
@@ -436,6 +443,28 @@ async def _create_evaluation(client: httpx.AsyncClient) -> str:
     )
     assert response.status_code == 201, response.text
     return response.json()["id"]
+
+
+async def test_http_rejects_explicit_null_in_patch_as_request_validation(http_client) -> None:
+    client, _ = http_client
+    evaluation_id = await _create_evaluation(client)
+
+    response = await client.patch(f"/v1/evaluations/{evaluation_id}", json={"name": None})
+
+    assert response.status_code == 422, response.text
+    assert response.json()["type"] == "/problems/request-validation"
+
+
+async def test_http_rejects_inverted_score_bounds_as_request_validation(http_client) -> None:
+    client, _ = http_client
+
+    response = await client.get(
+        "/v1/evaluation-runs/00000000-0000-0000-0000-000000000099/results",
+        params={"minScore": 0.8, "maxScore": 0.2},
+    )
+
+    assert response.status_code == 422, response.text
+    assert response.json()["type"] == "/problems/request-validation"
 
 
 def _jsonl(*records: object) -> bytes:

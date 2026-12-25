@@ -14,7 +14,6 @@ from evalscore.application.use_cases.evaluation_runs.list_evaluation_run_results
     ListEvaluationRunResultsUseCase,
 )
 from evalscore.domain.model.exceptions.entity_not_found_error import EntityNotFoundError
-from evalscore.domain.model.exceptions.validation_error import ValidationError
 from tests.mothers.application import InMemoryEvaluationRunRepository
 from tests.mothers.evaluations import CASE_ID, RUN_ID, a_result, a_run
 
@@ -49,28 +48,15 @@ class TestListEvaluationRunResultsUseCase:
         assert page is expected
         repository.find_results_page.assert_awaited_once_with(query)
 
-    @pytest.mark.parametrize(
-        ("run_exists", "error", "message"),
-        [
-            (True, ValidationError, "min_score cannot be greater than max_score"),
-            (False, EntityNotFoundError, f"evaluation run '{RUN_ID}' was not found"),
-        ],
-        ids=["invalid-bounds", "missing-run-takes-precedence"],
-    )
-    async def test_when_score_bounds_are_invalid_expect_existing_error_precedence(
-        self, mocker: MockerFixture, run_exists, error, message
+    async def test_when_run_is_missing_expect_entity_not_found_without_reading_results(
+        self, mocker: MockerFixture
     ) -> None:
         repository = InMemoryEvaluationRunRepository()
-        if run_exists:
-            await repository.save(a_run())
-        query = ListEvaluationRunResultsQuery(
-            run_id=RUN_ID, offset=0, limit=20, min_score=0.8, max_score=0.2
-        )
+        query = ListEvaluationRunResultsQuery(run_id=RUN_ID, offset=0, limit=20)
         find_page = mocker.spy(repository, "find_results_page")
         use_case = ListEvaluationRunResultsUseCase(repository)
 
-        with pytest.raises(error, match=message) as raised:
+        with pytest.raises(EntityNotFoundError, match=f"evaluation run '{RUN_ID}' was not found"):
             await use_case.execute(query)
 
-        assert str(raised.value) == message
         find_page.assert_not_awaited()

@@ -9,7 +9,9 @@ from evalscore.domain.model.evaluations.evaluation import (
     Evaluation,
 )
 from evalscore.domain.model.evaluations.evaluation_case import EvaluationCase
-from evalscore.domain.model.exceptions.validation_error import ValidationError
+from evalscore.domain.model.exceptions.invalid_evaluation_trace_error import (
+    InvalidEvaluationTraceError,
+)
 from evalscore.domain.model.traces.evaluation_trace import (
     EvaluationTrace,
     TargetInvocationResult,
@@ -110,7 +112,7 @@ def _trace_step_from_payload(payload: object) -> TraceStep:
             ttft_ms=_optional_integer(payload, "ttftMs"),
             tool_calls=_tool_calls(payload.get("toolCalls")),
         )
-    except (KeyError, TypeError, ValueError, ValidationError) as error:
+    except (KeyError, TypeError, ValueError, InvalidEvaluationTraceError) as error:
         raise RuntimeError("HTTP target trace step is invalid") from error
 
 

@@ -13,6 +13,7 @@ from evalscore.domain.model.evaluations.metric_catalog import (
     MetricParameterType,
     metric_definition,
 )
+from evalscore.domain.model.exceptions.judge_required_error import JudgeRequiredError
 from evalscore.domain.model.exceptions.validation_error import ValidationError
 
 MAX_SCORECARD_METRICS = 100
@@ -81,11 +82,11 @@ class Scorecard:
         if duplicates:
             raise ValidationError(f"scorecard metric ids must be unique: {', '.join(duplicates)}")
         if self.judge is None:
-            needing_judge = [metric.identifier for metric in self.metrics if metric.requires_judge]
+            needing_judge = tuple(
+                metric.identifier for metric in self.metrics if metric.requires_judge
+            )
             if needing_judge:
-                raise ValidationError(
-                    "a judge is required by scorecard metrics: " + ", ".join(needing_judge)
-                )
+                raise JudgeRequiredError(needing_judge)
 
 
 def _validate_params(metric: MetricSpec) -> None:

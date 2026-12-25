@@ -13,7 +13,9 @@ from evalscore.domain.model.evaluations.scorecard import (
     MetricSpec,
     Scorecard,
 )
-from evalscore.domain.model.exceptions.validation_error import ValidationError
+from evalscore.domain.model.exceptions.invalid_evaluation_result_error import (
+    InvalidEvaluationResultError,
+)
 from evalscore.domain.model.traces.evaluation_trace import (
     EvaluationTrace,
     UsageTotals,
@@ -150,9 +152,9 @@ class EvaluationResult:
 
     def __post_init__(self) -> None:
         if self.attempt < 1:
-            raise ValidationError("evaluation result attempt must be positive")
+            raise InvalidEvaluationResultError("evaluation result attempt must be positive")
         if not 1 <= len(self.metric_scores) <= MAX_SCORECARD_METRICS:
-            raise ValidationError(
+            raise InvalidEvaluationResultError(
                 f"an evaluation result requires between 1 and {MAX_SCORECARD_METRICS} metric scores"
             )
         if self.error_code is not None:
@@ -160,7 +162,9 @@ class EvaluationResult:
         else:
             _validate_evaluated(self.score, self.passed, self.reasoning, self.error_message)
             if any(metric.error_code is not None for metric in self.metric_scores):
-                raise ValidationError("an evaluated result cannot contain errored metrics")
+                raise InvalidEvaluationResultError(
+                    "an evaluated result cannot contain errored metrics"
+                )
 
     @classmethod
     def from_metric_scores(
@@ -319,11 +323,13 @@ def _validate_errored(
     score: float | None, passed: bool | None, reasoning: str | None, error_message: str | None
 ) -> None:
     if score is not None or passed is not None or reasoning is not None:
-        raise ValidationError("an errored evaluation outcome cannot have a verdict")
+        raise InvalidEvaluationResultError("an errored evaluation outcome cannot have a verdict")
     if not error_message or not error_message.strip():
-        raise ValidationError("an errored evaluation outcome requires an error message")
+        raise InvalidEvaluationResultError(
+            "an errored evaluation outcome requires an error message"
+        )
     if len(error_message) > MAX_ERROR_MESSAGE_LENGTH:
-        raise ValidationError(
+        raise InvalidEvaluationResultError(
             f"evaluation error message cannot exceed {MAX_ERROR_MESSAGE_LENGTH} characters"
         )
 
@@ -332,11 +338,13 @@ def _validate_evaluated(
     score: float | None, passed: bool | None, reasoning: str | None, error_message: str | None
 ) -> None:
     if score is None or passed is None or reasoning is None:
-        raise ValidationError("an evaluated outcome requires a score, verdict and reasoning")
+        raise InvalidEvaluationResultError(
+            "an evaluated outcome requires a score, verdict and reasoning"
+        )
     if not 0 <= score <= 1:
-        raise ValidationError("evaluation score must be between zero and one")
+        raise InvalidEvaluationResultError("evaluation score must be between zero and one")
     if error_message is not None:
-        raise ValidationError("an evaluated outcome cannot have an error message")
+        raise InvalidEvaluationResultError("an evaluated outcome cannot have an error message")
 
 
 def _error_message(error: BaseException | str) -> str:
