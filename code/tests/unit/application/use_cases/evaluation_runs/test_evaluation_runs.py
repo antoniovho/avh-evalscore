@@ -36,6 +36,7 @@ from evalscore.domain.model.evaluations.evaluation_case import (
     TrajectoryStepExpectation,
 )
 from evalscore.domain.model.exceptions.entity_not_found_error import EntityNotFoundError
+from evalscore.domain.model.exceptions.target_invocation_error import TargetInvocationError
 from evalscore.domain.model.traces.evaluation_trace import (
     TraceStepKind,
 )
@@ -60,6 +61,7 @@ from tests.mothers.application import (
     _an_evaluation,
     _an_evaluation_case,
 )
+from tests.mothers.evaluations import an_enriched_trace
 
 OTHER_CASE_ID = UUID("00000000-0000-0000-0000-000000000005")
 
@@ -331,6 +333,29 @@ class TestProcessNextEvaluationRunUseCase:
         }
         assert {result.error_message for result in errored} == {"RuntimeError: target returned 503"}
         assert all(result.output is None for result in errored)
+
+    async def test_when_target_fails_with_partial_trace_expect_errored_attempt_keeps_trace(
+        self,
+    ) -> None:
+        partial_trace = an_enriched_trace()
+
+        class TurnLimitTargetInvoker(StubTargetInvoker):
+            async def invoke(self, evaluation, evaluation_case, cancellation):
+                raise TargetInvocationError("agent reached 3 turns", partial_trace)
+
+        evaluation_run = replace(
+            _a_created_evaluation_run(_an_evaluation(repetitions=1)),
+            case_snapshot=(_an_evaluation_case(),),
+        )
+        run_repository = InMemoryEvaluationRunRepository([evaluation_run])
+        use_case = _a_processor(run_repository, TurnLimitTargetInvoker())
+
+        await use_case.execute()
+
+        (result,) = run_repository.results
+        assert result.error_code is EvaluationResultErrorCode.TARGET_INVOCATION_ERROR
+        assert result.error_message == "TargetInvocationError: agent reached 3 turns"
+        assert result.trace == partial_trace
 
     async def test_when_attempt_is_evaluated_expect_providers_receive_run_snapshot_and_output(
         self, mocker
