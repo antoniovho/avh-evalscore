@@ -35,6 +35,7 @@ from evalscore.domain.model.evaluations.evaluation_case import EvaluationCase, E
 from evalscore.domain.model.evaluations.metric_catalog import MetricKind
 from evalscore.domain.model.evaluations.scorecard import MetricSpec, Scorecard
 from evalscore.domain.model.exceptions.judge_required_error import JudgeRequiredError
+from evalscore.domain.model.exceptions.validation_error import ValidationError
 from evalscore.domain.model.traces.evaluation_trace import TraceStepKind
 from evalscore.infrastructure.adapters.input.rest.evaluations.evaluation_mapper import (
     EvaluationRestMapper,
@@ -45,6 +46,7 @@ from tests.mothers.evaluations import (
     a_judged_metric,
     a_scorecard,
     a_trajectory_case,
+    an_agent_target,
     an_evaluation,
 )
 
@@ -201,6 +203,49 @@ class TestEvaluationRestMapper:
             for metric in scorecard.metrics
         ]
         assert ("judge" in payload["scorecard"]) is (scorecard.judge is not None)
+
+    def test_when_agent_target_is_mapped_expect_contract_round_trip(self) -> None:
+        evaluation = replace(an_evaluation(), target=an_agent_target())
+
+        payload = EvaluationRestMapper.to_evaluation(evaluation).to_dict()
+        command = EvaluationRestMapper.to_create_evaluation_command(
+            CreateEvaluationRequest.from_dict(payload)
+        )
+
+        assert command.target == evaluation.target
+        assert payload["target"] == {
+            "kind": "LITELLM",
+            "profile": "gw",
+            "model": "openai/gpt-4.1-mini",
+            "parameters": {"temperature": 0, "maxTokens": 256, "topP": 1, "seed": 42},
+            "toolset": [
+                {
+                    "name": "get_order",
+                    "description": "Returns the status of an order.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {"orderId": {"type": "string"}},
+                        "required": ["orderId"],
+                    },
+                    "responses": [
+                        {"arguments": {"orderId": "A-1"}, "output": '{"status":"SHIPPED"}'}
+                    ],
+                    "defaultOutput": '{"error":"order not found"}',
+                }
+            ],
+            "maxAgentTurns": 3,
+        }
+
+    def test_when_agent_toolset_repeats_names_expect_validation_error(self) -> None:
+        payload = EvaluationRestMapper.to_evaluation(
+            replace(an_evaluation(), target=an_agent_target())
+        ).to_dict()
+        payload["target"]["toolset"] *= 2
+
+        with pytest.raises(ValidationError, match="names must be unique"):
+            EvaluationRestMapper.to_create_evaluation_command(
+                CreateEvaluationRequest.from_dict(payload)
+            )
 
     def test_when_scorecard_needs_missing_judge_expect_validation_error(self) -> None:
         request = UpdateEvaluationRequest(

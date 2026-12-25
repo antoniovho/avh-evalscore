@@ -17,6 +17,8 @@ from avh_evalscore_server.models.evaluation import Evaluation as ApiEvaluation
 from avh_evalscore_server.models.evaluation_case import EvaluationCase as ApiEvaluationCase
 from avh_evalscore_server.models.evaluation_case_list_response import EvaluationCaseListResponse
 from avh_evalscore_server.models.evaluation_list_response import EvaluationListResponse
+from avh_evalscore_server.models.lite_llm_target import LiteLLMTarget
+from avh_evalscore_server.models.mock_tool import MockTool as ApiMockTool
 from avh_evalscore_server.models.pagination import Pagination
 from avh_evalscore_server.models.scorecard import Scorecard as ApiScorecard
 from avh_evalscore_server.models.target_configuration import (
@@ -37,6 +39,13 @@ from evalscore.application.queries.evaluations import (
     EvaluationSortBy,
     ListEvaluationCasesQuery,
     ListEvaluationsQuery,
+)
+from evalscore.domain.model.evaluations.agent_toolset import (
+    DEFAULT_MAX_AGENT_TURNS,
+    AgentToolset,
+    MockTool,
+    MockToolResponse,
+    ModelParameters,
 )
 from evalscore.domain.model.evaluations.evaluation import (
     Evaluation,
@@ -174,15 +183,7 @@ class EvaluationRestMapper:
                 "id": str(evaluation.identifier),
                 "name": evaluation.name,
                 "description": evaluation.description,
-                "target": {
-                    "kind": evaluation.target.kind.value,
-                    "profile": evaluation.target.profile,
-                    **(
-                        {"model": evaluation.target.model}
-                        if evaluation.target.kind in {TargetKind.LITELLM, TargetKind.AILLM_RUNTIME}
-                        else {}
-                    ),
-                },
+                "target": EvaluationRestMapper._target_to_api(evaluation.target),
                 "scorecard": EvaluationRestMapper._scorecard_to_api(evaluation.scorecard),
                 "repetitions": evaluation.repetitions,
                 "concurrency": evaluation.concurrency,
@@ -248,9 +249,61 @@ class EvaluationRestMapper:
     @staticmethod
     def _target_from_api(target: ApiTargetConfiguration) -> TargetConfiguration:
         value = _required(target.actual_instance, "target")
+        if not isinstance(value, LiteLLMTarget):
+            return TargetConfiguration(
+                kind=TargetKind(value.kind),
+                profile=value.profile,
+                model=getattr(value, "model", None),
+            )
+        parameters = value.parameters
         return TargetConfiguration(
-            kind=TargetKind(value.kind), profile=value.profile, model=getattr(value, "model", None)
+            kind=TargetKind.LITELLM,
+            profile=value.profile,
+            model=value.model,
+            parameters=(
+                ModelParameters(
+                    temperature=parameters.temperature,
+                    max_tokens=parameters.max_tokens,
+                    top_p=parameters.top_p,
+                    seed=parameters.seed,
+                )
+                if parameters is not None
+                else None
+            ),
+            toolset=(
+                AgentToolset(tools=tuple(_mock_tool_from_api(tool) for tool in value.toolset))
+                if value.toolset is not None
+                else None
+            ),
+            max_agent_turns=(
+                value.max_agent_turns
+                if value.max_agent_turns is not None
+                else DEFAULT_MAX_AGENT_TURNS
+            ),
         )
+
+    @staticmethod
+    def _target_to_api(target: TargetConfiguration) -> dict[str, Any]:
+        payload: dict[str, Any] = {"kind": target.kind.value, "profile": target.profile}
+        if target.kind in {TargetKind.LITELLM, TargetKind.AILLM_RUNTIME}:
+            payload["model"] = target.model
+        if target.kind is not TargetKind.LITELLM:
+            return payload
+        if target.parameters is not None:
+            payload["parameters"] = {
+                key: value
+                for key, value in (
+                    ("temperature", target.parameters.temperature),
+                    ("maxTokens", target.parameters.max_tokens),
+                    ("topP", target.parameters.top_p),
+                    ("seed", target.parameters.seed),
+                )
+                if value is not None
+            }
+        if target.toolset is not None:
+            payload["toolset"] = [_mock_tool_to_api(tool) for tool in target.toolset.tools]
+        payload["maxAgentTurns"] = target.max_agent_turns
+        return payload
 
     @staticmethod
     def _scorecard_from_api(scorecard: ApiScorecard) -> Scorecard:
@@ -358,6 +411,35 @@ class EvaluationRestMapper:
     @staticmethod
     def _trajectory_step_from_api(step: Any) -> TrajectoryStepExpectation:
         return TrajectoryStepExpectation(kind=TraceStepKind(enum_value(step.kind)), name=step.name)
+
+
+def _mock_tool_from_api(tool: ApiMockTool) -> MockTool:
+    return MockTool(
+        name=tool.name,
+        description=tool.description,
+        parameters=tool.parameters,
+        responses=tuple(
+            MockToolResponse(arguments=response.arguments, output=response.output)
+            for response in tool.responses or ()
+        ),
+        default_output=tool.default_output,
+    )
+
+
+def _mock_tool_to_api(tool: MockTool) -> dict[str, Any]:
+    payload: dict[str, Any] = {"name": tool.name}
+    if tool.description is not None:
+        payload["description"] = tool.description
+    if tool.parameters is not None:
+        payload["parameters"] = dict(tool.parameters)
+    if tool.responses:
+        payload["responses"] = [
+            {"arguments": dict(response.arguments), "output": response.output}
+            for response in tool.responses
+        ]
+    if tool.default_output is not None:
+        payload["defaultOutput"] = tool.default_output
+    return payload
 
 
 def _required[T](value: T | None, field: str) -> T:
