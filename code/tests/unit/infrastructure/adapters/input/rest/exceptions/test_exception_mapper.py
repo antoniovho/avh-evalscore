@@ -16,6 +16,7 @@ from evalscore.domain.model.exceptions.evaluation_configuration_unavailable_erro
     EvaluationConfigurationUnavailableError,
 )
 from evalscore.domain.model.exceptions.invalid_run_transition_error import InvalidRunTransitionError
+from evalscore.domain.model.exceptions.judge_required_error import JudgeRequiredError
 from evalscore.domain.model.exceptions.validation_error import ValidationError
 from evalscore.infrastructure.adapters.input.rest.exceptions.exception_mapper import ExceptionMapper
 
@@ -30,8 +31,15 @@ class TestExceptionMapper:
             (EntityNotFoundError("evaluation", "missing"), 404),
             (InvalidRunTransitionError("COMPLETED", "RUNNING"), 409),
             (EvaluationConfigurationUnavailableError("model is not available"), 502),
+            (JudgeRequiredError(("accuracy",)), 422),
         ],
-        ids=["invalid-domain-value", "missing-resource", "invalid-run-transition", "availability"],
+        ids=[
+            "invalid-domain-value",
+            "missing-resource",
+            "invalid-run-transition",
+            "availability",
+            "judge-required",
+        ],
     )
     def test_when_domain_error_is_mapped_expect_safe_problem_details(
         self, error: DomainException, status: int

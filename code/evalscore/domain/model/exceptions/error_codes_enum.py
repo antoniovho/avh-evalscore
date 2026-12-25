@@ -19,6 +19,7 @@ class DomainError(Enum):
     INVALID_JSONL = ("INVALID_JSONL", "Invalid JSONL document")
     INVALID_EVALUATION_CASE = ("INVALID_EVALUATION_CASE", "Invalid evaluation case")
     PAYLOAD_TOO_LARGE = ("PAYLOAD_TOO_LARGE", "Payload Too Large")
+    JUDGE_REQUIRED = ("JUDGE_REQUIRED", "A judge is required by the scorecard metrics")
 
     @property
     def code(self) -> str:

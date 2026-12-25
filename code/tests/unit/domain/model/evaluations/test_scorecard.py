@@ -7,6 +7,8 @@ from evalscore.domain.model.evaluations.scorecard import (
     MetricSpec,
     Scorecard,
 )
+from evalscore.domain.model.exceptions.error_origin_enum import ErrorOrigin
+from evalscore.domain.model.exceptions.judge_required_error import JudgeRequiredError
 from evalscore.domain.model.exceptions.validation_error import ValidationError
 from tests.mothers.evaluations import a_deterministic_metric, a_judge, a_judged_metric
 
@@ -86,9 +88,19 @@ class TestMetricSpec:
 
 
 class TestScorecard:
-    def test_when_judged_metric_has_no_judge_expect_validation_error(self) -> None:
-        with pytest.raises(ValidationError, match="a judge is required by scorecard metrics: acc"):
-            Scorecard(judge=None, metrics=(a_deterministic_metric(), a_judged_metric("acc")))
+    def test_when_judged_metrics_have_no_judge_expect_judge_required_error(self) -> None:
+        with pytest.raises(JudgeRequiredError) as raised:
+            Scorecard(
+                judge=None,
+                metrics=(a_judged_metric("acc"), a_deterministic_metric(), a_judged_metric("tone")),
+            )
+
+        assert raised.value.code == "JUDGE_REQUIRED"
+        assert raised.value.origin is ErrorOrigin.USER
+        assert raised.value.metric_ids == ("acc", "tone")
+        assert raised.value.error_description == (
+            "a judge is required by scorecard metrics: acc, tone"
+        )
 
     def test_when_only_deterministic_metrics_have_no_judge_expect_valid_scorecard(self) -> None:
         scorecard = Scorecard(judge=None, metrics=(a_deterministic_metric(),))
