@@ -21,6 +21,7 @@ from evalscore.domain.model.traces.evaluation_trace import (
     UsageTotals,
     bound_text,
 )
+from evalscore.domain.model.traces.trace_efficiency import EfficiencyReport
 
 MAX_ERROR_MESSAGE_LENGTH = 1000
 
@@ -270,6 +271,11 @@ class EvaluationResult:
                 UsageTotals(),
             ),
         )
+
+    @property
+    def efficiency(self) -> EfficiencyReport | None:
+        """Return the efficiency of the target trace, when the target reported one."""
+        return EfficiencyReport.from_trace(self.trace) if self.trace is not None else None
 
     @property
     def status(self) -> EvaluationResultStatus:
