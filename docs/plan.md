@@ -13,9 +13,9 @@
 | Migraciones versionadas con Alembic | ✅ mergeado | #31/#32 |
 | Corrección de routing para modelos tras LiteLLM gateway | ✅ mergeado | #34/#35 |
 | `local-stack` (Dockerfile, compose raíz, seed, Makefile) | ✅ mergeado | #33/#38 |
-| Contrato 0.3.0 (Fase 2): scorecards, catálogo, resultados por métrica, juez opcional, JSONL | ✅ mergeado · release junto con la implementación · toolkit v0.3.1 | app-devtools#85/#86, #44 |
+| Contrato 0.3.0 (Fase 2): scorecards, catálogo, resultados por métrica, juez opcional, JSONL | ✅ mergeado · `avh-evalscore-api-v0.3.0` publicado · toolkit v0.3.1 | app-devtools#85/#86, #44 |
 | Fase 2 · `back-scorecards`: scorecards multimétrica, catálogo de 24 métricas, resultados por métrica, migración `0002` | ✅ mergeado | #45/#47 |
-| Fase 2 · `back-cases-extended`: variables, contextos, expectedTools, tags, import/export JSONL, migración `0003` | 🔄 en revisión | #46 |
+| Fase 2 · `back-cases-extended`: variables, contextos, expectedTools, tags, import/export JSONL, migración `0003` | ✅ mergeado · backend `v0.3.0` publicado | #46/#48 |
 
 Ya disponible en `main` (no repetir en fases posteriores):
 - Un puerto y un caso de uso por fichero (`application/ports/input/**`, `application/use_cases/**`).
@@ -339,9 +339,9 @@ integraciones dotprompt/Langfuse).
 | 1 | `back-trace-enrichment` | Usage/coste/latencia/TTFT/toolCalls/jerarquía en trazas | ✅ #30 |
 | 1 | `local-stack` | Dockerfiles, compose raíz, seed y Makefile raíz | ✅ #33/#38 |
 | 1 | `db-migrations` | Migraciones versionadas *forward-only* con Alembic | ✅ #31/#32 |
-| 2 | `contract-v030` | Contrato 0.3.0: scorecards, casos ampliados, import/export | ✅ app-devtools#86 · sin release hasta la implementación |
+| 2 | `contract-v030` | Contrato 0.3.0: scorecards, casos ampliados, import/export | ✅ publicado (app-devtools#86) |
 | 2 | `back-scorecards` | Multimétrica, catálogo DeepEval de respuesta/seguridad/conversación, métricas deterministas, juez opcional (422 si una métrica `requiresJudge` no lo tiene), coste del juez | ✅ #45/#47 |
-| 2 | `back-cases-extended` | variables, context, expectedTools, tags, import/export JSONL | 🔄 #46 |
+| 2 | `back-cases-extended` | variables, context, expectedTools, tags, import/export JSONL | ✅ #46/#48 |
 | 3 | `contract-v040` | Contrato 0.4.0: toolset simulado, parámetros, eficiencia y auditoría de decisiones | ⏳ |
 | 3 | `back-agent-loop-mocks` | Bucle agente en el target LITELLM con tools simuladas | ⏳ |
 | 3 | `back-efficiency` | Informe de eficiencia determinista + loops y redundancias | ⏳ |
