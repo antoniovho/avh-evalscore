@@ -12,7 +12,10 @@ from evalscore.domain.model.evaluation_runs.evaluation_result import (
     TrajectoryCheck,
 )
 from evalscore.domain.model.evaluations.evaluation_case import TrajectoryStepExpectation
-from evalscore.domain.model.exceptions.validation_error import ValidationError
+from evalscore.domain.model.exceptions.error_origin_enum import ErrorOrigin
+from evalscore.domain.model.exceptions.invalid_evaluation_result_error import (
+    InvalidEvaluationResultError,
+)
 from evalscore.domain.model.traces.evaluation_trace import TraceStepKind
 from tests.mothers.evaluations import (
     CASE_ID,
@@ -102,7 +105,7 @@ class TestEvaluationResult:
     ) -> None:
         errored = an_errored_result()
 
-        with pytest.raises(ValidationError):
+        with pytest.raises(InvalidEvaluationResultError):
             replace(errored, **changes)
 
     @pytest.mark.parametrize(
@@ -116,15 +119,17 @@ class TestEvaluationResult:
         ],
         ids=["no-score", "no-verdict", "no-reasoning", "score-out-of-range", "error-message"],
     )
-    def test_when_evaluated_result_is_inconsistent_expect_validation_error(
+    def test_when_evaluated_result_is_inconsistent_expect_internal_result_error(
         self, changes: dict[str, object], message: str
     ) -> None:
         result = a_result()
 
-        with pytest.raises(ValidationError) as raised:
+        with pytest.raises(InvalidEvaluationResultError) as raised:
             replace(result, **changes)
 
         assert str(raised.value) == message
+        assert raised.value.code == "INVALID_EVALUATION_RESULT"
+        assert raised.value.origin is ErrorOrigin.INTERNAL
 
     def test_when_errored_result_gets_failed_trajectory_check_expect_evidence_without_verdict(
         self,
@@ -198,7 +203,7 @@ class TestEvaluationResult:
             a_judged_metric(), MetricResultErrorCode.METRIC_EVALUATION_ERROR, "boom"
         )
 
-        with pytest.raises(ValidationError, match="cannot contain errored metrics"):
+        with pytest.raises(InvalidEvaluationResultError, match="cannot contain errored metrics"):
             replace(a_result(), metric_scores=(errored_metric,))
 
 

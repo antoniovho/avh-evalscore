@@ -6,7 +6,9 @@ from datetime import datetime
 from enum import StrEnum
 from types import MappingProxyType
 
-from evalscore.domain.model.exceptions.validation_error import ValidationError
+from evalscore.domain.model.exceptions.invalid_evaluation_trace_error import (
+    InvalidEvaluationTraceError,
+)
 
 MAX_TRACE_STEPS = 1000
 MAX_TOOL_CALLS_PER_STEP = 100
@@ -52,7 +54,7 @@ class TokenUsage:
             min(self.prompt_tokens, self.completion_tokens, self.total_tokens, self.cached_tokens)
             < 0
         ):
-            raise ValidationError("token usage cannot be negative")
+            raise InvalidEvaluationTraceError("token usage cannot be negative")
 
 
 @dataclass(frozen=True)
@@ -65,9 +67,11 @@ class ToolCall:
 
     def __post_init__(self) -> None:
         if not self.name.strip() or len(self.name) > MAX_TOOL_CALL_FIELD_LENGTH:
-            raise ValidationError("tool call name must be between 1 and 255 characters")
+            raise InvalidEvaluationTraceError("tool call name must be between 1 and 255 characters")
         if self.call_id is not None and not 0 < len(self.call_id) <= MAX_TOOL_CALL_FIELD_LENGTH:
-            raise ValidationError("tool call identifier must be between 1 and 255 characters")
+            raise InvalidEvaluationTraceError(
+                "tool call identifier must be between 1 and 255 characters"
+            )
 
 
 @dataclass(frozen=True)
@@ -117,22 +121,24 @@ class TraceStep:
 
     def __post_init__(self) -> None:
         if self.name is not None and not self.name.strip():
-            raise ValidationError("trace step name cannot be blank")
+            raise InvalidEvaluationTraceError("trace step name cannot be blank")
         if self.finished_at < self.started_at:
-            raise ValidationError("trace step cannot finish before it starts")
+            raise InvalidEvaluationTraceError("trace step cannot finish before it starts")
         for identifier in (self.step_id, self.parent_id):
             if identifier is not None and not 0 < len(identifier) <= MAX_STEP_ID_LENGTH:
-                raise ValidationError("trace step identifiers must be between 1 and 100 characters")
+                raise InvalidEvaluationTraceError(
+                    "trace step identifiers must be between 1 and 100 characters"
+                )
         if self.cost_usd is not None and self.cost_usd < 0:
-            raise ValidationError("trace step cost cannot be negative")
+            raise InvalidEvaluationTraceError("trace step cost cannot be negative")
         if self.ttft_ms is not None and self.ttft_ms < 0:
-            raise ValidationError("trace step time to first token cannot be negative")
+            raise InvalidEvaluationTraceError("trace step time to first token cannot be negative")
         if len(self.tool_calls) > MAX_TOOL_CALLS_PER_STEP:
-            raise ValidationError(
+            raise InvalidEvaluationTraceError(
                 f"trace step cannot request more than {MAX_TOOL_CALLS_PER_STEP} tool calls"
             )
         if any(not key or not isinstance(value, str) for key, value in self.metadata.items()):
-            raise ValidationError(
+            raise InvalidEvaluationTraceError(
                 "trace step metadata must contain non-empty string keys and values"
             )
         object.__setattr__(self, "metadata", MappingProxyType(dict(self.metadata)))
@@ -168,7 +174,9 @@ class EvaluationTrace:
 
     def __post_init__(self) -> None:
         if len(self.steps) > MAX_TRACE_STEPS:
-            raise ValidationError(f"evaluation trace cannot exceed {MAX_TRACE_STEPS} steps")
+            raise InvalidEvaluationTraceError(
+                f"evaluation trace cannot exceed {MAX_TRACE_STEPS} steps"
+            )
 
     def bounded(self, max_chars: int) -> "EvaluationTrace":
         """Return the trace with every step bounded to ``max_chars``."""
@@ -198,4 +206,4 @@ class TargetInvocationResult:
 
     def __post_init__(self) -> None:
         if not self.output.strip():
-            raise ValidationError("target invocation output cannot be empty")
+            raise InvalidEvaluationTraceError("target invocation output cannot be empty")

@@ -3,7 +3,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from evalscore.domain.model.exceptions.validation_error import ValidationError
+from evalscore.domain.model.exceptions.error_origin_enum import ErrorOrigin
+from evalscore.domain.model.exceptions.invalid_evaluation_trace_error import (
+    InvalidEvaluationTraceError,
+)
 from evalscore.domain.model.traces.evaluation_trace import (
     MAX_STEP_ERROR_LENGTH,
     MAX_TOOL_CALLS_PER_STEP,
@@ -42,7 +45,7 @@ class TestTraceStep:
     def test_when_step_finishes_before_it_starts_expect_validation_error(self) -> None:
         finished_at = NOW - timedelta(seconds=1)
 
-        with pytest.raises(ValidationError, match="cannot finish before"):
+        with pytest.raises(InvalidEvaluationTraceError, match="cannot finish before"):
             TraceStep(
                 kind=TraceStepKind.MODEL,
                 name="gemini",
@@ -113,13 +116,15 @@ class TestEvaluationTraceBounds:
 
         assert len(trace.steps) == MAX_TRACE_STEPS
 
-    def test_when_trace_exceeds_maximum_steps_expect_validation_error(self) -> None:
+    def test_when_trace_exceeds_maximum_steps_expect_internal_trace_error(self) -> None:
         steps = tuple(_a_step(None, None) for _ in range(MAX_TRACE_STEPS + 1))
 
-        with pytest.raises(ValidationError) as raised:
+        with pytest.raises(InvalidEvaluationTraceError) as raised:
             EvaluationTrace(steps=steps)
 
         assert str(raised.value) == "evaluation trace cannot exceed 1000 steps"
+        assert raised.value.code == "INVALID_EVALUATION_TRACE"
+        assert raised.value.origin is ErrorOrigin.INTERNAL
 
     def test_when_trace_is_bounded_expect_every_step_bounded(self) -> None:
         trace = EvaluationTrace(steps=(_a_step("x" * 30, None), _a_step("short", None)))
@@ -149,7 +154,7 @@ class TestTraceStepEnrichment:
     ) -> None:
         step = _a_step(None, None)
 
-        with pytest.raises(ValidationError, match=message):
+        with pytest.raises(InvalidEvaluationTraceError, match=message):
             replace(step, **changes)
 
     @pytest.mark.parametrize(
@@ -162,7 +167,7 @@ class TestTraceStepEnrichment:
     ) -> None:
         usage = TokenUsage(prompt_tokens=1, completion_tokens=1, total_tokens=2)
 
-        with pytest.raises(ValidationError, match="token usage cannot be negative"):
+        with pytest.raises(InvalidEvaluationTraceError, match="token usage cannot be negative"):
             replace(usage, **changes)
 
     @pytest.mark.parametrize(
@@ -175,7 +180,7 @@ class TestTraceStepEnrichment:
     ) -> None:
         call = ToolCall(name="get_order", call_id="call-1")
 
-        with pytest.raises(ValidationError):
+        with pytest.raises(InvalidEvaluationTraceError):
             replace(call, **changes)
 
     def test_when_step_error_is_too_long_expect_bounded_copy(self) -> None:
@@ -245,7 +250,7 @@ class TestTargetInvocationResult:
         assert result.trace is trace
 
     def test_when_output_is_blank_expect_validation_error(self) -> None:
-        with pytest.raises(ValidationError, match="cannot be empty"):
+        with pytest.raises(InvalidEvaluationTraceError, match="cannot be empty"):
             TargetInvocationResult(output=" ")
 
 

@@ -5,7 +5,9 @@ import pytest
 from pydantic import SecretStr
 
 from evalscore.config import HttpTargetProfile, ProviderProfilesSettings
-from evalscore.domain.model.exceptions.validation_error import ValidationError
+from evalscore.domain.model.exceptions.invalid_evaluation_trace_error import (
+    InvalidEvaluationTraceError,
+)
 from evalscore.domain.model.traces.evaluation_trace import (
     MAX_TRACE_STEPS,
     TokenUsage,
@@ -178,7 +180,7 @@ class TestHttpTraceEnvelope:
         step = {"kind": "TOOL", "startedAt": NOW.isoformat(), "finishedAt": NOW.isoformat()}
         envelope = {"output": "ok", "trace": {"steps": [step] * (MAX_TRACE_STEPS + 1)}}
 
-        with pytest.raises(ValidationError, match="cannot exceed 1000 steps"):
+        with pytest.raises(InvalidEvaluationTraceError, match="cannot exceed 1000 steps"):
             _invocation_from_http_envelope(envelope)
 
     def test_when_runtime_step_is_long_expect_complete_content_kept(self) -> None:
