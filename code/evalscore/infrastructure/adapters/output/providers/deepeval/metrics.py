@@ -85,10 +85,13 @@ def deepeval_test_case(
             ],
             chatbot_role=str(role) if role is not None else None,
         )
+    details = evaluation_case.details
     return LLMTestCase(
         input=_input_for_case(evaluation_case),
         actual_output=output,
         expected_output=evaluation_case.expected_output,
+        context=list(details.context) or None,
+        retrieval_context=list(details.retrieval_context) or None,
     )
 
 
@@ -96,6 +99,10 @@ def _g_eval(metric: MetricSpec, common: dict[str, Any], case: EvaluationCase) ->
     params = [SingleTurnParams.INPUT, SingleTurnParams.ACTUAL_OUTPUT]
     if case.expected_output is not None:
         params.append(SingleTurnParams.EXPECTED_OUTPUT)
+    if case.details.context:
+        params.append(SingleTurnParams.CONTEXT)
+    if case.details.retrieval_context:
+        params.append(SingleTurnParams.RETRIEVAL_CONTEXT)
     return GEval(
         name=metric.identifier,
         criteria=_optional_text(metric.params, "criteria"),
