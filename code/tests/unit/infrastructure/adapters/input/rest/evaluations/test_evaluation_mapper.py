@@ -189,7 +189,7 @@ class TestEvaluationRestMapper:
             "kind": kind.value,
             "profile": evaluation.target.profile,
             "model": evaluation.target.model,
-        }
+        } | ({"maxAgentTurns": 5} if kind is TargetKind.LITELLM else {})
         assert payload["scorecard"]["metrics"] == [
             {
                 "id": metric.identifier,

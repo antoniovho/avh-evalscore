@@ -5,7 +5,7 @@ info:
     name: Antonio Velasco Horcajada
   description: API for authoring and executing reproducible LLM evaluations.
   title: AVH Evalscore
-  version: 0.3.0
+  version: 0.4.0
 servers:
 - description: Local development server
   url: http://localhost:8080
@@ -2312,12 +2312,284 @@ components:
       format: uuid
       title: id
       type: string
+    ModelParameters:
+      additionalProperties: false
+      description: Sampling parameters sent with every target model call. Omitted
+        values use the provider defaults.
+      example:
+        temperature: 0
+        maxTokens: 1024
+        topP: 1
+        seed: 42
+      properties:
+        temperature:
+          example: 0
+          maximum: 2
+          minimum: 0
+          title: temperature
+          type: number
+        maxTokens:
+          example: 1024
+          maximum: 1000000
+          minimum: 1
+          title: maxTokens
+          type: integer
+        topP:
+          example: 1
+          maximum: 1
+          minimum: 0
+          title: topP
+          type: number
+        seed:
+          example: 42
+          title: seed
+          type: integer
+      title: ModelParameters
+      type: object
+    MockToolResponse:
+      additionalProperties: false
+      description: "Fixed output returned when a tool call matches arguments. A call\
+        \ matches when every configured argument equals the argument the model sent;\
+        \ unlisted arguments are ignored, so an empty object matches any call."
+      example:
+        arguments:
+          orderId: A-1001
+        output: "{\"status\": \"SHIPPED\"}"
+      properties:
+        arguments:
+          additionalProperties: true
+          example:
+            orderId: A-1001
+          title: arguments
+          type: object
+        output:
+          example: "{\"status\": \"SHIPPED\"}"
+          maxLength: 100000
+          title: output
+          type: string
+      required:
+      - arguments
+      - output
+      title: MockToolResponse
+      type: object
+    MockTool:
+      additionalProperties: false
+      description: "Simulated function tool offered to the target model. The first\
+        \ matching response is returned; otherwise defaultOutput. Calls that match\
+        \ no response and have no defaultOutput, call an unknown tool or send invalid\
+        \ JSON arguments are returned to the model as errors and recorded as failed\
+        \ TOOL steps."
+      example:
+        name: get_order_status
+        description: Returns the shipping status of an order.
+        parameters:
+          type: object
+          properties:
+            orderId:
+              type: string
+          required:
+          - orderId
+        responses:
+        - arguments:
+            orderId: A-1001
+          output: "{\"status\": \"SHIPPED\"}"
+        - arguments:
+            orderId: A-1001
+          output: "{\"status\": \"SHIPPED\"}"
+        - arguments:
+            orderId: A-1001
+          output: "{\"status\": \"SHIPPED\"}"
+        - arguments:
+            orderId: A-1001
+          output: "{\"status\": \"SHIPPED\"}"
+        - arguments:
+            orderId: A-1001
+          output: "{\"status\": \"SHIPPED\"}"
+        defaultOutput: "{\"error\": \"order not found\"}"
+      properties:
+        name:
+          description: "Function name, unique within the toolset."
+          example: get_order_status
+          pattern: "^[A-Za-z0-9_-]{1,64}$"
+          title: name
+          type: string
+        description:
+          example: Returns the shipping status of an order.
+          maxLength: 1024
+          minLength: 1
+          title: description
+          type: string
+        parameters:
+          additionalProperties: true
+          description: JSON Schema (draft 2020-12) of the function arguments. Defaults
+            to an object without constraints.
+          example:
+            type: object
+            properties:
+              orderId:
+                type: string
+            required:
+            - orderId
+          title: parameters
+          type: object
+        responses:
+          items:
+            $ref: "#/components/schemas/MockToolResponse"
+          maxItems: 50
+          title: responses
+          type: array
+        defaultOutput:
+          example: "{\"error\": \"order not found\"}"
+          maxLength: 100000
+          title: defaultOutput
+          type: string
+      required:
+      - name
+      title: MockTool
+      type: object
     LiteLLMTarget:
       additionalProperties: false
       example:
         kind: LITELLM
         profile: profile
         model: model
+        parameters:
+          temperature: 0
+          maxTokens: 1024
+          topP: 1
+          seed: 42
+        toolset:
+        - name: get_order_status
+          description: Returns the shipping status of an order.
+          parameters:
+            type: object
+            properties:
+              orderId:
+                type: string
+            required:
+            - orderId
+          responses:
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          defaultOutput: "{\"error\": \"order not found\"}"
+        - name: get_order_status
+          description: Returns the shipping status of an order.
+          parameters:
+            type: object
+            properties:
+              orderId:
+                type: string
+            required:
+            - orderId
+          responses:
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          defaultOutput: "{\"error\": \"order not found\"}"
+        - name: get_order_status
+          description: Returns the shipping status of an order.
+          parameters:
+            type: object
+            properties:
+              orderId:
+                type: string
+            required:
+            - orderId
+          responses:
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          defaultOutput: "{\"error\": \"order not found\"}"
+        - name: get_order_status
+          description: Returns the shipping status of an order.
+          parameters:
+            type: object
+            properties:
+              orderId:
+                type: string
+            required:
+            - orderId
+          responses:
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          defaultOutput: "{\"error\": \"order not found\"}"
+        - name: get_order_status
+          description: Returns the shipping status of an order.
+          parameters:
+            type: object
+            properties:
+              orderId:
+                type: string
+            required:
+            - orderId
+          responses:
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          - arguments:
+              orderId: A-1001
+            output: "{\"status\": \"SHIPPED\"}"
+          defaultOutput: "{\"error\": \"order not found\"}"
+        maxAgentTurns: 2
       properties:
         kind:
           enum:
@@ -2334,6 +2606,27 @@ components:
           minLength: 1
           title: model
           type: string
+        parameters:
+          $ref: "#/components/schemas/ModelParameters"
+        toolset:
+          description: "Simulated tools with unique names. When present, the target\
+            \ runs as an agent: tool calls are answered with the simulated outputs\
+            \ until the model replies without tool calls or maxAgentTurns model calls\
+            \ are made."
+          items:
+            $ref: "#/components/schemas/MockTool"
+          maxItems: 50
+          minItems: 1
+          title: toolset
+          type: array
+        maxAgentTurns:
+          default: 5
+          description: Maximum model calls in the agent loop. Reaching it while the
+            model still requests tools makes the attempt ERROR and keeps its trace.
+          maximum: 20
+          minimum: 1
+          title: maxAgentTurns
+          type: integer
       required:
       - kind
       - model
@@ -2458,6 +2751,17 @@ components:
       - CONVERSATION_COMPLETENESS
       - TURN_RELEVANCY
       - TOPIC_ADHERENCE
+      - TASK_COMPLETION
+      - TOOL_CORRECTNESS
+      - ARGUMENT_CORRECTNESS
+      - TOOL_PERMISSION
+      - TOOL_USE
+      - PLAN_QUALITY
+      - PLAN_ADHERENCE
+      - STEP_EFFICIENCY
+      - GOAL_ACCURACY
+      - AGENT_LOOP_DETECTION
+      - DECISION_QUALITY
       example: G_EVAL
       title: MetricKind
       type: string
@@ -2551,6 +2855,143 @@ components:
           kind: LITELLM
           profile: profile
           model: model
+          parameters:
+            temperature: 0
+            maxTokens: 1024
+            topP: 1
+            seed: 42
+          toolset:
+          - name: get_order_status
+            description: Returns the shipping status of an order.
+            parameters:
+              type: object
+              properties:
+                orderId:
+                  type: string
+              required:
+              - orderId
+            responses:
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            defaultOutput: "{\"error\": \"order not found\"}"
+          - name: get_order_status
+            description: Returns the shipping status of an order.
+            parameters:
+              type: object
+              properties:
+                orderId:
+                  type: string
+              required:
+              - orderId
+            responses:
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            defaultOutput: "{\"error\": \"order not found\"}"
+          - name: get_order_status
+            description: Returns the shipping status of an order.
+            parameters:
+              type: object
+              properties:
+                orderId:
+                  type: string
+              required:
+              - orderId
+            responses:
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            defaultOutput: "{\"error\": \"order not found\"}"
+          - name: get_order_status
+            description: Returns the shipping status of an order.
+            parameters:
+              type: object
+              properties:
+                orderId:
+                  type: string
+              required:
+              - orderId
+            responses:
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            defaultOutput: "{\"error\": \"order not found\"}"
+          - name: get_order_status
+            description: Returns the shipping status of an order.
+            parameters:
+              type: object
+              properties:
+                orderId:
+                  type: string
+              required:
+              - orderId
+            responses:
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            defaultOutput: "{\"error\": \"order not found\"}"
+          maxAgentTurns: 2
         scorecard:
           judge:
             profile: evaluation-judge
@@ -2561,8 +3002,8 @@ components:
             threshold: 0.7
             weight: 1
             params: {}
-        repetitions: 8
-        concurrency: 12
+        repetitions: 60
+        concurrency: 3
         createdAt: 2000-01-23T04:56:07.000+00:00
         updatedAt: 2000-01-23T04:56:07.000+00:00
       properties:
@@ -2617,7 +3058,7 @@ components:
       additionalProperties: false
       example:
         offset: 0
-        limit: 60
+        limit: 56
         total: 0
       properties:
         offset:
@@ -2650,6 +3091,143 @@ components:
             kind: LITELLM
             profile: profile
             model: model
+            parameters:
+              temperature: 0
+              maxTokens: 1024
+              topP: 1
+              seed: 42
+            toolset:
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            maxAgentTurns: 2
           scorecard:
             judge:
               profile: evaluation-judge
@@ -2660,8 +3238,8 @@ components:
               threshold: 0.7
               weight: 1
               params: {}
-          repetitions: 8
-          concurrency: 12
+          repetitions: 60
+          concurrency: 3
           createdAt: 2000-01-23T04:56:07.000+00:00
           updatedAt: 2000-01-23T04:56:07.000+00:00
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -2671,6 +3249,143 @@ components:
             kind: LITELLM
             profile: profile
             model: model
+            parameters:
+              temperature: 0
+              maxTokens: 1024
+              topP: 1
+              seed: 42
+            toolset:
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            maxAgentTurns: 2
           scorecard:
             judge:
               profile: evaluation-judge
@@ -2681,8 +3396,8 @@ components:
               threshold: 0.7
               weight: 1
               params: {}
-          repetitions: 8
-          concurrency: 12
+          repetitions: 60
+          concurrency: 3
           createdAt: 2000-01-23T04:56:07.000+00:00
           updatedAt: 2000-01-23T04:56:07.000+00:00
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -2692,6 +3407,143 @@ components:
             kind: LITELLM
             profile: profile
             model: model
+            parameters:
+              temperature: 0
+              maxTokens: 1024
+              topP: 1
+              seed: 42
+            toolset:
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            maxAgentTurns: 2
           scorecard:
             judge:
               profile: evaluation-judge
@@ -2702,8 +3554,8 @@ components:
               threshold: 0.7
               weight: 1
               params: {}
-          repetitions: 8
-          concurrency: 12
+          repetitions: 60
+          concurrency: 3
           createdAt: 2000-01-23T04:56:07.000+00:00
           updatedAt: 2000-01-23T04:56:07.000+00:00
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -2713,6 +3565,143 @@ components:
             kind: LITELLM
             profile: profile
             model: model
+            parameters:
+              temperature: 0
+              maxTokens: 1024
+              topP: 1
+              seed: 42
+            toolset:
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            maxAgentTurns: 2
           scorecard:
             judge:
               profile: evaluation-judge
@@ -2723,8 +3712,8 @@ components:
               threshold: 0.7
               weight: 1
               params: {}
-          repetitions: 8
-          concurrency: 12
+          repetitions: 60
+          concurrency: 3
           createdAt: 2000-01-23T04:56:07.000+00:00
           updatedAt: 2000-01-23T04:56:07.000+00:00
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -2734,6 +3723,143 @@ components:
             kind: LITELLM
             profile: profile
             model: model
+            parameters:
+              temperature: 0
+              maxTokens: 1024
+              topP: 1
+              seed: 42
+            toolset:
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            maxAgentTurns: 2
           scorecard:
             judge:
               profile: evaluation-judge
@@ -2744,13 +3870,13 @@ components:
               threshold: 0.7
               weight: 1
               params: {}
-          repetitions: 8
-          concurrency: 12
+          repetitions: 60
+          concurrency: 3
           createdAt: 2000-01-23T04:56:07.000+00:00
           updatedAt: 2000-01-23T04:56:07.000+00:00
         pagination:
           offset: 0
-          limit: 60
+          limit: 56
           total: 0
       properties:
         data:
@@ -2821,6 +3947,143 @@ components:
           kind: LITELLM
           profile: profile
           model: model
+          parameters:
+            temperature: 0
+            maxTokens: 1024
+            topP: 1
+            seed: 42
+          toolset:
+          - name: get_order_status
+            description: Returns the shipping status of an order.
+            parameters:
+              type: object
+              properties:
+                orderId:
+                  type: string
+              required:
+              - orderId
+            responses:
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            defaultOutput: "{\"error\": \"order not found\"}"
+          - name: get_order_status
+            description: Returns the shipping status of an order.
+            parameters:
+              type: object
+              properties:
+                orderId:
+                  type: string
+              required:
+              - orderId
+            responses:
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            defaultOutput: "{\"error\": \"order not found\"}"
+          - name: get_order_status
+            description: Returns the shipping status of an order.
+            parameters:
+              type: object
+              properties:
+                orderId:
+                  type: string
+              required:
+              - orderId
+            responses:
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            defaultOutput: "{\"error\": \"order not found\"}"
+          - name: get_order_status
+            description: Returns the shipping status of an order.
+            parameters:
+              type: object
+              properties:
+                orderId:
+                  type: string
+              required:
+              - orderId
+            responses:
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            defaultOutput: "{\"error\": \"order not found\"}"
+          - name: get_order_status
+            description: Returns the shipping status of an order.
+            parameters:
+              type: object
+              properties:
+                orderId:
+                  type: string
+              required:
+              - orderId
+            responses:
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            defaultOutput: "{\"error\": \"order not found\"}"
+          maxAgentTurns: 2
         scorecard:
           judge:
             profile: evaluation-judge
@@ -2875,6 +4138,143 @@ components:
           kind: LITELLM
           profile: profile
           model: model
+          parameters:
+            temperature: 0
+            maxTokens: 1024
+            topP: 1
+            seed: 42
+          toolset:
+          - name: get_order_status
+            description: Returns the shipping status of an order.
+            parameters:
+              type: object
+              properties:
+                orderId:
+                  type: string
+              required:
+              - orderId
+            responses:
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            defaultOutput: "{\"error\": \"order not found\"}"
+          - name: get_order_status
+            description: Returns the shipping status of an order.
+            parameters:
+              type: object
+              properties:
+                orderId:
+                  type: string
+              required:
+              - orderId
+            responses:
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            defaultOutput: "{\"error\": \"order not found\"}"
+          - name: get_order_status
+            description: Returns the shipping status of an order.
+            parameters:
+              type: object
+              properties:
+                orderId:
+                  type: string
+              required:
+              - orderId
+            responses:
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            defaultOutput: "{\"error\": \"order not found\"}"
+          - name: get_order_status
+            description: Returns the shipping status of an order.
+            parameters:
+              type: object
+              properties:
+                orderId:
+                  type: string
+              required:
+              - orderId
+            responses:
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            defaultOutput: "{\"error\": \"order not found\"}"
+          - name: get_order_status
+            description: Returns the shipping status of an order.
+            parameters:
+              type: object
+              properties:
+                orderId:
+                  type: string
+              required:
+              - orderId
+            responses:
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            - arguments:
+                orderId: A-1001
+              output: "{\"status\": \"SHIPPED\"}"
+            defaultOutput: "{\"error\": \"order not found\"}"
+          maxAgentTurns: 2
         scorecard:
           judge:
             profile: evaluation-judge
@@ -3504,7 +4904,7 @@ components:
           updatedAt: 2000-01-23T04:56:07.000+00:00
         pagination:
           offset: 0
-          limit: 60
+          limit: 56
           total: 0
       properties:
         data:
@@ -4087,6 +5487,66 @@ components:
       - steps
       title: EvaluationTrace
       type: object
+    DecisionVerdict:
+      description: "Judge verdict on one agent decision. The DECISION_QUALITY score\
+        \ is the mean of OPTIMAL 1, ACCEPTABLE 0.7, SUBOPTIMAL 0.3 and WRONG 0."
+      enum:
+      - OPTIMAL
+      - ACCEPTABLE
+      - SUBOPTIMAL
+      - WRONG
+      example: OPTIMAL
+      title: DecisionVerdict
+      type: string
+    DecisionAuditEntry:
+      additionalProperties: false
+      description: Judge assessment of one MODEL step that requested tools or gave
+        the final answer.
+      properties:
+        stepId:
+          description: Identifier of the audited MODEL step in the target trace.
+          example: model-1
+          maxLength: 100
+          minLength: 1
+          title: stepId
+          type: string
+        availableTools:
+          example:
+          - get_order_status
+          - cancel_order
+          items:
+            maxLength: 255
+            type: string
+          maxItems: 50
+          title: availableTools
+          type: array
+        chosenAction:
+          description: "The tool calls requested by the step, or its final answer."
+          example: "get_order_status({\"orderId\":\"A-1001\"})"
+          maxLength: 5000
+          title: chosenAction
+          type: string
+        verdict:
+          $ref: "#/components/schemas/DecisionVerdict"
+        betterAlternative:
+          description: "A better action, when the verdict is not OPTIMAL."
+          maxLength: 5000
+          nullable: true
+          title: betterAlternative
+          type: string
+        reason:
+          example: The order status is needed before answering.
+          maxLength: 5000
+          title: reason
+          type: string
+      required:
+      - availableTools
+      - chosenAction
+      - reason
+      - stepId
+      - verdict
+      title: DecisionAuditEntry
+      type: object
     EvaluationMetricResult:
       additionalProperties: false
       description: Outcome of one configured metric for a result attempt. judgeTrace
@@ -4152,6 +5612,14 @@ components:
           nullable: true
           title: errorMessage
           type: string
+        decisionAudit:
+          description: "Per-decision verdicts of a DECISION_QUALITY metric, in trace\
+            \ order. Absent for other metric kinds."
+          items:
+            $ref: "#/components/schemas/DecisionAuditEntry"
+          maxItems: 1000
+          title: decisionAudit
+          type: array
       required:
       - judgeCostUsd
       - kind
@@ -4204,6 +5672,66 @@ components:
       - traceAvailable
       title: TrajectoryCheck
       type: object
+    EfficiencyReport:
+      additionalProperties: false
+      description: Deterministic efficiency of the target trace. A redundant tool
+        call repeats an earlier call with the same name and arguments; a loop is a
+        run of consecutive repetitions of the same tool-call sequence. latencyMs spans
+        from the first step start to the last step end.
+      example:
+        modelCalls: 0
+        toolCalls: 0
+        redundantToolCalls: 0
+        loopsDetected: 0
+        totalTokens: 0
+        costUsd: 0.4145608029883936
+        latencyMs: 0
+        ttftMs: 0
+      properties:
+        modelCalls:
+          minimum: 0
+          title: modelCalls
+          type: integer
+        toolCalls:
+          minimum: 0
+          title: toolCalls
+          type: integer
+        redundantToolCalls:
+          minimum: 0
+          title: redundantToolCalls
+          type: integer
+        loopsDetected:
+          minimum: 0
+          title: loopsDetected
+          type: integer
+        totalTokens:
+          minimum: 0
+          title: totalTokens
+          type: integer
+        costUsd:
+          minimum: 0
+          nullable: true
+          title: costUsd
+          type: number
+        latencyMs:
+          minimum: 0
+          title: latencyMs
+          type: integer
+        ttftMs:
+          description: "Time to first token of the first MODEL step, when reported."
+          minimum: 0
+          nullable: true
+          title: ttftMs
+          type: integer
+      required:
+      - latencyMs
+      - loopsDetected
+      - modelCalls
+      - redundantToolCalls
+      - toolCalls
+      - totalTokens
+      title: EfficiencyReport
+      type: object
     UsageTotals:
       additionalProperties: false
       description: Totals over the MODEL steps of one trace. costUsd sums the costs
@@ -4214,7 +5742,7 @@ components:
         completionTokens: 0
         totalTokens: 0
         cachedTokens: 0
-        costUsd: 0.4145608029883936
+        costUsd: 0.4965218492984954
       properties:
         modelCalls:
           minimum: 0
@@ -4260,14 +5788,14 @@ components:
           completionTokens: 0
           totalTokens: 0
           cachedTokens: 0
-          costUsd: 0.4145608029883936
+          costUsd: 0.4965218492984954
         judge:
           modelCalls: 0
           promptTokens: 0
           completionTokens: 0
           totalTokens: 0
           cachedTokens: 0
-          costUsd: 0.4145608029883936
+          costUsd: 0.4965218492984954
       properties:
         target:
           $ref: "#/components/schemas/UsageTotals"
@@ -4315,6 +5843,15 @@ components:
             name: name
           - kind: MODEL
             name: name
+        efficiency:
+          modelCalls: 0
+          toolCalls: 0
+          redundantToolCalls: 0
+          loopsDetected: 0
+          totalTokens: 0
+          costUsd: 0.4145608029883936
+          latencyMs: 0
+          ttftMs: 0
         usage:
           target:
             modelCalls: 0
@@ -4322,14 +5859,14 @@ components:
             completionTokens: 0
             totalTokens: 0
             cachedTokens: 0
-            costUsd: 0.4145608029883936
+            costUsd: 0.4965218492984954
           judge:
             modelCalls: 0
             promptTokens: 0
             completionTokens: 0
             totalTokens: 0
             cachedTokens: 0
-            costUsd: 0.4145608029883936
+            costUsd: 0.4965218492984954
         createdAt: 2000-01-23T04:56:07.000+00:00
       properties:
         id:
@@ -4414,6 +5951,8 @@ components:
           $ref: "#/components/schemas/EvaluationTrace"
         trajectory:
           $ref: "#/components/schemas/TrajectoryCheck"
+        efficiency:
+          $ref: "#/components/schemas/EfficiencyReport"
         usage:
           $ref: "#/components/schemas/ResultUsage"
         createdAt:
@@ -4446,6 +5985,143 @@ components:
             kind: LITELLM
             profile: profile
             model: model
+            parameters:
+              temperature: 0
+              maxTokens: 1024
+              topP: 1
+              seed: 42
+            toolset:
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            - name: get_order_status
+              description: Returns the shipping status of an order.
+              parameters:
+                type: object
+                properties:
+                  orderId:
+                    type: string
+                required:
+                - orderId
+              responses:
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              - arguments:
+                  orderId: A-1001
+                output: "{\"status\": \"SHIPPED\"}"
+              defaultOutput: "{\"error\": \"order not found\"}"
+            maxAgentTurns: 2
           scorecard:
             judge:
               profile: evaluation-judge
@@ -4456,8 +6132,8 @@ components:
               threshold: 0.7
               weight: 1
               params: {}
-          repetitions: 8
-          concurrency: 12
+          repetitions: 60
+          concurrency: 3
           createdAt: 2000-01-23T04:56:07.000+00:00
           updatedAt: 2000-01-23T04:56:07.000+00:00
         createdAt: 2000-01-23T04:56:07.000+00:00
@@ -4504,6 +6180,15 @@ components:
               name: name
             - kind: MODEL
               name: name
+          efficiency:
+            modelCalls: 0
+            toolCalls: 0
+            redundantToolCalls: 0
+            loopsDetected: 0
+            totalTokens: 0
+            costUsd: 0.4145608029883936
+            latencyMs: 0
+            ttftMs: 0
           usage:
             target:
               modelCalls: 0
@@ -4511,14 +6196,14 @@ components:
               completionTokens: 0
               totalTokens: 0
               cachedTokens: 0
-              costUsd: 0.4145608029883936
+              costUsd: 0.4965218492984954
             judge:
               modelCalls: 0
               promptTokens: 0
               completionTokens: 0
               totalTokens: 0
               cachedTokens: 0
-              costUsd: 0.4145608029883936
+              costUsd: 0.4965218492984954
           createdAt: 2000-01-23T04:56:07.000+00:00
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -4554,6 +6239,15 @@ components:
               name: name
             - kind: MODEL
               name: name
+          efficiency:
+            modelCalls: 0
+            toolCalls: 0
+            redundantToolCalls: 0
+            loopsDetected: 0
+            totalTokens: 0
+            costUsd: 0.4145608029883936
+            latencyMs: 0
+            ttftMs: 0
           usage:
             target:
               modelCalls: 0
@@ -4561,14 +6255,14 @@ components:
               completionTokens: 0
               totalTokens: 0
               cachedTokens: 0
-              costUsd: 0.4145608029883936
+              costUsd: 0.4965218492984954
             judge:
               modelCalls: 0
               promptTokens: 0
               completionTokens: 0
               totalTokens: 0
               cachedTokens: 0
-              costUsd: 0.4145608029883936
+              costUsd: 0.4965218492984954
           createdAt: 2000-01-23T04:56:07.000+00:00
       properties:
         id:
@@ -4630,6 +6324,143 @@ components:
               kind: LITELLM
               profile: profile
               model: model
+              parameters:
+                temperature: 0
+                maxTokens: 1024
+                topP: 1
+                seed: 42
+              toolset:
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              maxAgentTurns: 2
             scorecard:
               judge:
                 profile: evaluation-judge
@@ -4640,8 +6471,8 @@ components:
                 threshold: 0.7
                 weight: 1
                 params: {}
-            repetitions: 8
-            concurrency: 12
+            repetitions: 60
+            concurrency: 3
             createdAt: 2000-01-23T04:56:07.000+00:00
             updatedAt: 2000-01-23T04:56:07.000+00:00
           createdAt: 2000-01-23T04:56:07.000+00:00
@@ -4688,6 +6519,15 @@ components:
                 name: name
               - kind: MODEL
                 name: name
+            efficiency:
+              modelCalls: 0
+              toolCalls: 0
+              redundantToolCalls: 0
+              loopsDetected: 0
+              totalTokens: 0
+              costUsd: 0.4145608029883936
+              latencyMs: 0
+              ttftMs: 0
             usage:
               target:
                 modelCalls: 0
@@ -4695,14 +6535,14 @@ components:
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
               judge:
                 modelCalls: 0
                 promptTokens: 0
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
             createdAt: 2000-01-23T04:56:07.000+00:00
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -4738,6 +6578,15 @@ components:
                 name: name
               - kind: MODEL
                 name: name
+            efficiency:
+              modelCalls: 0
+              toolCalls: 0
+              redundantToolCalls: 0
+              loopsDetected: 0
+              totalTokens: 0
+              costUsd: 0.4145608029883936
+              latencyMs: 0
+              ttftMs: 0
             usage:
               target:
                 modelCalls: 0
@@ -4745,14 +6594,14 @@ components:
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
               judge:
                 modelCalls: 0
                 promptTokens: 0
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
             createdAt: 2000-01-23T04:56:07.000+00:00
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           evaluationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -4765,6 +6614,143 @@ components:
               kind: LITELLM
               profile: profile
               model: model
+              parameters:
+                temperature: 0
+                maxTokens: 1024
+                topP: 1
+                seed: 42
+              toolset:
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              maxAgentTurns: 2
             scorecard:
               judge:
                 profile: evaluation-judge
@@ -4775,8 +6761,8 @@ components:
                 threshold: 0.7
                 weight: 1
                 params: {}
-            repetitions: 8
-            concurrency: 12
+            repetitions: 60
+            concurrency: 3
             createdAt: 2000-01-23T04:56:07.000+00:00
             updatedAt: 2000-01-23T04:56:07.000+00:00
           createdAt: 2000-01-23T04:56:07.000+00:00
@@ -4823,6 +6809,15 @@ components:
                 name: name
               - kind: MODEL
                 name: name
+            efficiency:
+              modelCalls: 0
+              toolCalls: 0
+              redundantToolCalls: 0
+              loopsDetected: 0
+              totalTokens: 0
+              costUsd: 0.4145608029883936
+              latencyMs: 0
+              ttftMs: 0
             usage:
               target:
                 modelCalls: 0
@@ -4830,14 +6825,14 @@ components:
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
               judge:
                 modelCalls: 0
                 promptTokens: 0
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
             createdAt: 2000-01-23T04:56:07.000+00:00
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -4873,6 +6868,15 @@ components:
                 name: name
               - kind: MODEL
                 name: name
+            efficiency:
+              modelCalls: 0
+              toolCalls: 0
+              redundantToolCalls: 0
+              loopsDetected: 0
+              totalTokens: 0
+              costUsd: 0.4145608029883936
+              latencyMs: 0
+              ttftMs: 0
             usage:
               target:
                 modelCalls: 0
@@ -4880,14 +6884,14 @@ components:
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
               judge:
                 modelCalls: 0
                 promptTokens: 0
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
             createdAt: 2000-01-23T04:56:07.000+00:00
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           evaluationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -4900,6 +6904,143 @@ components:
               kind: LITELLM
               profile: profile
               model: model
+              parameters:
+                temperature: 0
+                maxTokens: 1024
+                topP: 1
+                seed: 42
+              toolset:
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              maxAgentTurns: 2
             scorecard:
               judge:
                 profile: evaluation-judge
@@ -4910,8 +7051,8 @@ components:
                 threshold: 0.7
                 weight: 1
                 params: {}
-            repetitions: 8
-            concurrency: 12
+            repetitions: 60
+            concurrency: 3
             createdAt: 2000-01-23T04:56:07.000+00:00
             updatedAt: 2000-01-23T04:56:07.000+00:00
           createdAt: 2000-01-23T04:56:07.000+00:00
@@ -4958,6 +7099,15 @@ components:
                 name: name
               - kind: MODEL
                 name: name
+            efficiency:
+              modelCalls: 0
+              toolCalls: 0
+              redundantToolCalls: 0
+              loopsDetected: 0
+              totalTokens: 0
+              costUsd: 0.4145608029883936
+              latencyMs: 0
+              ttftMs: 0
             usage:
               target:
                 modelCalls: 0
@@ -4965,14 +7115,14 @@ components:
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
               judge:
                 modelCalls: 0
                 promptTokens: 0
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
             createdAt: 2000-01-23T04:56:07.000+00:00
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -5008,6 +7158,15 @@ components:
                 name: name
               - kind: MODEL
                 name: name
+            efficiency:
+              modelCalls: 0
+              toolCalls: 0
+              redundantToolCalls: 0
+              loopsDetected: 0
+              totalTokens: 0
+              costUsd: 0.4145608029883936
+              latencyMs: 0
+              ttftMs: 0
             usage:
               target:
                 modelCalls: 0
@@ -5015,14 +7174,14 @@ components:
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
               judge:
                 modelCalls: 0
                 promptTokens: 0
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
             createdAt: 2000-01-23T04:56:07.000+00:00
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           evaluationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -5035,6 +7194,143 @@ components:
               kind: LITELLM
               profile: profile
               model: model
+              parameters:
+                temperature: 0
+                maxTokens: 1024
+                topP: 1
+                seed: 42
+              toolset:
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              maxAgentTurns: 2
             scorecard:
               judge:
                 profile: evaluation-judge
@@ -5045,8 +7341,8 @@ components:
                 threshold: 0.7
                 weight: 1
                 params: {}
-            repetitions: 8
-            concurrency: 12
+            repetitions: 60
+            concurrency: 3
             createdAt: 2000-01-23T04:56:07.000+00:00
             updatedAt: 2000-01-23T04:56:07.000+00:00
           createdAt: 2000-01-23T04:56:07.000+00:00
@@ -5093,6 +7389,15 @@ components:
                 name: name
               - kind: MODEL
                 name: name
+            efficiency:
+              modelCalls: 0
+              toolCalls: 0
+              redundantToolCalls: 0
+              loopsDetected: 0
+              totalTokens: 0
+              costUsd: 0.4145608029883936
+              latencyMs: 0
+              ttftMs: 0
             usage:
               target:
                 modelCalls: 0
@@ -5100,14 +7405,14 @@ components:
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
               judge:
                 modelCalls: 0
                 promptTokens: 0
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
             createdAt: 2000-01-23T04:56:07.000+00:00
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -5143,6 +7448,15 @@ components:
                 name: name
               - kind: MODEL
                 name: name
+            efficiency:
+              modelCalls: 0
+              toolCalls: 0
+              redundantToolCalls: 0
+              loopsDetected: 0
+              totalTokens: 0
+              costUsd: 0.4145608029883936
+              latencyMs: 0
+              ttftMs: 0
             usage:
               target:
                 modelCalls: 0
@@ -5150,14 +7464,14 @@ components:
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
               judge:
                 modelCalls: 0
                 promptTokens: 0
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
             createdAt: 2000-01-23T04:56:07.000+00:00
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           evaluationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -5170,6 +7484,143 @@ components:
               kind: LITELLM
               profile: profile
               model: model
+              parameters:
+                temperature: 0
+                maxTokens: 1024
+                topP: 1
+                seed: 42
+              toolset:
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              - name: get_order_status
+                description: Returns the shipping status of an order.
+                parameters:
+                  type: object
+                  properties:
+                    orderId:
+                      type: string
+                  required:
+                  - orderId
+                responses:
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                - arguments:
+                    orderId: A-1001
+                  output: "{\"status\": \"SHIPPED\"}"
+                defaultOutput: "{\"error\": \"order not found\"}"
+              maxAgentTurns: 2
             scorecard:
               judge:
                 profile: evaluation-judge
@@ -5180,8 +7631,8 @@ components:
                 threshold: 0.7
                 weight: 1
                 params: {}
-            repetitions: 8
-            concurrency: 12
+            repetitions: 60
+            concurrency: 3
             createdAt: 2000-01-23T04:56:07.000+00:00
             updatedAt: 2000-01-23T04:56:07.000+00:00
           createdAt: 2000-01-23T04:56:07.000+00:00
@@ -5228,6 +7679,15 @@ components:
                 name: name
               - kind: MODEL
                 name: name
+            efficiency:
+              modelCalls: 0
+              toolCalls: 0
+              redundantToolCalls: 0
+              loopsDetected: 0
+              totalTokens: 0
+              costUsd: 0.4145608029883936
+              latencyMs: 0
+              ttftMs: 0
             usage:
               target:
                 modelCalls: 0
@@ -5235,14 +7695,14 @@ components:
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
               judge:
                 modelCalls: 0
                 promptTokens: 0
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
             createdAt: 2000-01-23T04:56:07.000+00:00
           - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
             caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -5278,6 +7738,15 @@ components:
                 name: name
               - kind: MODEL
                 name: name
+            efficiency:
+              modelCalls: 0
+              toolCalls: 0
+              redundantToolCalls: 0
+              loopsDetected: 0
+              totalTokens: 0
+              costUsd: 0.4145608029883936
+              latencyMs: 0
+              ttftMs: 0
             usage:
               target:
                 modelCalls: 0
@@ -5285,18 +7754,18 @@ components:
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
               judge:
                 modelCalls: 0
                 promptTokens: 0
                 completionTokens: 0
                 totalTokens: 0
                 cachedTokens: 0
-                costUsd: 0.4145608029883936
+                costUsd: 0.4965218492984954
             createdAt: 2000-01-23T04:56:07.000+00:00
         pagination:
           offset: 0
-          limit: 60
+          limit: 56
           total: 0
       properties:
         data:
@@ -5371,6 +7840,15 @@ components:
               name: name
             - kind: MODEL
               name: name
+          efficiency:
+            modelCalls: 0
+            toolCalls: 0
+            redundantToolCalls: 0
+            loopsDetected: 0
+            totalTokens: 0
+            costUsd: 0.4145608029883936
+            latencyMs: 0
+            ttftMs: 0
           usage:
             target:
               modelCalls: 0
@@ -5378,14 +7856,14 @@ components:
               completionTokens: 0
               totalTokens: 0
               cachedTokens: 0
-              costUsd: 0.4145608029883936
+              costUsd: 0.4965218492984954
             judge:
               modelCalls: 0
               promptTokens: 0
               completionTokens: 0
               totalTokens: 0
               cachedTokens: 0
-              costUsd: 0.4145608029883936
+              costUsd: 0.4965218492984954
           createdAt: 2000-01-23T04:56:07.000+00:00
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -5421,6 +7899,15 @@ components:
               name: name
             - kind: MODEL
               name: name
+          efficiency:
+            modelCalls: 0
+            toolCalls: 0
+            redundantToolCalls: 0
+            loopsDetected: 0
+            totalTokens: 0
+            costUsd: 0.4145608029883936
+            latencyMs: 0
+            ttftMs: 0
           usage:
             target:
               modelCalls: 0
@@ -5428,14 +7915,14 @@ components:
               completionTokens: 0
               totalTokens: 0
               cachedTokens: 0
-              costUsd: 0.4145608029883936
+              costUsd: 0.4965218492984954
             judge:
               modelCalls: 0
               promptTokens: 0
               completionTokens: 0
               totalTokens: 0
               cachedTokens: 0
-              costUsd: 0.4145608029883936
+              costUsd: 0.4965218492984954
           createdAt: 2000-01-23T04:56:07.000+00:00
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -5471,6 +7958,15 @@ components:
               name: name
             - kind: MODEL
               name: name
+          efficiency:
+            modelCalls: 0
+            toolCalls: 0
+            redundantToolCalls: 0
+            loopsDetected: 0
+            totalTokens: 0
+            costUsd: 0.4145608029883936
+            latencyMs: 0
+            ttftMs: 0
           usage:
             target:
               modelCalls: 0
@@ -5478,14 +7974,14 @@ components:
               completionTokens: 0
               totalTokens: 0
               cachedTokens: 0
-              costUsd: 0.4145608029883936
+              costUsd: 0.4965218492984954
             judge:
               modelCalls: 0
               promptTokens: 0
               completionTokens: 0
               totalTokens: 0
               cachedTokens: 0
-              costUsd: 0.4145608029883936
+              costUsd: 0.4965218492984954
           createdAt: 2000-01-23T04:56:07.000+00:00
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -5521,6 +8017,15 @@ components:
               name: name
             - kind: MODEL
               name: name
+          efficiency:
+            modelCalls: 0
+            toolCalls: 0
+            redundantToolCalls: 0
+            loopsDetected: 0
+            totalTokens: 0
+            costUsd: 0.4145608029883936
+            latencyMs: 0
+            ttftMs: 0
           usage:
             target:
               modelCalls: 0
@@ -5528,14 +8033,14 @@ components:
               completionTokens: 0
               totalTokens: 0
               cachedTokens: 0
-              costUsd: 0.4145608029883936
+              costUsd: 0.4965218492984954
             judge:
               modelCalls: 0
               promptTokens: 0
               completionTokens: 0
               totalTokens: 0
               cachedTokens: 0
-              costUsd: 0.4145608029883936
+              costUsd: 0.4965218492984954
           createdAt: 2000-01-23T04:56:07.000+00:00
         - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -5571,6 +8076,15 @@ components:
               name: name
             - kind: MODEL
               name: name
+          efficiency:
+            modelCalls: 0
+            toolCalls: 0
+            redundantToolCalls: 0
+            loopsDetected: 0
+            totalTokens: 0
+            costUsd: 0.4145608029883936
+            latencyMs: 0
+            ttftMs: 0
           usage:
             target:
               modelCalls: 0
@@ -5578,18 +8092,18 @@ components:
               completionTokens: 0
               totalTokens: 0
               cachedTokens: 0
-              costUsd: 0.4145608029883936
+              costUsd: 0.4965218492984954
             judge:
               modelCalls: 0
               promptTokens: 0
               completionTokens: 0
               totalTokens: 0
               cachedTokens: 0
-              costUsd: 0.4145608029883936
+              costUsd: 0.4965218492984954
           createdAt: 2000-01-23T04:56:07.000+00:00
         pagination:
           offset: 0
-          limit: 60
+          limit: 56
           total: 0
       properties:
         data:
@@ -5674,6 +8188,7 @@ components:
       - RESPONSE
       - SAFETY
       - CONVERSATION
+      - AGENT
       example: RESPONSE
       title: MetricFamily
       type: string
