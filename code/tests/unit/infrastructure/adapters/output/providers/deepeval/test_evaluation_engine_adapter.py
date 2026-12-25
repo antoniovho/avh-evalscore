@@ -12,6 +12,7 @@ from evalscore.domain.model.evaluation_runs.evaluation_result import (
 )
 from evalscore.domain.model.evaluations.metric_catalog import MetricKind
 from evalscore.domain.model.evaluations.scorecard import MetricSpec
+from evalscore.domain.model.traces.evaluation_trace import TargetInvocationResult
 from evalscore.infrastructure.adapters.output.providers.deepeval import (
     evaluation_engine_adapter,
 )
@@ -149,7 +150,7 @@ async def _evaluate(judges, scorecard, output="Order dispatched.", cancellation=
         RUN_ID,
         _evaluation(scorecard),
         a_trajectory_case(),
-        output,
+        TargetInvocationResult(output=output),
         1,
         cancellation or asyncio.Event(),
     )

@@ -7,17 +7,18 @@ from evalscore.domain.model.evaluations.evaluation import Evaluation
 from evalscore.domain.model.evaluations.evaluation_case import (
     EvaluationCase,
 )
+from evalscore.domain.model.traces.evaluation_trace import TargetInvocationResult
 
 
 class EvaluationEnginePort(Protocol):
-    """Scores a target output against one evaluation case."""
+    """Scores a target invocation (output and trace) against one evaluation case."""
 
     async def evaluate(
         self,
         run_id: UUID,
         evaluation: Evaluation,
         evaluation_case: EvaluationCase,
-        output: str,
+        invocation: TargetInvocationResult,
         attempt: int,
         cancellation: asyncio.Event,
     ) -> EvaluationResult:

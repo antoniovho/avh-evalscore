@@ -12,6 +12,7 @@ from evalscore.domain.model.evaluations.evaluation import Evaluation
 from evalscore.domain.model.evaluations.evaluation_case import EvaluationCase
 from evalscore.domain.model.evaluations.metric_catalog import metric_definition
 from evalscore.domain.model.evaluations.scorecard import JudgeConfiguration, MetricSpec
+from evalscore.domain.model.traces.evaluation_trace import TargetInvocationResult
 from evalscore.infrastructure.adapters.output.providers.deepeval.judge_models import (
     JudgeModelResolver,
     JudgeTraceRecorder,
@@ -33,7 +34,7 @@ class DeepEvalEvaluationEngineAdapter(EvaluationEnginePort):
         run_id: UUID,
         evaluation: Evaluation,
         evaluation_case: EvaluationCase,
-        output: str,
+        invocation: TargetInvocationResult,
         attempt: int,
         cancellation: asyncio.Event,
     ) -> EvaluationResult:
@@ -44,7 +45,7 @@ class DeepEvalEvaluationEngineAdapter(EvaluationEnginePort):
             if cancellation.is_set():
                 raise asyncio.CancelledError
             metric_scores.append(
-                await self._score(metric, scorecard.judge, evaluation_case, output)
+                await self._score(metric, scorecard.judge, evaluation_case, invocation)
             )
         if cancellation.is_set():
             raise asyncio.CancelledError
@@ -53,7 +54,7 @@ class DeepEvalEvaluationEngineAdapter(EvaluationEnginePort):
             run_id=run_id,
             case_id=evaluation_case.identifier,
             attempt=attempt,
-            output=output,
+            output=invocation.output,
             scorecard=scorecard,
             metric_scores=tuple(metric_scores),
             created_at=datetime.now(UTC),
@@ -64,7 +65,7 @@ class DeepEvalEvaluationEngineAdapter(EvaluationEnginePort):
         metric: MetricSpec,
         judge: JudgeConfiguration | None,
         evaluation_case: EvaluationCase,
-        output: str,
+        invocation: TargetInvocationResult,
     ) -> EvaluationMetricResult:
         unmet = metric_definition(metric.kind).unmet_case_requirements(evaluation_case)
         if unmet is not None:
@@ -80,7 +81,7 @@ class DeepEvalEvaluationEngineAdapter(EvaluationEnginePort):
                 model = self._judges.resolve(judge.profile, judge.model)
             deepeval = deepeval_metric(metric, model, evaluation_case)  # type: ignore[arg-type]
             await asyncio.to_thread(
-                deepeval.measure, deepeval_test_case(metric, evaluation_case, output)
+                deepeval.measure, deepeval_test_case(metric, evaluation_case, invocation.output)
             )
             if deepeval.score is None:
                 raise RuntimeError("DeepEval returned no score")

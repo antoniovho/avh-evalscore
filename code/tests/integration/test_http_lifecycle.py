@@ -74,7 +74,7 @@ class StubJudge:
         run_id: UUID,
         evaluation: Evaluation,
         evaluation_case: EvaluationCase,
-        output: str,
+        invocation: TargetInvocationResult,
         attempt: int,
         cancellation: asyncio.Event,
     ) -> EvaluationResult:
@@ -83,7 +83,7 @@ class StubJudge:
             identifier=uuid4(),
             run_id=run_id,
             case_id=evaluation_case.identifier,
-            output=output,
+            output=invocation.output,
             attempt=attempt,
         )
 

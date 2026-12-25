@@ -242,7 +242,7 @@ class StubEvaluationEngine:
         run_id: UUID,
         evaluation: Evaluation,
         evaluation_case: EvaluationCase,
-        output: str,
+        invocation: TargetInvocationResult,
         attempt: int,
         cancellation: asyncio.Event,
     ) -> EvaluationResult:
@@ -251,7 +251,7 @@ class StubEvaluationEngine:
             run_id=run_id,
             case_id=evaluation_case.identifier,
             attempt=attempt,
-            output=output,
+            output=invocation.output,
             score=1.0,
             passed=True,
             reasoning="The output meets the configured criteria.",

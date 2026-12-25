@@ -202,7 +202,7 @@ class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
                     evaluation_run.identifier,
                     evaluation_run.snapshot,
                     evaluation_case,
-                    invocation.output,
+                    invocation,
                     attempt,
                     cancellation,
                 ),
