@@ -8,6 +8,7 @@ from evalscore.domain.model.evaluation_runs.evaluation_result import (
     EvaluationResult,
     MetricResultErrorCode,
 )
+from evalscore.domain.model.evaluations.agent_toolset import AgentToolset
 from evalscore.domain.model.evaluations.evaluation import Evaluation
 from evalscore.domain.model.evaluations.evaluation_case import EvaluationCase
 from evalscore.domain.model.evaluations.metric_catalog import metric_definition
@@ -20,6 +21,7 @@ from evalscore.infrastructure.adapters.output.providers.deepeval.judge_models im
 from evalscore.infrastructure.adapters.output.providers.deepeval.metrics import (
     deepeval_metric,
     deepeval_test_case,
+    requires_trace,
 )
 
 
@@ -45,7 +47,13 @@ class DeepEvalEvaluationEngineAdapter(EvaluationEnginePort):
             if cancellation.is_set():
                 raise asyncio.CancelledError
             metric_scores.append(
-                await self._score(metric, scorecard.judge, evaluation_case, invocation)
+                await self._score(
+                    metric,
+                    scorecard.judge,
+                    evaluation_case,
+                    invocation,
+                    evaluation.target.toolset,
+                )
             )
         if cancellation.is_set():
             raise asyncio.CancelledError
@@ -66,11 +74,18 @@ class DeepEvalEvaluationEngineAdapter(EvaluationEnginePort):
         judge: JudgeConfiguration | None,
         evaluation_case: EvaluationCase,
         invocation: TargetInvocationResult,
+        toolset: AgentToolset | None,
     ) -> EvaluationMetricResult:
         unmet = metric_definition(metric.kind).unmet_case_requirements(evaluation_case)
         if unmet is not None:
             return EvaluationMetricResult.errored(
                 metric, MetricResultErrorCode.CASE_REQUIREMENTS_NOT_MET, unmet
+            )
+        if requires_trace(metric) and invocation.trace is None:
+            return EvaluationMetricResult.errored(
+                metric,
+                MetricResultErrorCode.METRIC_EVALUATION_ERROR,
+                f"{metric.kind.value} requires a target trace",
             )
         model: JudgeTraceRecorder | None = None
         try:
@@ -79,10 +94,17 @@ class DeepEvalEvaluationEngineAdapter(EvaluationEnginePort):
                     raise RuntimeError(f"{metric.kind.value} requires a judge")
                 # A fresh judge per metric isolates its trace and cost.
                 model = self._judges.resolve(judge.profile, judge.model)
-            deepeval = deepeval_metric(metric, model, evaluation_case)  # type: ignore[arg-type]
-            await asyncio.to_thread(
-                deepeval.measure, deepeval_test_case(metric, evaluation_case, invocation.output)
+            deepeval = deepeval_metric(
+                metric,
+                model,  # type: ignore[arg-type]
+                evaluation_case,
+                toolset=toolset,
+                trace=invocation.trace,
             )
+            test_case = deepeval_test_case(
+                metric, evaluation_case, invocation.output, trace=invocation.trace
+            )
+            await asyncio.to_thread(deepeval.measure, test_case)
             if deepeval.score is None:
                 raise RuntimeError("DeepEval returned no score")
         except Exception as error:

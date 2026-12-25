@@ -1,23 +1,38 @@
 from dataclasses import replace
 
 import pytest
-from deepeval.metrics import GEval, JsonCorrectnessMetric, PatternMatchMetric, ToxicityMetric
+from deepeval.metrics import (
+    GEval,
+    JsonCorrectnessMetric,
+    PatternMatchMetric,
+    TaskCompletionMetric,
+    ToolUseMetric,
+    ToxicityMetric,
+)
 from deepeval.models import LiteLLMModel
 from deepeval.test_case import ConversationalTestCase, LLMTestCase, SingleTurnParams
 from pydantic import ValidationError as PydanticValidationError
 
+from evalscore.domain.model.evaluations.agent_toolset import AgentToolset, SimulatedTool
 from evalscore.domain.model.evaluations.evaluation_case import (
     ConversationMessage,
     EvaluationCaseKind,
+    ExpectedTool,
 )
 from evalscore.domain.model.evaluations.metric_catalog import METRIC_CATALOG, MetricKind
 from evalscore.domain.model.evaluations.scorecard import MetricSpec
+from evalscore.domain.model.traces.evaluation_trace import EvaluationTrace, TraceStepKind
 from evalscore.infrastructure.adapters.output.providers.deepeval.metrics import (
     JsonSchemaExpectation,
     deepeval_metric,
     deepeval_test_case,
 )
-from tests.mothers.evaluations import a_case_details, a_judged_metric, a_trajectory_case
+from tests.mothers.evaluations import (
+    a_case_details,
+    a_judged_metric,
+    a_trajectory_case,
+    an_agent_trace,
+)
 
 _PARAMS: dict[MetricKind, dict[str, object]] = {
     MetricKind.G_EVAL: {"criteria": "Be accurate."},
@@ -30,6 +45,7 @@ _PARAMS: dict[MetricKind, dict[str, object]] = {
     MetricKind.NON_ADVICE: {"adviceTypes": ["financial"]},
     MetricKind.TOPIC_ADHERENCE: {"relevantTopics": ["orders"]},
     MetricKind.ROLE_ADHERENCE: {"chatbotRole": "support agent"},
+    MetricKind.TOOL_PERMISSION: {"deniedTools": ["refund"]},
 }
 
 
@@ -166,6 +182,91 @@ class TestDeepEvalTestCase:
             ("assistant", "It is dispatched."),
         ]
         assert test_case.chatbot_role == "support agent"
+
+
+class TestAgentMetrics:
+    @pytest.mark.parametrize(
+        ("params", "arguments", "expected"),
+        [
+            ({}, {"orderId": "ORD-999"}, 1.0),
+            ({"checkArguments": True}, {"orderId": "ORD-123"}, 1.0),
+            ({"checkArguments": True}, {"orderId": "ORD-999"}, 0.0),
+        ],
+        ids=["names-only", "matching-arguments", "wrong-arguments"],
+    )
+    def test_when_tool_correctness_scores_trace_expect_deterministic_score(
+        self, params: dict[str, object], arguments: dict[str, object], expected: float
+    ) -> None:
+        spec = _agent_metric(MetricKind.TOOL_CORRECTNESS, params)
+        case = _case_expecting(ExpectedTool(name="get_order", arguments=arguments))
+        metric = deepeval_metric(spec, None, case)
+
+        metric.measure(deepeval_test_case(spec, case, "Dispatched.", trace=an_agent_trace()))
+
+        assert metric.score == expected
+
+    def test_when_agent_repeats_identical_tool_call_expect_loop_detected(self) -> None:
+        trace = an_agent_trace()
+        tool = next(step for step in trace.steps if step.kind is TraceStepKind.TOOL)
+        looping = EvaluationTrace(steps=(*trace.steps, tool, tool))
+        spec = _agent_metric(MetricKind.AGENT_LOOP_DETECTION)
+        metric = deepeval_metric(spec, None, a_trajectory_case())
+
+        metric.measure(deepeval_test_case(spec, a_trajectory_case(), "Dispatched.", trace=looping))
+
+        assert metric.score is not None and metric.score < 1.0
+        assert metric.reason == "Tool 'get_order' called 3 times with identical arguments."
+
+    def test_when_agent_metric_has_trace_expect_tools_and_span_tree_in_test_case(self) -> None:
+        spec = _agent_metric(MetricKind.PLAN_QUALITY)
+        case = _case_expecting(ExpectedTool(name="get_order"))
+
+        test_case = deepeval_test_case(spec, case, "Dispatched.", trace=an_agent_trace())
+
+        assert isinstance(test_case, LLMTestCase)
+        assert [tool.name for tool in test_case.tools_called or []] == ["get_order"]
+        assert [tool.name for tool in test_case.expected_tools or []] == ["get_order"]
+        assert test_case._trace_dict is not None and test_case._trace_dict["name"] == "agent"
+
+    def test_when_output_metric_has_trace_expect_trace_ignored(self) -> None:
+        test_case = deepeval_test_case(
+            a_judged_metric(), a_trajectory_case(), "Dispatched.", trace=an_agent_trace()
+        )
+
+        assert isinstance(test_case, LLMTestCase)
+        assert (test_case.tools_called, test_case._trace_dict) == (None, None)
+
+    def test_when_tool_use_is_built_expect_toolset_tools_and_tools_on_final_turn(
+        self, model: LiteLLMModel
+    ) -> None:
+        spec = _agent_metric(MetricKind.TOOL_USE)
+        toolset = AgentToolset(tools=(SimulatedTool(name="get_order", default_output="{}"),))
+
+        metric = deepeval_metric(spec, model, a_trajectory_case(), toolset=toolset)
+        test_case = deepeval_test_case(
+            spec, a_trajectory_case(), "Dispatched.", trace=an_agent_trace()
+        )
+
+        assert isinstance(metric, ToolUseMetric)
+        assert [tool.name for tool in metric.available_tools] == ["get_order"]
+        assert isinstance(test_case, ConversationalTestCase)
+        assert [tool.name for tool in test_case.turns[-1].tools_called or []] == ["get_order"]
+
+    def test_when_task_completion_has_task_expect_it_forwarded(self, model: LiteLLMModel) -> None:
+        spec = _agent_metric(MetricKind.TASK_COMPLETION, {"task": "Locate the order."})
+
+        metric = deepeval_metric(spec, model, a_trajectory_case())
+
+        assert isinstance(metric, TaskCompletionMetric)
+        assert metric.task == "Locate the order."
+
+
+def _agent_metric(kind: MetricKind, params: dict[str, object] | None = None) -> MetricSpec:
+    return MetricSpec(identifier="agent", kind=kind, threshold=0.5, weight=1, params=params or {})
+
+
+def _case_expecting(*tools: ExpectedTool):
+    return replace(a_trajectory_case(), details=replace(a_case_details(), expected_tools=tools))
 
 
 class TestJsonSchemaExpectation:

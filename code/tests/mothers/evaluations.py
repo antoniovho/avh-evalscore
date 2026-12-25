@@ -261,3 +261,53 @@ def an_enriched_trace() -> EvaluationTrace:
             ),
         )
     )
+
+
+def an_agent_trace() -> EvaluationTrace:
+    """Trace shaped like the LiteLLM agent loop: one tool round trip and a final answer."""
+    return EvaluationTrace(
+        steps=(
+            TraceStep(
+                kind=TraceStepKind.AGENT,
+                name="agent",
+                input="Where is ORD-123?",
+                output="ORD-123 is dispatched.",
+                started_at=NOW,
+                finished_at=NOW,
+                step_id="agent",
+            ),
+            TraceStep(
+                kind=TraceStepKind.MODEL,
+                name="model-1",
+                input='{"messages": []}',
+                output='{"choices": [{"message": {"content": null}}]}',
+                started_at=NOW,
+                finished_at=NOW,
+                step_id="model-1",
+                parent_id="agent",
+                tool_calls=(
+                    ToolCall(name="get_order", arguments='{"orderId": "ORD-123"}', call_id="c1"),
+                ),
+            ),
+            TraceStep(
+                kind=TraceStepKind.TOOL,
+                name="get_order",
+                input='{"orderId": "ORD-123"}',
+                output='{"status": "dispatched"}',
+                started_at=NOW,
+                finished_at=NOW,
+                step_id="tool-1",
+                parent_id="agent",
+            ),
+            TraceStep(
+                kind=TraceStepKind.MODEL,
+                name="model-2",
+                input='{"messages": []}',
+                output='{"choices": [{"message": {"content": "ORD-123 is dispatched."}}]}',
+                started_at=NOW,
+                finished_at=NOW,
+                step_id="model-2",
+                parent_id="agent",
+            ),
+        )
+    )

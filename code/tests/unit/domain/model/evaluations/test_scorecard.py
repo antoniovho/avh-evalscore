@@ -76,6 +76,10 @@ class TestMetricSpec:
                 params={"pattern": "("},
             )
 
+    def test_when_tool_permission_has_no_tool_lists_expect_validation_error(self) -> None:
+        with pytest.raises(ValidationError, match="requires 'allowedTools', 'deniedTools'"):
+            MetricSpec(identifier="perm", kind=MetricKind.TOOL_PERMISSION, threshold=1, weight=1)
+
     def test_when_json_schema_is_invalid_expect_validation_error(self) -> None:
         with pytest.raises(ValidationError, match="not a valid JSON Schema"):
             MetricSpec(

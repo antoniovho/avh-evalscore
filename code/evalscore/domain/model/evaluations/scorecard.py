@@ -157,6 +157,13 @@ def _validate_kind_specific_params(metric: MetricSpec) -> None:
             raise ValidationError(
                 f"metric '{metric.identifier}' pattern is not a valid regular expression: {error}"
             ) from error
+    if metric.kind is MetricKind.TOOL_PERMISSION and not (
+        {"allowedTools", "deniedTools"} & set(metric.params)
+    ):
+        raise ValidationError(
+            f"metric '{metric.identifier}' (TOOL_PERMISSION) requires 'allowedTools', "
+            "'deniedTools' or both"
+        )
     if metric.kind is MetricKind.JSON_CORRECTNESS:
         try:
             Draft202012Validator.check_schema(metric.params["jsonSchema"])
