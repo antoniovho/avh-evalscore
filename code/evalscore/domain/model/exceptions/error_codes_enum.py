@@ -16,6 +16,9 @@ class DomainError(Enum):
         "EVALUATION_CONFIGURATION_UNAVAILABLE",
         "Evaluation configuration is unavailable",
     )
+    INVALID_JSONL = ("INVALID_JSONL", "Invalid JSONL document")
+    INVALID_EVALUATION_CASE = ("INVALID_EVALUATION_CASE", "Invalid evaluation case")
+    PAYLOAD_TOO_LARGE = ("PAYLOAD_TOO_LARGE", "Payload Too Large")
 
     @property
     def code(self) -> str:
