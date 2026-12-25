@@ -32,10 +32,16 @@ from evalscore.application.ports.input.evaluations.create_evaluation_case_port i
 from evalscore.application.ports.input.evaluations.create_evaluation_port import (
     CreateEvaluationPort,
 )
+from evalscore.application.ports.input.evaluations.export_evaluation_cases_port import (
+    ExportEvaluationCasesPort,
+)
 from evalscore.application.ports.input.evaluations.get_evaluation_case_port import (
     GetEvaluationCasePort,
 )
 from evalscore.application.ports.input.evaluations.get_evaluation_port import GetEvaluationPort
+from evalscore.application.ports.input.evaluations.import_evaluation_cases_port import (
+    ImportEvaluationCasesPort,
+)
 from evalscore.application.ports.input.evaluations.list_evaluation_cases_port import (
     ListEvaluationCasesPort,
 )
@@ -76,6 +82,8 @@ def _install_injector(monkeypatch, overrides: dict[object, object]) -> None:
         GetEvaluationCasePort,
         ListEvaluationCasesPort,
         UpdateEvaluationCasePort,
+        ImportEvaluationCasesPort,
+        ExportEvaluationCasesPort,
         ListEvaluationCaseRunsPort,
         ScheduleEvaluationCaseRunPort,
         ListEvaluationRunsPort,

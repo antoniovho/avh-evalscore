@@ -39,6 +39,21 @@ class TestExceptionHandler:
         assert UUID(body["instance"].removeprefix("urn:uuid:"))
         assert b"sensitive-test-input" not in response.body
 
+    def test_when_method_is_not_allowed_expect_problem_keeping_allow_header(self) -> None:
+        application = FastAPI()
+        register_exception_handlers(application)
+
+        @application.get("/evaluations")
+        async def get() -> None:
+            return None
+
+        response = TestClient(application).post("/evaluations")
+
+        assert response.status_code == 405
+        assert response.headers["content-type"] == "application/problem+json"
+        assert response.headers["allow"] == "GET"
+        assert response.json()["title"] == "Method Not Allowed"
+
     @pytest.mark.parametrize("use_custom_handler", [False, True], ids=["default", "injected"])
     def test_when_registered_domain_failure_occurs_expect_mapped_http_response(
         self, exception_handler: ExceptionHandler, use_custom_handler: bool

@@ -1,9 +1,10 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from uuid import UUID
 
 from evalscore.domain.model.evaluations.evaluation import TargetConfiguration
 from evalscore.domain.model.evaluations.evaluation_case import (
     ConversationMessage,
+    EvaluationCaseDetails,
     EvaluationCaseKind,
     TrajectoryStepExpectation,
 )
@@ -34,6 +35,7 @@ class CreateEvaluationCaseCommand:
     expected_steps: tuple[TrajectoryStepExpectation, ...] = ()
     forbidden_steps: tuple[TrajectoryStepExpectation, ...] = ()
     strict_order: bool = True
+    details: EvaluationCaseDetails = field(default_factory=EvaluationCaseDetails)
 
 
 @dataclass(frozen=True)
@@ -59,3 +61,20 @@ class UpdateEvaluationCaseCommand:
     expected_steps: tuple[TrajectoryStepExpectation, ...] = ()
     forbidden_steps: tuple[TrajectoryStepExpectation, ...] = ()
     strict_order: bool = True
+    details: EvaluationCaseDetails = field(default_factory=EvaluationCaseDetails)
+
+
+@dataclass(frozen=True)
+class ImportedEvaluationCase:
+    """Case content read from one line of an import document."""
+
+    line_number: int
+    content: UpdateEvaluationCaseCommand
+
+
+@dataclass(frozen=True)
+class ImportEvaluationCasesCommand:
+    """Append several cases to an evaluation in a single atomic operation."""
+
+    evaluation_id: UUID
+    records: tuple[ImportedEvaluationCase, ...]

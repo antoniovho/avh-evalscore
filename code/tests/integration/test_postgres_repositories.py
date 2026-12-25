@@ -1,5 +1,5 @@
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -38,6 +38,7 @@ from evalscore.infrastructure.adapters.output.evaluations.persistence.repositori
 )
 from tests.mothers.evaluations import (
     RUN_ID,
+    a_case_details,
     a_metric_result,
     a_result,
     a_run,
@@ -190,3 +191,28 @@ def _trajectory_case(evaluation: Evaluation) -> EvaluationCase:
         created_at=NOW,
         updated_at=NOW,
     )
+
+
+@pytest.mark.integration
+async def test_postgres_save_cases_persists_details_in_creation_order(
+    integration_database: PostgresDatabaseConfiguration,
+) -> None:
+    repository = EvaluationPersistenceAdapter(
+        EvaluationRepository(PostgresSessionProvider(integration_database))
+    )
+    evaluation = _evaluation()
+    await repository.save(evaluation)
+    cases = [
+        replace(
+            _trajectory_case(evaluation),
+            identifier=UUID(int=100 - index),
+            created_at=NOW + timedelta(microseconds=index),
+            updated_at=NOW,
+            details=a_case_details(),
+        )
+        for index in range(3)
+    ]
+
+    await repository.save_cases(cases)
+
+    assert await repository.list_cases(evaluation.identifier) == cases

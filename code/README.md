@@ -123,6 +123,28 @@ metric. Every metric scores in the same direction: 1 is a pass and `threshold`
 is the minimum passing score (`TOXICITY` 0.8 means "at most 20% violations").
 DAG and agentic metrics are out of scope for this phase.
 
+Evaluation cases can also carry optional `variables` (up to 100 JSON values),
+`context` and `retrievalContext` (up to 100 passages of 1 to 50,000
+characters), `expectedTools` (up to 100 tool names with optional JSON
+arguments) and `tags` (up to 50 unique labels). Non-finite numbers are rejected
+because PostgreSQL JSONB cannot store them, and JSON values may nest at most 32
+levels deep. `context` and `retrievalContext`
+are passed to DeepEval test cases (and to `G_EVAL` parameters when present) so
+RAG metrics can use them; migration `0003` adds the columns with empty defaults.
+
+`POST /v1/evaluations/{id}/cases:import` appends cases from a JSON Lines
+document (`application/x-ndjson`, one create-case object per line, blank lines
+and a UTF-8 BOM ignored) and `GET /v1/evaluations/{id}/cases:export` returns
+the cases in the same format, so an export can be imported into another
+evaluation. The import is atomic: malformed JSON lines fail with 400, records
+that are not valid cases fail with 422, and both list every failing
+`lineNumber` without echoing submitted values. Documents above 5 MiB or 1,000
+records fail with 413 (`ImportBodyLimitMiddleware` stops reading the body at the
+limit), and any other content type fails with 415. Imported cases keep the
+document order. Framework HTTP errors (unknown routes, 405, 415) are also
+returned as `application/problem+json`, keeping framework headers such as
+`Allow`.
+
 The judge comes from a judge profile (`PROVIDERS_JUDGE_PROFILES`) whose
 `provider` is `LITELLM`, `OPENAI`, `AZURE_OPENAI` or `OLLAMA`.
 `infrastructure/adapters/output/providers/deepeval/judge_models.py` resolves the
@@ -341,7 +363,7 @@ The pinned contract and generated server are `0.3.0`. Evaluations carry a
 `scorecard` instead of the former single `evaluator`; migration `0002` turns
 existing evaluations, run snapshots and results into single-metric scorecards
 (downgrade is refused once a scorecard has no judge or other than one Phase 1
-metric). Results expose `metricScores` with each metric's judge trace preview,
+metric). Migration `0003` adds the optional case details. Results expose `metricScores` with each metric's judge trace preview,
 and the trace endpoint returns the complete `metricTraces`. Results also expose `status`,
 `errorCode` and `errorMessage` (filterable by `status`), and runs expose a
 `summary` of attempt outcomes. Listings return 5,000-character previews of
@@ -404,8 +426,10 @@ trajectory case, execute a run, read results and traces, exercise pagination
 and partial updates, and cancel a running case execution. The lifecycle is
 verified with HTTP and LiteLLM targets and with AILLM Runtime targets using
 judged, mixed and judge-less scorecards; run snapshots and per-metric judge
-traces are checked after persistence. Migration tests upgrade Phase 1 rows to
-scorecards and back. Invalid configurations are rejected without creating an
+traces are checked after persistence. JSONL import/export is exercised end to
+end, including the 400, 413, 415 and 422 rejections, which add no cases.
+Migration tests upgrade Phase 1 rows to scorecards and back, and add and drop
+the case detail columns. Invalid configurations are rejected without creating an
 evaluation. JWT validation and
 external availability/target/judge adapters are replaced only in the tests;
 no LiteLLM, DeepEval, AILLM Runtime, or JWKS service is contacted.

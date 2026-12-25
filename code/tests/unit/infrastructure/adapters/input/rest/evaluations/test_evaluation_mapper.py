@@ -39,9 +39,11 @@ from evalscore.infrastructure.adapters.input.rest.evaluations.evaluation_mapper 
     EvaluationRestMapper,
 )
 from tests.mothers.evaluations import (
+    a_case_details,
     a_deterministic_metric,
     a_judged_metric,
     a_scorecard,
+    a_trajectory_case,
     an_evaluation,
 )
 
@@ -246,3 +248,32 @@ class TestEvaluationRestMapper:
             "forbiddenSteps": [{"kind": "AGENT", "name": "billing"}],
             "strictOrder": False,
         }
+
+    def test_when_case_has_details_expect_create_and_read_round_trip(self) -> None:
+        details = {
+            "variables": {"customerName": "Ada", "limits": {"items": 3}},
+            "context": ["Orders ship within 24 hours."],
+            "retrievalContext": ["ORD-123 left the warehouse on Monday."],
+            "expectedTools": [
+                {"name": "get_order", "arguments": {"orderId": "ORD-123"}},
+                {"name": "notify_customer"},
+            ],
+            "tags": ["orders", "regression"],
+        }
+        request = CreateEvaluationCaseRequest.from_dict(
+            {"kind": "SINGLE_TURN", "input": "Where is my order?", **details}
+        )
+
+        command = EvaluationRestMapper.to_create_case_command(EVALUATION_ID, request)
+        evaluation_case = replace(a_trajectory_case(), details=command.details)
+        response = EvaluationRestMapper.to_evaluation_case(evaluation_case).to_dict()
+
+        assert command.details == a_case_details()
+        assert {key: response[key] for key in details} == details
+
+    def test_when_case_has_no_details_expect_detail_fields_omitted(self) -> None:
+        response = EvaluationRestMapper.to_evaluation_case(a_trajectory_case()).to_dict()
+
+        assert not {"variables", "context", "retrievalContext", "expectedTools", "tags"} & set(
+            response
+        )

@@ -5,18 +5,28 @@ from uuid import UUID
 from avh_evalscore_server.apis.evaluations_api_base import BaseEvaluationsApi
 from avh_evalscore_server.models.create_evaluation_case_request import CreateEvaluationCaseRequest
 from avh_evalscore_server.models.create_evaluation_request import CreateEvaluationRequest
+from avh_evalscore_server.models.evaluation_case_import_response import (
+    EvaluationCaseImportResponse,
+)
 from avh_evalscore_server.models.update_evaluation_request import UpdateEvaluationRequest
 
+from evalscore.application.commands.evaluations import ImportEvaluationCasesCommand
 from evalscore.application.ports.input.evaluations.create_evaluation_case_port import (
     CreateEvaluationCasePort,
 )
 from evalscore.application.ports.input.evaluations.create_evaluation_port import (
     CreateEvaluationPort,
 )
+from evalscore.application.ports.input.evaluations.export_evaluation_cases_port import (
+    ExportEvaluationCasesPort,
+)
 from evalscore.application.ports.input.evaluations.get_evaluation_case_port import (
     GetEvaluationCasePort,
 )
 from evalscore.application.ports.input.evaluations.get_evaluation_port import GetEvaluationPort
+from evalscore.application.ports.input.evaluations.import_evaluation_cases_port import (
+    ImportEvaluationCasesPort,
+)
 from evalscore.application.ports.input.evaluations.list_evaluation_cases_port import (
     ListEvaluationCasesPort,
 )
@@ -28,6 +38,10 @@ from evalscore.application.ports.input.evaluations.update_evaluation_port import
     UpdateEvaluationPort,
 )
 from evalscore.bootstrap.container import get_injector
+from evalscore.infrastructure.adapters.input.rest.evaluations.case_jsonl import (
+    parse_case_import,
+    serialize_cases,
+)
 from evalscore.infrastructure.adapters.input.rest.evaluations.evaluation_mapper import (
     EvaluationRestMapper,
 )
@@ -46,6 +60,8 @@ class EvaluationsController(BaseEvaluationsApi):
         self._get_case = injector.inject(GetEvaluationCasePort)
         self._list_cases = injector.inject(ListEvaluationCasesPort)
         self._update_case = injector.inject(UpdateEvaluationCasePort)
+        self._import_cases = injector.inject(ImportEvaluationCasesPort)
+        self._export_cases = injector.inject(ExportEvaluationCasesPort)
 
     async def list_evaluations(self, offset, limit, order, sort_by, name, target_kind):
         query = EvaluationRestMapper.to_list_evaluations_query(
@@ -118,3 +134,22 @@ class EvaluationsController(BaseEvaluationsApi):
         command = EvaluationRestMapper.to_update_case_command(create_evaluation_case_request)
         evaluation_case = await self._update_case.execute(evaluationId, caseId, command)
         return EvaluationRestMapper.to_evaluation_case(evaluation_case)
+
+    async def import_evaluation_cases(
+        self,
+        evaluationId: UUID,  # NOSONAR
+        body: bytes,
+    ) -> EvaluationCaseImportResponse:
+        await self._get.execute(evaluationId)
+        records = parse_case_import(body)
+        created = await self._import_cases.execute(
+            ImportEvaluationCasesCommand(evaluation_id=evaluationId, records=records)
+        )
+        return EvaluationCaseImportResponse(importedCount=len(created))
+
+    async def export_evaluation_cases(self, evaluationId: UUID) -> bytes:  # NOSONAR
+        cases = await self._export_cases.execute(evaluationId)
+        document = serialize_cases(
+            EvaluationRestMapper.to_case_export_record(case) for case in cases
+        )
+        return document.encode("utf-8")

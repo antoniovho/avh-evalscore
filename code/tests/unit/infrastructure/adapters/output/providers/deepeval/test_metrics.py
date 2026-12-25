@@ -17,7 +17,7 @@ from evalscore.infrastructure.adapters.output.providers.deepeval.metrics import 
     deepeval_metric,
     deepeval_test_case,
 )
-from tests.mothers.evaluations import a_judged_metric, a_trajectory_case
+from tests.mothers.evaluations import a_case_details, a_judged_metric, a_trajectory_case
 
 _PARAMS: dict[MetricKind, dict[str, object]] = {
     MetricKind.G_EVAL: {"criteria": "Be accurate."},
@@ -98,8 +98,34 @@ class TestDeepEvalMetric:
         assert isinstance(metric, ToxicityMetric)
         assert metric.model is model
 
+    def test_when_g_eval_case_has_contexts_expect_them_in_evaluation_params(
+        self, model: LiteLLMModel
+    ) -> None:
+        evaluation_case = replace(a_trajectory_case(), details=a_case_details())
+
+        metric = deepeval_metric(a_judged_metric("accuracy"), model, evaluation_case)
+
+        assert isinstance(metric, GEval)
+        assert SingleTurnParams.CONTEXT in metric.evaluation_params
+        assert SingleTurnParams.RETRIEVAL_CONTEXT in metric.evaluation_params
+
 
 class TestDeepEvalTestCase:
+    def test_when_case_has_contexts_expect_them_in_llm_test_case(self) -> None:
+        evaluation_case = replace(a_trajectory_case(), details=a_case_details())
+
+        test_case = deepeval_test_case(a_judged_metric(), evaluation_case, "Dispatched.")
+
+        assert isinstance(test_case, LLMTestCase)
+        assert test_case.context == ["Orders ship within 24 hours."]
+        assert test_case.retrieval_context == ["ORD-123 left the warehouse on Monday."]
+
+    def test_when_case_has_no_contexts_expect_contexts_omitted(self) -> None:
+        test_case = deepeval_test_case(a_judged_metric(), a_trajectory_case(), "Dispatched.")
+
+        assert isinstance(test_case, LLMTestCase)
+        assert (test_case.context, test_case.retrieval_context) == (None, None)
+
     def test_when_metric_is_single_turn_expect_llm_test_case_with_expected_output(self) -> None:
         test_case = deepeval_test_case(a_judged_metric(), a_trajectory_case(), "Dispatched.")
 

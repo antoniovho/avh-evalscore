@@ -1,14 +1,30 @@
 """Map REST failures to client-safe RFC 7807 responses."""
 
+from collections.abc import Mapping
 from http import HTTPStatus
 from uuid import uuid4
 
 from avh_evalscore_server.models.error_details import ErrorDetails
+from avh_evalscore_server.models.evaluation_case_import_limit_problem import (
+    EvaluationCaseImportLimitProblem,
+)
+from avh_evalscore_server.models.evaluation_case_import_problem import (
+    EvaluationCaseImportProblem,
+)
+from avh_evalscore_server.models.evaluation_case_import_problem_all_of_invalid_records import (
+    EvaluationCaseImportProblemAllOfInvalidRecords,
+)
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
+from evalscore.domain.model.exceptions.case_import_errors import (
+    CaseImportLimitExceededError,
+    InvalidCaseImportError,
+    MalformedCaseImportError,
+)
 from evalscore.domain.model.exceptions.domain_exception import DomainException
 from evalscore.domain.model.exceptions.entity_not_found_error import EntityNotFoundError
+from evalscore.domain.model.exceptions.error_codes_enum import DomainError
 from evalscore.domain.model.exceptions.error_origin_enum import ErrorOrigin
 from evalscore.domain.model.exceptions.evaluation_configuration_unavailable_error import (
     EvaluationConfigurationUnavailableError,
@@ -24,6 +40,9 @@ _EXCEPTION_STATUS_MAP: dict[type[DomainException], HTTPStatus] = {
     InvalidRunTransitionError: HTTPStatus.CONFLICT,
     ValidationError: HTTPStatus.UNPROCESSABLE_ENTITY,
     EvaluationConfigurationUnavailableError: HTTPStatus.BAD_GATEWAY,
+    MalformedCaseImportError: HTTPStatus.BAD_REQUEST,
+    InvalidCaseImportError: HTTPStatus.UNPROCESSABLE_ENTITY,
+    CaseImportLimitExceededError: HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
 }
 
 _ORIGIN_STATUS_MAP: dict[ErrorOrigin, HTTPStatus] = {
@@ -48,6 +67,7 @@ def build_problem_response(
     title: str,
     detail: str,
     problem_type: str = "about:blank",
+    headers: Mapping[str, str] | None = None,
 ) -> JSONResponse:
     """Build a contract-compliant RFC 7807 response."""
     error_details = ErrorDetails(
@@ -61,6 +81,18 @@ def build_problem_response(
         status_code=http_status,
         content=error_details.model_dump(by_alias=True),
         media_type="application/problem+json",
+        headers=headers,
+    )
+
+
+def _problem_json(
+    http_status: int,
+    problem: ErrorDetails | EvaluationCaseImportProblem | EvaluationCaseImportLimitProblem,
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=http_status,
+        content=problem.model_dump(by_alias=True, exclude_none=True),
+        media_type="application/problem+json",
     )
 
 
@@ -71,12 +103,69 @@ class ExceptionMapper:
     def domain_to_problem_response(request: Request, error: DomainException) -> JSONResponse:
         """Map an expected domain failure to its HTTP problem response."""
         status = _EXCEPTION_STATUS_MAP.get(type(error), _ORIGIN_STATUS_MAP[error.origin])
+        problem_type = f"/problems/{error.code.lower().replace('_', '-')}"
+        if isinstance(error, (MalformedCaseImportError, InvalidCaseImportError)):
+            return _problem_json(
+                status,
+                EvaluationCaseImportProblem(
+                    type=problem_type,
+                    status=status,
+                    title=DomainError[error.code].message,
+                    detail=error.error_description,
+                    instance=problem_instance(request),
+                    invalidRecords=[
+                        EvaluationCaseImportProblemAllOfInvalidRecords(
+                            lineNumber=record.line_number, detail=record.detail
+                        )
+                        for record in error.invalid_records
+                    ],
+                ),
+            )
+        if isinstance(error, CaseImportLimitExceededError):
+            return _problem_json(
+                status,
+                EvaluationCaseImportLimitProblem(
+                    type=problem_type,
+                    status=status,
+                    title=DomainError[error.code].message,
+                    detail=error.error_description,
+                    instance=problem_instance(request),
+                    lineNumber=error.line_number,
+                ),
+            )
         return build_problem_response(
             request,
             status,
             status.phrase,
             ExceptionMapper._safe_detail(error),
-            problem_type=f"/problems/{error.code.lower().replace('_', '-')}",
+            problem_type=problem_type,
+        )
+
+    @staticmethod
+    def http_to_problem_response(
+        request: Request, http_status: int, headers: Mapping[str, str] | None = None
+    ) -> JSONResponse:
+        """Map framework HTTP errors (unknown route, wrong media type, ...) to problems.
+
+        Framework headers such as ``Allow`` on 405 responses are preserved.
+        """
+        if http_status == HTTPStatus.UNSUPPORTED_MEDIA_TYPE:
+            return build_problem_response(
+                request,
+                http_status,
+                HTTPStatus.UNSUPPORTED_MEDIA_TYPE.phrase,
+                "Use application/x-ndjson for JSONL imports.",
+                problem_type="/problems/unsupported-media-type",
+                headers=headers,
+            )
+        try:
+            status = HTTPStatus(http_status)
+        except ValueError:
+            return build_problem_response(
+                request, http_status, "HTTP error", "The request failed.", headers=headers
+            )
+        return build_problem_response(
+            request, http_status, status.phrase, status.description, headers=headers
         )
 
     @staticmethod

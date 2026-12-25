@@ -6,6 +6,7 @@ from types import TracebackType
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from evalscore.domain.model.exceptions.domain_exception import DomainException
 from evalscore.infrastructure.adapters.input.rest.exceptions.exception_mapper import (
@@ -60,6 +61,14 @@ class ExceptionHandler:
         )
         return self._exception_mapper.request_validation_to_problem_response(request)
 
+    def http_exception_handler(self, request: Request, error: Exception) -> JSONResponse:
+        """Return framework HTTP errors as problem details instead of plain JSON."""
+        assert isinstance(error, StarletteHTTPException)
+        logger.info("[%s][HTTP_%d]", problem_instance(request), error.status_code)
+        return self._exception_mapper.http_to_problem_response(
+            request, error.status_code, error.headers
+        )
+
     def unexpected_exception_handler(self, request: Request, error: Exception) -> JSONResponse:
         """Translate unknown exceptions without exposing implementation details."""
         logger.error("Unhandled exception raised at %s", _raise_location(error), exc_info=error)
@@ -80,4 +89,5 @@ def register_exception_handlers(
     application.add_exception_handler(
         RequestValidationError, handler.request_validation_exception_handler
     )
+    application.add_exception_handler(StarletteHTTPException, handler.http_exception_handler)
     application.add_exception_handler(Exception, handler.unexpected_exception_handler)

@@ -4,6 +4,12 @@ from uuid import UUID
 
 from avh_evalscore_server.models.create_evaluation_case_request import CreateEvaluationCaseRequest
 from avh_evalscore_server.models.create_evaluation_request import CreateEvaluationRequest
+from avh_evalscore_server.models.create_multi_turn_evaluation_case_request import (
+    CreateMultiTurnEvaluationCaseRequest,
+)
+from avh_evalscore_server.models.create_single_turn_evaluation_case_request import (
+    CreateSingleTurnEvaluationCaseRequest,
+)
 from avh_evalscore_server.models.create_trajectory_evaluation_case_request import (
     CreateTrajectoryEvaluationCaseRequest,
 )
@@ -40,7 +46,9 @@ from evalscore.domain.model.evaluations.evaluation import (
 from evalscore.domain.model.evaluations.evaluation_case import (
     ConversationMessage,
     EvaluationCase,
+    EvaluationCaseDetails,
     EvaluationCaseKind,
+    ExpectedTool,
     TrajectoryStepExpectation,
 )
 from evalscore.domain.model.evaluations.metric_catalog import MetricKind
@@ -53,6 +61,12 @@ from evalscore.domain.model.exceptions.validation_error import ValidationError
 from evalscore.domain.model.traces.evaluation_trace import TraceStepKind
 from evalscore.infrastructure.adapters.input.rest.common.api_value import enum_value, sort_order
 from evalscore.infrastructure.adapters.input.rest.traces.trace_mapper import TraceRestMapper
+
+ApiCreateCase = (
+    CreateSingleTurnEvaluationCaseRequest
+    | CreateMultiTurnEvaluationCaseRequest
+    | CreateTrajectoryEvaluationCaseRequest
+)
 
 
 class EvaluationRestMapper:
@@ -104,12 +118,18 @@ class EvaluationRestMapper:
         evaluation_id: UUID, request: CreateEvaluationCaseRequest
     ) -> CreateEvaluationCaseCommand:
         return CreateEvaluationCaseCommand(
-            evaluation_id=evaluation_id, **EvaluationRestMapper._case_fields(request)
+            evaluation_id=evaluation_id,
+            **EvaluationRestMapper._case_fields(_required(request.actual_instance, "case")),
         )
 
     @staticmethod
     def to_update_case_command(request: CreateEvaluationCaseRequest) -> UpdateEvaluationCaseCommand:
-        return UpdateEvaluationCaseCommand(**EvaluationRestMapper._case_fields(request))
+        return EvaluationRestMapper.to_case_content(_required(request.actual_instance, "case"))
+
+    @staticmethod
+    def to_case_content(case: ApiCreateCase) -> UpdateEvaluationCaseCommand:
+        """Map one concrete create-case request variant to fully resolved case content."""
+        return UpdateEvaluationCaseCommand(**EvaluationRestMapper._case_fields(case))
 
     @staticmethod
     def to_list_evaluations_query(
@@ -200,7 +220,16 @@ class EvaluationRestMapper:
                     for step in evaluation_case.forbidden_steps
                 ]
             payload["trajectory"] = trajectory
+        payload.update(EvaluationRestMapper._details_to_api(evaluation_case.details))
         return ApiEvaluationCase.from_dict(payload)
+
+    @staticmethod
+    def to_case_export_record(evaluation_case: EvaluationCase) -> dict[str, Any]:
+        """Return the create-request shape of a case, without server-generated fields."""
+        record = EvaluationRestMapper.to_evaluation_case(evaluation_case).to_dict()
+        for server_field in ("id", "createdAt", "updatedAt"):
+            record.pop(server_field, None)
+        return record
 
     @staticmethod
     def to_evaluation_page(page: EvaluationPage) -> EvaluationListResponse:
@@ -263,8 +292,7 @@ class EvaluationRestMapper:
         return payload
 
     @staticmethod
-    def _case_fields(request: CreateEvaluationCaseRequest) -> dict[str, Any]:
-        case = _required(request.actual_instance, "case")
+    def _case_fields(case: ApiCreateCase) -> dict[str, Any]:
         kind = EvaluationCaseKind(case.kind)
         messages = tuple(
             ConversationMessage(role=message.role, content=message.content)
@@ -292,7 +320,40 @@ class EvaluationRestMapper:
             "expected_steps": expected_steps,
             "forbidden_steps": forbidden_steps,
             "strict_order": strict_order,
+            "details": EvaluationCaseDetails(
+                variables=dict(case.variables or {}),
+                context=tuple(case.context or ()),
+                retrieval_context=tuple(case.retrieval_context or ()),
+                expected_tools=tuple(
+                    ExpectedTool(
+                        name=tool.name,
+                        arguments=dict(tool.arguments) if tool.arguments is not None else None,
+                    )
+                    for tool in (case.expected_tools or ())
+                ),
+                tags=tuple(case.tags or ()),
+            ),
         }
+
+    @staticmethod
+    def _details_to_api(details: EvaluationCaseDetails) -> dict[str, Any]:
+        payload: dict[str, Any] = {}
+        if details.variables:
+            payload["variables"] = dict(details.variables)
+        if details.context:
+            payload["context"] = list(details.context)
+        if details.retrieval_context:
+            payload["retrievalContext"] = list(details.retrieval_context)
+        if details.expected_tools:
+            payload["expectedTools"] = [
+                {"name": tool.name, "arguments": dict(tool.arguments)}
+                if tool.arguments is not None
+                else {"name": tool.name}
+                for tool in details.expected_tools
+            ]
+        if details.tags:
+            payload["tags"] = list(details.tags)
+        return payload
 
     @staticmethod
     def _trajectory_step_from_api(step: Any) -> TrajectoryStepExpectation:

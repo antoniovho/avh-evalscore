@@ -214,3 +214,36 @@ async def test_when_scorecard_has_no_judge_expect_downgrade_rejected(connection)
     with pytest.raises(DBAPIError, match="cannot be downgraded"):
         await connection.run_sync(run_alembic, "downgrade", "0001")
     await connection.rollback()
+
+
+async def test_when_case_details_migration_runs_expect_empty_defaults_and_clean_downgrade(
+    connection,
+) -> None:
+    await connection.run_sync(run_alembic, "upgrade", "0001")
+    await _insert_phase_one_rows(connection)
+    await connection.run_sync(run_alembic, "upgrade", "0002")
+    await connection.commit()
+
+    await connection.run_sync(run_alembic, "upgrade", "0003")
+    await connection.commit()
+
+    details = (
+        await connection.execute(
+            text(
+                f"SELECT variables, context, retrieval_context, expected_tools, tags "
+                f"FROM {DATABASE_SCHEMA}.evaluation_cases"
+            )
+        )
+    ).one()
+    assert tuple(details) == ({}, [], [], [], [])
+
+    await connection.run_sync(run_alembic, "downgrade", "0002")
+    await connection.commit()
+
+    columns = await connection.run_sync(
+        lambda sync: {
+            column["name"]
+            for column in inspect(sync).get_columns("evaluation_cases", schema=DATABASE_SCHEMA)
+        }
+    )
+    assert not {"variables", "context", "retrieval_context", "expected_tools", "tags"} & columns

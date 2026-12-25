@@ -14,7 +14,9 @@ from evalscore.domain.model.evaluations.evaluation import (
 )
 from evalscore.domain.model.evaluations.evaluation_case import (
     EvaluationCase,
+    EvaluationCaseDetails,
     EvaluationCaseKind,
+    ExpectedTool,
     TrajectoryStepExpectation,
 )
 from evalscore.domain.model.evaluations.metric_catalog import MetricKind
@@ -90,6 +92,19 @@ def a_trajectory_case() -> EvaluationCase:
         strict_order=True,
         created_at=NOW,
         updated_at=NOW,
+    )
+
+
+def a_case_details() -> EvaluationCaseDetails:
+    return EvaluationCaseDetails(
+        variables={"customerName": "Ada", "limits": {"items": 3}},
+        context=("Orders ship within 24 hours.",),
+        retrieval_context=("ORD-123 left the warehouse on Monday.",),
+        expected_tools=(
+            ExpectedTool(name="get_order", arguments={"orderId": "ORD-123"}),
+            ExpectedTool(name="notify_customer"),
+        ),
+        tags=("orders", "regression"),
     )
 
 

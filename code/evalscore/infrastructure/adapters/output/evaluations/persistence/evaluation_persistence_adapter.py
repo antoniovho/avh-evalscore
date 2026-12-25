@@ -51,6 +51,12 @@ class EvaluationPersistenceAdapter(EvaluationRepositoryPort):
         record = await self._repository.save_case(case_to_record(evaluation_case))
         return case_from_record(record)
 
+    async def save_cases(self, evaluation_cases: list[EvaluationCase]) -> list[EvaluationCase]:
+        records = await self._repository.save_cases(
+            [case_to_record(evaluation_case) for evaluation_case in evaluation_cases]
+        )
+        return [case_from_record(record) for record in records]
+
     async def list_cases(self, evaluation_id: UUID) -> list[EvaluationCase]:
         records = await self._repository.list_cases(evaluation_id)
         return [case_from_record(record) for record in records]

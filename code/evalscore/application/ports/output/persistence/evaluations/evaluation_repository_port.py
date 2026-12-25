@@ -36,6 +36,10 @@ class EvaluationRepositoryPort(Protocol):
         """Persist an evaluation case."""
         ...
 
+    async def save_cases(self, evaluation_cases: list[EvaluationCase]) -> list[EvaluationCase]:
+        """Persist several new evaluation cases in one transaction."""
+        ...
+
     async def list_cases(self, evaluation_id: UUID) -> list[EvaluationCase]:
         """List cases owned by an evaluation."""
         ...
