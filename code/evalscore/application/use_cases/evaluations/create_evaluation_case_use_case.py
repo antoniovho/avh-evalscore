@@ -47,5 +47,6 @@ class CreateEvaluationCaseUseCase(CreateEvaluationCasePort):
                 expected_steps=command.expected_steps,
                 forbidden_steps=command.forbidden_steps,
                 strict_order=command.strict_order,
+                details=command.details,
             )
         )

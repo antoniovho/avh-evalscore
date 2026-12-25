@@ -41,5 +41,6 @@ class UpdateEvaluationCaseUseCase(UpdateEvaluationCasePort):
             expected_steps=command.expected_steps,
             forbidden_steps=command.forbidden_steps,
             strict_order=command.strict_order,
+            details=command.details,
         )
         return await self._evaluation_repository.save_case(updated_case)

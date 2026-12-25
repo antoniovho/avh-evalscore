@@ -50,10 +50,16 @@ from evalscore.application.ports.input.evaluations.create_evaluation_case_port i
 from evalscore.application.ports.input.evaluations.create_evaluation_port import (
     CreateEvaluationPort,
 )
+from evalscore.application.ports.input.evaluations.export_evaluation_cases_port import (
+    ExportEvaluationCasesPort,
+)
 from evalscore.application.ports.input.evaluations.get_evaluation_case_port import (
     GetEvaluationCasePort,
 )
 from evalscore.application.ports.input.evaluations.get_evaluation_port import GetEvaluationPort
+from evalscore.application.ports.input.evaluations.import_evaluation_cases_port import (
+    ImportEvaluationCasesPort,
+)
 from evalscore.application.ports.input.evaluations.list_evaluation_cases_port import (
     ListEvaluationCasesPort,
 )
@@ -111,10 +117,16 @@ from evalscore.application.use_cases.evaluations.create_evaluation_case_use_case
 from evalscore.application.use_cases.evaluations.create_evaluation_use_case import (
     CreateEvaluationUseCase,
 )
+from evalscore.application.use_cases.evaluations.export_evaluation_cases_use_case import (
+    ExportEvaluationCasesUseCase,
+)
 from evalscore.application.use_cases.evaluations.get_evaluation_case_use_case import (
     GetEvaluationCaseUseCase,
 )
 from evalscore.application.use_cases.evaluations.get_evaluation_use_case import GetEvaluationUseCase
+from evalscore.application.use_cases.evaluations.import_evaluation_cases_use_case import (
+    ImportEvaluationCasesUseCase,
+)
 from evalscore.application.use_cases.evaluations.list_evaluation_cases_use_case import (
     ListEvaluationCasesUseCase,
 )
@@ -142,6 +154,8 @@ class EvaluationModule(Module):
         self.bind(GetEvaluationCasePort, to_class=GetEvaluationCaseUseCase)
         self.bind(ListEvaluationCasesPort, to_class=ListEvaluationCasesUseCase)
         self.bind(UpdateEvaluationCasePort, to_class=UpdateEvaluationCaseUseCase)
+        self.bind(ImportEvaluationCasesPort, to_class=ImportEvaluationCasesUseCase)
+        self.bind(ExportEvaluationCasesPort, to_class=ExportEvaluationCasesUseCase)
         self.bind(ScheduleEvaluationRunPort, to_class=ScheduleEvaluationRunUseCase)
         self.bind(ScheduleEvaluationCaseRunPort, to_class=ScheduleEvaluationCaseRunUseCase)
         self.bind(ProcessNextEvaluationRunPort, to_class=ProcessNextEvaluationRunUseCase)
