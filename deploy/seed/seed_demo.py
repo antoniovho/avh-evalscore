@@ -25,6 +25,8 @@ CASES = [
         "expectedOutput": (
             "Explain that the address can be changed before dispatch from the order page."
         ),
+        "context": ["Shipping addresses can be edited from the order page until dispatch."],
+        "tags": ["orders", "shipping"],
     },
     {
         "input": "In one sentence, what is your refund policy for damaged items?",
