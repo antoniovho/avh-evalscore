@@ -14,6 +14,9 @@ from evalscore.domain.model.evaluations.evaluation_case import EvaluationCase
 from evalscore.domain.model.evaluations.metric_catalog import metric_definition
 from evalscore.domain.model.evaluations.scorecard import JudgeConfiguration, MetricSpec
 from evalscore.domain.model.traces.evaluation_trace import TargetInvocationResult
+from evalscore.infrastructure.adapters.output.providers.deepeval.decision_quality import (
+    DecisionQualityMetric,
+)
 from evalscore.infrastructure.adapters.output.providers.deepeval.judge_models import (
     JudgeModelResolver,
     JudgeTraceRecorder,
@@ -123,6 +126,9 @@ class DeepEvalEvaluationEngineAdapter(EvaluationEnginePort):
             passed=passed if passed is not None else score >= metric.threshold,
             reasoning=deepeval.reason or "DeepEval returned no reasoning.",
             judge_trace=_judge_trace(model),
+            decision_audit=(
+                deepeval.decision_audit if isinstance(deepeval, DecisionQualityMetric) else ()
+            ),
         )
 
 

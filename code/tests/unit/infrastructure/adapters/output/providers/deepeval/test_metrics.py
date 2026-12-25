@@ -22,6 +22,9 @@ from evalscore.domain.model.evaluations.evaluation_case import (
 from evalscore.domain.model.evaluations.metric_catalog import METRIC_CATALOG, MetricKind
 from evalscore.domain.model.evaluations.scorecard import MetricSpec
 from evalscore.domain.model.traces.evaluation_trace import EvaluationTrace, TraceStepKind
+from evalscore.infrastructure.adapters.output.providers.deepeval.decision_quality import (
+    DecisionQualityMetric,
+)
 from evalscore.infrastructure.adapters.output.providers.deepeval.metrics import (
     JsonSchemaExpectation,
     deepeval_metric,
@@ -259,6 +262,16 @@ class TestAgentMetrics:
 
         assert isinstance(metric, TaskCompletionMetric)
         assert metric.task == "Locate the order."
+
+    def test_when_decision_quality_is_built_expect_traced_tools_offered_to_judge(
+        self, model: LiteLLMModel
+    ) -> None:
+        spec = _agent_metric(MetricKind.DECISION_QUALITY)
+
+        metric = deepeval_metric(spec, model, a_trajectory_case(), trace=an_agent_trace())
+
+        assert isinstance(metric, DecisionQualityMetric)
+        assert metric._available_tools == ("get_order",)
 
 
 def _agent_metric(kind: MetricKind, params: dict[str, object] | None = None) -> MetricSpec:

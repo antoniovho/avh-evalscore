@@ -102,7 +102,7 @@ def _span_fields(step: TraceStep) -> dict[str, Any]:
     }
     if step.kind is TraceStepKind.MODEL:
         # Model inputs repeat the whole conversation; the span tree already carries it.
-        fields["output"] = _assistant_content(step.output)
+        fields["output"] = assistant_content(step.output)
         fields["tools_called"] = [
             {"name": call.name, "input_parameters": _arguments(call.arguments)}
             for call in step.tool_calls
@@ -126,7 +126,7 @@ def _arguments(arguments: str | None) -> dict[str, Any] | None:
     return parsed if isinstance(parsed, dict) else {"arguments": parsed}
 
 
-def _assistant_content(output: str | None) -> str | None:
+def assistant_content(output: str | None) -> str | None:
     """Return the assistant text of an OpenAI-style response, or the raw output."""
     if output is None:
         return None

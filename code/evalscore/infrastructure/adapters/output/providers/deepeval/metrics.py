@@ -71,6 +71,9 @@ from evalscore.infrastructure.adapters.output.providers.deepeval.agent_trace imp
     tools_called,
     trace_dict,
 )
+from evalscore.infrastructure.adapters.output.providers.deepeval.decision_quality import (
+    DecisionQualityMetric,
+)
 
 DeepEvalMetric = BaseMetric | BaseConversationalMetric
 DeepEvalTestCase = LLMTestCase | ConversationalTestCase
@@ -230,6 +233,18 @@ def _tool_use(_metric: MetricSpec, common: dict[str, Any], context: _BuildContex
     return ToolUseMetric(available_tools=available_tools(context.toolset, trace), **common)
 
 
+def _decision_quality(
+    metric: MetricSpec, common: dict[str, Any], context: _BuildContext
+) -> DecisionQualityMetric:
+    trace = context.trace or EvaluationTrace(steps=())
+    return DecisionQualityMetric(
+        model=common["model"],
+        threshold=metric.threshold,
+        available_tools=[tool.name for tool in available_tools(context.toolset, trace)],
+        trace=context.trace,
+    )
+
+
 def _tool_correctness(metric: MetricSpec) -> ToolCorrectnessMetric:
     params = metric.params
     # Without available tools the metric is deterministic, but it still builds a judge model.
@@ -287,6 +302,7 @@ _JUDGED: dict[MetricKind, _MetricBuilder] = {
     MetricKind.PLAN_ADHERENCE: _plain(PlanAdherenceMetric),
     MetricKind.STEP_EFFICIENCY: _plain(StepEfficiencyMetric),
     MetricKind.GOAL_ACCURACY: _plain(GoalAccuracyMetric),
+    MetricKind.DECISION_QUALITY: _decision_quality,
 }
 
 _DETERMINISTIC: dict[MetricKind, Callable[[MetricSpec], DeepEvalMetric]] = {

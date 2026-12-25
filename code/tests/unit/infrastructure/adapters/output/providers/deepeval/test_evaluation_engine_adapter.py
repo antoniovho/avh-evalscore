@@ -16,10 +16,14 @@ from evalscore.domain.model.traces.evaluation_trace import EvaluationTrace, Targ
 from evalscore.infrastructure.adapters.output.providers.deepeval import (
     evaluation_engine_adapter,
 )
+from evalscore.infrastructure.adapters.output.providers.deepeval.decision_quality import (
+    DecisionQualityMetric,
+)
 from evalscore.infrastructure.adapters.output.providers.deepeval.evaluation_engine_adapter import (
     DeepEvalEvaluationEngineAdapter,
 )
 from tests.mothers.evaluations import (
+    a_decision_audit_entry,
     a_deterministic_metric,
     a_judged_metric,
     a_scorecard,
@@ -42,6 +46,17 @@ class _FakeMetric:
     def measure(self, _test_case) -> None:
         if self._error is not None:
             raise self._error
+
+
+class _AuditedMetric(DecisionQualityMetric):
+    def __init__(self) -> None:
+        self.score = 0.3
+        self.success = False
+        self.reason = "1 decisions audited: 1 SUBOPTIMAL"
+        self.decision_audit = (a_decision_audit_entry(),)
+
+    def measure(self, _test_case, *_args, **_kwargs) -> float:
+        return 0.3
 
 
 class TestDeepEvalEvaluationEngineAdapter:
@@ -170,6 +185,20 @@ class TestDeepEvalEvaluationEngineAdapter:
 
         assert (result.metric_scores[0].score, result.metric_scores[0].passed) == expected
         judges.resolve.assert_not_called()
+
+    async def test_when_decision_quality_scores_trace_expect_audit_on_metric_result(
+        self, judges, monkeypatch
+    ) -> None:
+        monkeypatch.setattr(
+            evaluation_engine_adapter, "deepeval_metric", lambda *_, **__: _AuditedMetric()
+        )
+        metric = MetricSpec(
+            identifier="decisions", kind=MetricKind.DECISION_QUALITY, threshold=0.5, weight=1
+        )
+
+        result = await _evaluate(judges, a_scorecard(metric), trace=an_agent_trace())
+
+        assert result.metric_scores[0].decision_audit == (a_decision_audit_entry(),)
 
     async def test_when_run_is_already_cancelled_expect_no_judge_resolution(self, judges) -> None:
         cancellation = asyncio.Event()

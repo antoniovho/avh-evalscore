@@ -47,6 +47,7 @@ class MetricKind(StrEnum):
     STEP_EFFICIENCY = "STEP_EFFICIENCY"
     GOAL_ACCURACY = "GOAL_ACCURACY"
     AGENT_LOOP_DETECTION = "AGENT_LOOP_DETECTION"
+    DECISION_QUALITY = "DECISION_QUALITY"
 
 
 class MetricFamily(StrEnum):
@@ -567,6 +568,17 @@ METRIC_CATALOG: tuple[MetricDefinition, ...] = (
             "call cycles. A score of 1 means no loop."
         ),
         requires_judge=False,
+        case_requirements=_requirements(),
+    ),
+    MetricDefinition(
+        kind=MetricKind.DECISION_QUALITY,
+        name="Decision quality",
+        family=MetricFamily.AGENT,
+        description=(
+            "Audits every model decision of the agent: the judge rates each tool request or "
+            "final answer against the available tools, and the score is the mean verdict."
+        ),
+        requires_judge=True,
         case_requirements=_requirements(),
     ),
 )
