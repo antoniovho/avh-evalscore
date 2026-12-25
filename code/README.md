@@ -102,11 +102,15 @@ identifier, and optional scope instead of accepting a preformatted description.
 Invalid run transitions similarly build their message from the current and
 target statuses, including attempts to cancel terminal runs.
 `error_origin_enum.py` defines `USER`, `INTERNAL`, and `PROVIDER`. Domain
-validation, missing-entity, and run-transition failures are user-origin errors;
-unavailable evaluation providers are provider-origin errors. Custom descriptions
-remain the exception message. The REST mapper translates validation errors to
-422, missing entities to 404, run-transition conflicts to 409, provider failures
-to 502, and internal failures to 500. Only user-origin descriptions are exposed
+validation (`ValidationError`, kept for user-provided configuration and cases),
+missing-judge (`JudgeRequiredError`), missing-entity, and run-transition failures
+are user-origin errors; unavailable evaluation providers are provider-origin
+errors. Evaluation results and traces are produced by the target, the engine and
+the judge, so their invariants raise internal-origin
+`InvalidEvaluationResultError` and `InvalidEvaluationTraceError`. Custom
+descriptions remain the exception message. The REST mapper translates validation
+and missing-judge errors to 422, missing entities to 404, run-transition
+conflicts to 409, provider failures to 502, and internal failures to 500. Only user-origin descriptions are exposed
 to clients; provider and internal failures receive generic details.
 
 DeepEval is the evaluation engine, pinned to the 4.3 minor because metric
@@ -117,7 +121,8 @@ in `domain/model/evaluations/metric_catalog.py` declares 24 single-turn,
 RAG, safety and conversational metrics (`GET /v1/catalog/metrics` exposes their
 parameters, case requirements and `requiresJudge`). `EXACT_MATCH` and
 `PATTERN_MATCH` are deterministic; every other metric requires the judge, and a
-scorecard that needs one without defining it is rejected with 422. Each judged
+scorecard that needs one without defining it is rejected with 422
+`/problems/judge-required`. Each judged
 metric gets its own judge instance so traces and costs are attributed per
 metric. Every metric scores in the same direction: 1 is a pass and `threshold`
 is the minimum passing score (`TOXICITY` 0.8 means "at most 20% violations").
@@ -227,7 +232,9 @@ domain, request-validation, and unexpected-exception handlers. The mapper builds
 problem types, and opaque occurrence URNs. Domain and request-validation logs
 include that occurrence identifier; unexpected failures log their traceback
 server-side and return a generic 500 response. Request-validation failures remain
-422 and never reflect raw input values. The application factory only registers
+422 and never reflect raw input values; checks the generated models cannot express
+(an explicit `null` for a required PATCH field, `minScore` above `maxScore`) are
+raised by the REST mappers as the same request-validation problem. The application factory only registers
 the handlers.
 
 Infrastructure adapters follow the functional grouping without mixing input
