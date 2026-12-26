@@ -205,6 +205,24 @@ An `AILLM_RUNTIME` target profile additionally performs the runtime's complete
 the resulting `AGENT`, `MODEL`, and `TOOL` evidence. Its virtual key is read
 only from `PROVIDERS_AILLM_RUNTIME_PROFILES`.
 
+Prompts are versioned in a local registry (`/v1/prompts`). A prompt has a
+unique name (409 on conflict) and immutable versions numbered from 1. Each
+version keeps chat `messages` whose content may use `{{variable}}`
+placeholders, the derived `variables`, a `contentSha256`, its `origin`, optional
+`notes` and the authenticated subject as `author`. Prompts published by the
+LiteLLM proxy of a target profile can be browsed read-only through
+`GET /v1/catalog/target-profiles/{kind}/{profile}/prompts[/{promptId}]`
+(`LiteLLMPromptRegistryAdapter`, 502 when the proxy fails).
+
+A `LITELLM` target may reference a prompt with `{source, promptId, version?}`.
+Scheduling a run resolves it once: the version is pinned (latest when omitted),
+every case must provide the variables of a `LOCAL` prompt (422 otherwise) and
+the run stores the resolved `promptSnapshot` inside its snapshot JSONB, so later
+versions never change a past run. `LOCAL` prompts are rendered and sent before
+the case messages; `LITELLM` prompts are forwarded to the proxy through
+`extra_body` (`prompt_id`, `prompt_version`, `prompt_variables`). Migration
+`0004` adds the `prompts` and `prompt_versions` tables.
+
 Target outputs, target traces, and judge traces are persisted in full after
 credential redaction. A storage safety limit (`TRACE_MAX_FIELD_CHARS`, default
 1,000,000 characters per output or step input/output) cuts larger values with a
@@ -366,7 +384,7 @@ Verify the generated package's source distribution and wheel with:
 uv build generated/avh_evalscore_server
 ```
 
-The pinned contract and generated server are `0.3.0`. Evaluations carry a
+The pinned contract and generated server are `0.5.0`. Evaluations carry a
 `scorecard` instead of the former single `evaluator`; migration `0002` turns
 existing evaluations, run snapshots and results into single-metric scorecards
 (downgrade is refused once a scorecard has no judge or other than one Phase 1
