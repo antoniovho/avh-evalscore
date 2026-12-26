@@ -324,6 +324,7 @@ class _UnusedJudge(DeepEvalBaseLLM):
     """Placeholder model for DeepEval metrics that require one but score deterministically."""
 
     def __init__(self) -> None:
+        # No model initialization is needed because deterministic scoring never calls a judge.
         pass
 
     def load_model(self) -> None:
