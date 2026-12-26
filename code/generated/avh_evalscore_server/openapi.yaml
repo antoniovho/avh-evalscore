@@ -11204,12 +11204,17 @@ components:
         summary:
           $ref: "#/components/schemas/ComparisonSummary"
         metrics:
+          description: "Metrics scored in either run, in the order of the candidate\
+            \ scorecard followed by metrics only present in the baseline."
           items:
             $ref: "#/components/schemas/MetricComparison"
-          maxItems: 50
+          maxItems: 200
           title: metrics
           type: array
         cases:
+          description: "Cases of either run ordered by change (REGRESSION, IMPROVEMENT,\
+            \ REMOVED, ADDED, UNCHANGED) and then by case id. Only the first 10000\
+            \ are listed; regressions and improvements count every case."
           items:
             $ref: "#/components/schemas/CaseComparison"
           maxItems: 10000
@@ -17052,7 +17057,8 @@ components:
           title: VariantName
           type: string
         repetitions:
-          description: Attempts per case and variant. Defaults to the evaluation repetitions.
+          description: "Attempts per case and variant. Defaults to the evaluation\
+            \ repetitions, capped at 10."
           example: 3
           maximum: 10
           minimum: 1
@@ -17307,7 +17313,7 @@ components:
         metrics:
           items:
             $ref: "#/components/schemas/MetricEstimate"
-          maxItems: 50
+          maxItems: 100
           title: metrics
           type: array
         passAtK:

@@ -42,7 +42,7 @@ version = "0.6.0"
 repository = "antoniovho/app-devtools"
 tag = "avh-evalscore-api-v{version}"
 artifact = "avh-evalscore-api-{version}.yml"
-sha256 = "6149c364fb6da4e849c4e027254931e0a286226f831c6aa6e1408621afc2b4e3"
+sha256 = "f208772eeb5eced88900a83b020fd54e940d92322cec7825e8184b576394670d"
 output = "contracts/open_api/avh-evalscore-api.yml"
 
 [tool.openapi-contracts.generators.rest.server.avh-evalscore-server]

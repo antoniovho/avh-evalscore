@@ -48,7 +48,7 @@ class LeaderboardEntry(BaseModel):
     attempts: EvaluationRunSummary
     pass_rate: Optional[Union[Annotated[float, Field(le=1, strict=True, ge=0)], Annotated[int, Field(le=1, strict=True, ge=0)]]] = Field(default=None, alias="passRate", json_schema_extra={"examples": [0.85]})
     score: Optional[ScoreEstimate] = None
-    metrics: Annotated[List[MetricEstimate], Field(max_length=50)]
+    metrics: Annotated[List[MetricEstimate], Field(max_length=100)]
     pass_at_k: Optional[Union[Annotated[float, Field(le=1, strict=True, ge=0)], Annotated[int, Field(le=1, strict=True, ge=0)]]] = Field(default=None, description="Mean over cases of the probability that at least one of k attempts passes.", alias="passAtK", json_schema_extra={"examples": [0.95]})
     pass_hat_k: Optional[Union[Annotated[float, Field(le=1, strict=True, ge=0)], Annotated[int, Field(le=1, strict=True, ge=0)]]] = Field(default=None, description="Mean over cases of the probability that all k attempts pass.", alias="passHatK", json_schema_extra={"examples": [0.7]})
     mean_cost_usd: Optional[Union[Annotated[float, Field(strict=True, ge=0)], Annotated[int, Field(strict=True, ge=0)]]] = Field(default=None, description="Mean target cost per attempt with a known cost.", alias="meanCostUsd", json_schema_extra={"examples": [0.0021]})

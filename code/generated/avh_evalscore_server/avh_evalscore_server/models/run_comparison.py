@@ -42,8 +42,8 @@ class RunComparison(BaseModel):
     run_id: UUID = Field(alias="runId")
     baseline_run_id: UUID = Field(alias="baselineRunId")
     summary: ComparisonSummary
-    metrics: Annotated[List[MetricComparison], Field(max_length=50)]
-    cases: Annotated[List[CaseComparison], Field(max_length=10000)]
+    metrics: Annotated[List[MetricComparison], Field(max_length=200)] = Field(description="Metrics scored in either run, in the order of the candidate scorecard followed by metrics only present in the baseline.")
+    cases: Annotated[List[CaseComparison], Field(max_length=10000)] = Field(description="Cases of either run ordered by change (REGRESSION, IMPROVEMENT, REMOVED, ADDED, UNCHANGED) and then by case id. Only the first 10000 are listed; regressions and improvements count every case.")
     regressions: Annotated[int, Field(strict=True, ge=0)] = Field(json_schema_extra={"examples": [2]})
     improvements: Annotated[int, Field(strict=True, ge=0)] = Field(json_schema_extra={"examples": [5]})
     significance: PairedComparison

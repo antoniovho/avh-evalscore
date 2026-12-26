@@ -41,7 +41,7 @@ class CreateExperimentRequest(BaseModel):
     evaluation_id: UUID = Field(alias="evaluationId")
     variants: Annotated[List[ExperimentVariantRequest], Field(min_length=2, max_length=10)]
     baseline_variant: Annotated[str, Field(min_length=1, strict=True, max_length=100)] = Field(description="Name of an experiment variant, unique within the experiment.", alias="baselineVariant", json_schema_extra={"examples": ["gpt-4o-mini"]})
-    repetitions: Optional[Annotated[int, Field(le=10, strict=True, ge=1)]] = Field(default=None, description="Attempts per case and variant. Defaults to the evaluation repetitions.", json_schema_extra={"examples": [3]})
+    repetitions: Optional[Annotated[int, Field(le=10, strict=True, ge=1)]] = Field(default=None, description="Attempts per case and variant. Defaults to the evaluation repetitions, capped at 10.", json_schema_extra={"examples": [3]})
     arena: Optional[ArenaSettings] = None
     __properties: ClassVar[List[str]] = ["name", "description", "evaluationId", "variants", "baselineVariant", "repetitions", "arena"]
 
