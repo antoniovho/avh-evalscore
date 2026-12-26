@@ -27,7 +27,7 @@ class BaseExperimentsApi:
         limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")],
         order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")],
         sort_by: Annotated[Optional[ExperimentSortBy], Field(description="Field used to sort experiments.")],
-        evaluation_id: Annotated[Optional[Annotated[UUID, Field(strict=True)]], Field(description="Return only experiments of this evaluation.")],
+        evaluation_id: Annotated[Optional[Annotated[UUID, Field()]], Field(description="Return only experiments of this evaluation.")],
     ) -> ExperimentListResponse:
         """Returns a paginated list of experiments, optionally filtered by evaluation."""
         ...

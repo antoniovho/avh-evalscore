@@ -340,8 +340,8 @@ async def delete_evaluation_gate_policy(
     summary="Compare a run with a baseline",
 )
 async def compare_evaluation_run(
-    runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")] = Path(..., description="UUID of the evaluation run."),
-    baseline_run_id: Annotated[Optional[Annotated[UUID, Field(strict=True)]], Field(description="Run used as the reference. When omitted, the baseline run of the evaluation is used; 422 is returned if the evaluation has no baseline.")] = Query(None, description="Run used as the reference. When omitted, the baseline run of the evaluation is used; 422 is returned if the evaluation has no baseline.", alias="baselineRunId"),
+    runId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation run.")] = Path(..., description="UUID of the evaluation run."),
+    baseline_run_id: Annotated[Optional[Annotated[UUID, Field()]], Field(description="Run used as the reference. When omitted, the baseline run of the evaluation is used; 422 is returned if the evaluation has no baseline.")] = Query(None, description="Run used as the reference. When omitted, the baseline run of the evaluation is used; 422 is returned if the evaluation has no baseline.", alias="baselineRunId"),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),

@@ -73,8 +73,8 @@ class BaseComparisonsApi:
 
     async def compare_evaluation_run(
         self,
-        runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")],
-        baseline_run_id: Annotated[Optional[Annotated[UUID, Field(strict=True)]], Field(description="Run used as the reference. When omitted, the baseline run of the evaluation is used; 422 is returned if the evaluation has no baseline.")],
+        runId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation run.")],
+        baseline_run_id: Annotated[Optional[Annotated[UUID, Field()]], Field(description="Run used as the reference. When omitted, the baseline run of the evaluation is used; 422 is returned if the evaluation has no baseline.")],
     ) -> RunComparison:
         """Compares a run with another run of the same evaluation, by default its baseline. Returns 409 when either run is not COMPLETED and 422 when there is no baseline or the baseline belongs to another evaluation."""
         ...
