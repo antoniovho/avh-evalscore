@@ -6,6 +6,9 @@ reference project's composition layout without moving that public boundary.
 
 from opyoid import Module
 
+from evalscore.application.ports.input.catalog.get_target_profile_prompt_port import (
+    GetTargetProfilePromptPort,
+)
 from evalscore.application.ports.input.catalog.list_judge_profile_models_port import (
     ListJudgeProfileModelsPort,
 )
@@ -13,6 +16,9 @@ from evalscore.application.ports.input.catalog.list_judge_profiles_port import L
 from evalscore.application.ports.input.catalog.list_metrics_port import ListMetricsPort
 from evalscore.application.ports.input.catalog.list_target_profile_models_port import (
     ListTargetProfileModelsPort,
+)
+from evalscore.application.ports.input.catalog.list_target_profile_prompts_port import (
+    ListTargetProfilePromptsPort,
 )
 from evalscore.application.ports.input.catalog.list_target_profiles_port import (
     ListTargetProfilesPort,
@@ -71,6 +77,23 @@ from evalscore.application.ports.input.evaluations.update_evaluation_port import
     UpdateEvaluationPort,
 )
 from evalscore.application.ports.input.health.get_readiness_port import GetReadinessPort
+from evalscore.application.ports.input.prompts.create_prompt_port import CreatePromptPort
+from evalscore.application.ports.input.prompts.create_prompt_version_port import (
+    CreatePromptVersionPort,
+)
+from evalscore.application.ports.input.prompts.get_prompt_port import GetPromptPort
+from evalscore.application.ports.input.prompts.get_prompt_version_port import (
+    GetPromptVersionPort,
+)
+from evalscore.application.ports.input.prompts.list_prompt_versions_port import (
+    ListPromptVersionsPort,
+)
+from evalscore.application.ports.input.prompts.list_prompts_port import ListPromptsPort
+from evalscore.application.ports.input.prompts.update_prompt_port import UpdatePromptPort
+from evalscore.application.services.prompt_resolution import PromptResolver
+from evalscore.application.use_cases.catalog.get_target_profile_prompt_use_case import (
+    GetTargetProfilePromptUseCase,
+)
 from evalscore.application.use_cases.catalog.list_judge_profile_models_use_case import (
     ListJudgeProfileModelsUseCase,
 )
@@ -80,6 +103,9 @@ from evalscore.application.use_cases.catalog.list_judge_profiles_use_case import
 from evalscore.application.use_cases.catalog.list_metrics_use_case import ListMetricsUseCase
 from evalscore.application.use_cases.catalog.list_target_profile_models_use_case import (
     ListTargetProfileModelsUseCase,
+)
+from evalscore.application.use_cases.catalog.list_target_profile_prompts_use_case import (
+    ListTargetProfilePromptsUseCase,
 )
 from evalscore.application.use_cases.catalog.list_target_profiles_use_case import (
     ListTargetProfilesUseCase,
@@ -140,6 +166,19 @@ from evalscore.application.use_cases.evaluations.update_evaluation_use_case impo
     UpdateEvaluationUseCase,
 )
 from evalscore.application.use_cases.health.get_readiness_use_case import GetReadinessUseCase
+from evalscore.application.use_cases.prompts.create_prompt_use_case import CreatePromptUseCase
+from evalscore.application.use_cases.prompts.create_prompt_version_use_case import (
+    CreatePromptVersionUseCase,
+)
+from evalscore.application.use_cases.prompts.get_prompt_use_case import GetPromptUseCase
+from evalscore.application.use_cases.prompts.get_prompt_version_use_case import (
+    GetPromptVersionUseCase,
+)
+from evalscore.application.use_cases.prompts.list_prompt_versions_use_case import (
+    ListPromptVersionsUseCase,
+)
+from evalscore.application.use_cases.prompts.list_prompts_use_case import ListPromptsUseCase
+from evalscore.application.use_cases.prompts.update_prompt_use_case import UpdatePromptUseCase
 
 
 class EvaluationModule(Module):
@@ -176,6 +215,22 @@ class CatalogModule(Module):
         self.bind(ListJudgeProfileModelsPort, to_class=ListJudgeProfileModelsUseCase)
         self.bind(ListTargetProfilesPort, to_class=ListTargetProfilesUseCase)
         self.bind(ListTargetProfileModelsPort, to_class=ListTargetProfileModelsUseCase)
+        self.bind(ListTargetProfilePromptsPort, to_class=ListTargetProfilePromptsUseCase)
+        self.bind(GetTargetProfilePromptPort, to_class=GetTargetProfilePromptUseCase)
+
+
+class PromptModule(Module):
+    """Bind prompt registry ports to their use cases and the prompt resolver."""
+
+    def configure(self) -> None:
+        self.bind(PromptResolver)
+        self.bind(CreatePromptPort, to_class=CreatePromptUseCase)
+        self.bind(GetPromptPort, to_class=GetPromptUseCase)
+        self.bind(ListPromptsPort, to_class=ListPromptsUseCase)
+        self.bind(UpdatePromptPort, to_class=UpdatePromptUseCase)
+        self.bind(CreatePromptVersionPort, to_class=CreatePromptVersionUseCase)
+        self.bind(GetPromptVersionPort, to_class=GetPromptVersionUseCase)
+        self.bind(ListPromptVersionsPort, to_class=ListPromptVersionsUseCase)
 
 
 class DomainModule(Module):
@@ -184,4 +239,5 @@ class DomainModule(Module):
     def configure(self) -> None:
         self.install(EvaluationModule)
         self.install(CatalogModule)
+        self.install(PromptModule)
         self.bind(GetReadinessPort, to_class=GetReadinessUseCase)

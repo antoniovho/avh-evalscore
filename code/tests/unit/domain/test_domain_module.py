@@ -1,6 +1,12 @@
 import pytest
 from opyoid import Injector
 
+from evalscore.application.ports.input.catalog.get_target_profile_prompt_port import (
+    GetTargetProfilePromptPort,
+)
+from evalscore.application.ports.input.catalog.list_target_profile_prompts_port import (
+    ListTargetProfilePromptsPort,
+)
 from evalscore.application.ports.input.evaluation_runs.cancel_evaluation_run_port import (
     CancelEvaluationRunPort,
 )
@@ -44,6 +50,25 @@ from evalscore.application.ports.input.evaluations.update_evaluation_case_port i
 )
 from evalscore.application.ports.input.evaluations.update_evaluation_port import (
     UpdateEvaluationPort,
+)
+from evalscore.application.ports.input.prompts.create_prompt_port import CreatePromptPort
+from evalscore.application.ports.input.prompts.create_prompt_version_port import (
+    CreatePromptVersionPort,
+)
+from evalscore.application.ports.input.prompts.get_prompt_port import GetPromptPort
+from evalscore.application.ports.input.prompts.get_prompt_version_port import (
+    GetPromptVersionPort,
+)
+from evalscore.application.ports.input.prompts.list_prompt_versions_port import (
+    ListPromptVersionsPort,
+)
+from evalscore.application.ports.input.prompts.list_prompts_port import ListPromptsPort
+from evalscore.application.ports.input.prompts.update_prompt_port import UpdatePromptPort
+from evalscore.application.use_cases.catalog.get_target_profile_prompt_use_case import (
+    GetTargetProfilePromptUseCase,
+)
+from evalscore.application.use_cases.catalog.list_target_profile_prompts_use_case import (
+    ListTargetProfilePromptsUseCase,
 )
 from evalscore.application.use_cases.evaluation_runs.cancel_evaluation_run_use_case import (
     CancelEvaluationRunUseCase,
@@ -91,6 +116,19 @@ from evalscore.application.use_cases.evaluations.update_evaluation_case_use_case
 from evalscore.application.use_cases.evaluations.update_evaluation_use_case import (
     UpdateEvaluationUseCase,
 )
+from evalscore.application.use_cases.prompts.create_prompt_use_case import CreatePromptUseCase
+from evalscore.application.use_cases.prompts.create_prompt_version_use_case import (
+    CreatePromptVersionUseCase,
+)
+from evalscore.application.use_cases.prompts.get_prompt_use_case import GetPromptUseCase
+from evalscore.application.use_cases.prompts.get_prompt_version_use_case import (
+    GetPromptVersionUseCase,
+)
+from evalscore.application.use_cases.prompts.list_prompt_versions_use_case import (
+    ListPromptVersionsUseCase,
+)
+from evalscore.application.use_cases.prompts.list_prompts_use_case import ListPromptsUseCase
+from evalscore.application.use_cases.prompts.update_prompt_use_case import UpdatePromptUseCase
 
 
 class TestDomainModule:
@@ -113,6 +151,15 @@ class TestDomainModule:
             (ListEvaluationCaseRunsPort, ListEvaluationCaseRunsUseCase),
             (CancelEvaluationRunPort, CancelEvaluationRunUseCase),
             (ListEvaluationRunResultsPort, ListEvaluationRunResultsUseCase),
+            (CreatePromptPort, CreatePromptUseCase),
+            (GetPromptPort, GetPromptUseCase),
+            (ListPromptsPort, ListPromptsUseCase),
+            (UpdatePromptPort, UpdatePromptUseCase),
+            (CreatePromptVersionPort, CreatePromptVersionUseCase),
+            (GetPromptVersionPort, GetPromptVersionUseCase),
+            (ListPromptVersionsPort, ListPromptVersionsUseCase),
+            (ListTargetProfilePromptsPort, ListTargetProfilePromptsUseCase),
+            (GetTargetProfilePromptPort, GetTargetProfilePromptUseCase),
         ],
         ids=lambda value: value.__name__,
     )

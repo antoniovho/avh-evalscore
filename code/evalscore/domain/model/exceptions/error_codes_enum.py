@@ -32,6 +32,7 @@ class DomainError(Enum):
         "TARGET_INVOCATION_FAILED",
         "The target failed after producing part of its trace",
     )
+    PROMPT_NAME_CONFLICT = ("PROMPT_NAME_CONFLICT", "A prompt with that name already exists")
 
     @property
     def code(self) -> str:

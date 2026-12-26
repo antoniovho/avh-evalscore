@@ -10,6 +10,7 @@ from evalscore.domain.model.evaluations.evaluation import (
     TargetKind,
 )
 from evalscore.domain.model.exceptions.validation_error import ValidationError
+from evalscore.domain.model.prompts.prompt_reference import PromptRef, PromptSource
 
 
 class TestTargetConfiguration:
@@ -40,6 +41,14 @@ class TestTargetConfiguration:
     ) -> None:
         with pytest.raises(ValidationError, match="cannot define parameters, toolset"):
             TargetConfiguration(kind=TargetKind.HTTP, profile="runtime", max_agent_turns=3)
+
+    def test_when_non_litellm_target_defines_prompt_expect_validation_error(self) -> None:
+        with pytest.raises(ValidationError, match="maxAgentTurns or prompt"):
+            TargetConfiguration(
+                kind=TargetKind.HTTP,
+                profile="agent-api",
+                prompt=PromptRef(source=PromptSource.LITELLM, prompt_id="support-agent"),
+            )
 
     @pytest.mark.parametrize("turns", [0, 21])
     def test_when_max_agent_turns_is_out_of_range_expect_validation_error(self, turns: int) -> None:
