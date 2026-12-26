@@ -1,11 +1,7 @@
 from collections.abc import Mapping
 from typing import TypedDict
 
-from evalscore.domain.model.evaluations.evaluation import (
-    Evaluation,
-    TargetConfiguration,
-    TargetKind,
-)
+from evalscore.domain.model.evaluations.evaluation import Evaluation
 from evalscore.domain.model.evaluations.evaluation_case import (
     ConversationMessage,
     EvaluationCase,
@@ -37,6 +33,10 @@ from evalscore.infrastructure.adapters.output.commons.persistence.values import 
 from evalscore.infrastructure.adapters.output.evaluations.persistence.dtos.evaluation_dto import (
     EvaluationCaseRecord,
     EvaluationRecord,
+)
+from evalscore.infrastructure.adapters.output.evaluations.persistence.mappers.target_persistence_mapper import (  # noqa: E501
+    target_from_payload,
+    target_to_payload,
 )
 
 
@@ -80,11 +80,6 @@ def case_to_payload(evaluation_case: EvaluationCase) -> dict[str, object]:
         "created_at": evaluation_case.created_at.isoformat(),
         "updated_at": evaluation_case.updated_at.isoformat(),
     }
-
-
-def target_to_payload(target: TargetConfiguration) -> dict[str, object]:
-    """Serialize target configuration without introducing secrets."""
-    return {"kind": target.kind.value, "profile": target.profile, "model": target.model}
 
 
 def scorecard_to_payload(scorecard: Scorecard) -> dict[str, object]:
@@ -224,15 +219,6 @@ def case_from_payload(payload: Mapping[str, object]) -> EvaluationCase:
         updated_at=datetime.fromisoformat(_as_string(payload, "updated_at")),
         **trajectory_from_payload(_as_optional_mapping(payload, "trajectory")),
         details=details_from_payload(payload),
-    )
-
-
-def target_from_payload(payload: Mapping[str, object]) -> TargetConfiguration:
-    """Deserialize target configuration from JSON data."""
-    return TargetConfiguration(
-        kind=TargetKind(_as_string(payload, "kind")),
-        profile=_as_string(payload, "profile"),
-        model=_as_optional_string(payload, "model"),
     )
 
 

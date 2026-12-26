@@ -41,6 +41,8 @@ from evalscore.domain.model.evaluations.evaluation_case import (
 from evalscore.domain.model.exceptions.evaluation_configuration_unavailable_error import (
     EvaluationConfigurationUnavailableError,
 )
+from evalscore.domain.model.exceptions.target_invocation_error import TargetInvocationError
+from evalscore.domain.model.traces.evaluation_trace import EvaluationTrace
 
 _CANCELLATION_POLL_INTERVAL_SECONDS = 0.5
 
@@ -190,6 +192,7 @@ class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
                 attempt,
                 EvaluationResultErrorCode.TARGET_INVOCATION_ERROR,
                 error,
+                trace=error.trace if isinstance(error, TargetInvocationError) else None,
             )
         if invocation is None:
             return None
@@ -231,6 +234,7 @@ class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
         error_code: EvaluationResultErrorCode,
         error: Exception,
         output: str | None = None,
+        trace: EvaluationTrace | None = None,
     ) -> EvaluationResult:
         logger.warning(
             "Run '%s' case '%s' attempt %d failed with %s.",
@@ -250,6 +254,7 @@ class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
             error=error,
             created_at=self._clock.now(),
             output=output,
+            trace=trace,
         )
 
 

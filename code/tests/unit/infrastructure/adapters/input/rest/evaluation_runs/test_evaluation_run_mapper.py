@@ -321,3 +321,26 @@ class TestEvaluationRunRestMapper:
         }
         assert usage["judge"]["modelCalls"] == 1
         assert usage["judge"]["costUsd"] is None
+
+    def test_when_result_has_target_trace_expect_efficiency_report(self) -> None:
+        result = replace(a_result(), trace=an_enriched_trace())
+
+        efficiency = EvaluationRunRestMapper.to_evaluation_result(result).to_dict()["efficiency"]
+
+        assert efficiency == {
+            "modelCalls": 1,
+            "toolCalls": 1,
+            "redundantToolCalls": 0,
+            "loopsDetected": 0,
+            "totalTokens": 120,
+            "costUsd": 0.0004,
+            "latencyMs": 0,
+            "ttftMs": 150,
+        }
+
+    def test_when_result_has_no_target_trace_expect_no_efficiency(self) -> None:
+        result = replace(a_result(), trace=None)
+
+        payload = EvaluationRunRestMapper.to_evaluation_result(result).to_dict()
+
+        assert "efficiency" not in payload

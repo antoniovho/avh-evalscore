@@ -150,7 +150,7 @@ integraciones dotprompt/Langfuse).
   `TrajectoryStepExpectation` con argumentos opcionales), `tags`. Importación/exportación masiva
   exclusivamente en JSONL.
 - **Target**: `LITELLM` añade `prompt: PromptRef?`, `parameters {temperature, maxTokens, topP,
-  seed…}`, `toolset: MockTool[]` (JSON schema + respuestas fijas por coincidencia de argumentos,
+  seed…}`, `toolset: SimulatedTool[]` (JSON schema + respuestas fijas por coincidencia de argumentos,
   más una respuesta por defecto), `maxAgentTurns`. El invoker ejecuta un bucle agente con las
   tools simuladas → orquestación evaluable de forma determinista y sin efectos secundarios.
 - **EvaluationResult** (ya tiene `status`, `errorCode`, `errorMessage` y `outputTruncated`) →

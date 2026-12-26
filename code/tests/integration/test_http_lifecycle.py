@@ -187,12 +187,30 @@ def _wire(scorecard: dict) -> dict:
 G_EVAL = _metric("accuracy", "G_EVAL", {"criteria": "The answer must be accurate."})
 
 
+AGENT_TARGET = {
+    "kind": "LITELLM",
+    "profile": "runtime",
+    "model": "openai/gpt-4.1-mini",
+    "parameters": {"temperature": 0.0, "maxTokens": 256, "topP": 1.0, "seed": 42},
+    "toolset": [
+        {
+            "name": "get_order",
+            "description": "Returns the status of an order.",
+            "parameters": {"type": "object", "properties": {"orderId": {"type": "string"}}},
+            "responses": [{"arguments": {"orderId": "A-1"}, "output": '{"status":"SHIPPED"}'}],
+            "defaultOutput": '{"error":"order not found"}',
+        }
+    ],
+    "maxAgentTurns": 3,
+}
+
+
 @pytest.mark.parametrize(
     ("target_payload", "scorecard"),
     [
         ({"kind": "HTTP", "profile": "runtime"}, {"judge": JUDGE, "metrics": [G_EVAL]}),
         (
-            {"kind": "LITELLM", "profile": "runtime", "model": "openai/gpt-4.1-mini"},
+            AGENT_TARGET,
             {
                 "judge": JUDGE,
                 "metrics": [
@@ -213,7 +231,7 @@ G_EVAL = _metric("accuracy", "G_EVAL", {"criteria": "The answer must be accurate
     ids=["http-g-eval", "litellm-mixed", "aillm-answer-relevancy", "http-without-judge"],
 )
 async def test_http_authoring_execution_results_and_cancellation(
-    http_client, target_payload: dict[str, str], scorecard: dict
+    http_client, target_payload: dict, scorecard: dict
 ) -> None:
     client, target = http_client
 

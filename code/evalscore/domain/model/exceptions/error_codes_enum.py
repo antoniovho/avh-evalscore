@@ -28,6 +28,10 @@ class DomainError(Enum):
         "INVALID_EVALUATION_TRACE",
         "An evaluation trace violates a domain invariant",
     )
+    TARGET_INVOCATION_FAILED = (
+        "TARGET_INVOCATION_FAILED",
+        "The target failed after producing part of its trace",
+    )
 
     @property
     def code(self) -> str:

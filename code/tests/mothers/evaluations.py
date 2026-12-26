@@ -7,6 +7,12 @@ from evalscore.domain.model.evaluation_runs.evaluation_result import (
     EvaluationResultErrorCode,
 )
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
+from evalscore.domain.model.evaluations.agent_toolset import (
+    AgentToolset,
+    ModelParameters,
+    SimulatedTool,
+    SimulatedToolResponse,
+)
 from evalscore.domain.model.evaluations.evaluation import (
     Evaluation,
     TargetConfiguration,
@@ -63,6 +69,36 @@ def a_scorecard(*metrics: MetricSpec, judge: JudgeConfiguration | None = None) -
     chosen = metrics or (a_judged_metric(),)
     needs_judge = any(metric.requires_judge for metric in chosen)
     return Scorecard(judge=judge or (a_judge() if needs_judge else None), metrics=chosen)
+
+
+def an_agent_target(*tools: SimulatedTool, max_agent_turns: int = 3) -> TargetConfiguration:
+    return TargetConfiguration(
+        kind=TargetKind.LITELLM,
+        profile="gw",
+        model="openai/gpt-4.1-mini",
+        parameters=ModelParameters(temperature=0, max_tokens=256, top_p=1, seed=42),
+        toolset=AgentToolset(
+            tools=tools
+            or (
+                SimulatedTool(
+                    name="get_order",
+                    description="Returns the status of an order.",
+                    parameters={
+                        "type": "object",
+                        "properties": {"orderId": {"type": "string"}},
+                        "required": ["orderId"],
+                    },
+                    responses=(
+                        SimulatedToolResponse(
+                            arguments={"orderId": "A-1"}, output='{"status":"SHIPPED"}'
+                        ),
+                    ),
+                    default_output='{"error":"order not found"}',
+                ),
+            )
+        ),
+        max_agent_turns=max_agent_turns,
+    )
 
 
 def an_evaluation() -> Evaluation:
