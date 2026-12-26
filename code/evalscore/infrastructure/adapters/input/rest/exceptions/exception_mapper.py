@@ -29,6 +29,9 @@ from evalscore.domain.model.exceptions.error_origin_enum import ErrorOrigin
 from evalscore.domain.model.exceptions.evaluation_configuration_unavailable_error import (
     EvaluationConfigurationUnavailableError,
 )
+from evalscore.domain.model.exceptions.evaluation_run_not_completed_error import (
+    EvaluationRunNotCompletedError,
+)
 from evalscore.domain.model.exceptions.experiment_not_finished_error import (
     ExperimentNotFinishedError,
 )
@@ -45,6 +48,7 @@ _EXCEPTION_STATUS_MAP: dict[type[DomainException], HTTPStatus] = {
     InvalidRunTransitionError: HTTPStatus.CONFLICT,
     PromptNameConflictError: HTTPStatus.CONFLICT,
     ExperimentNotFinishedError: HTTPStatus.CONFLICT,
+    EvaluationRunNotCompletedError: HTTPStatus.CONFLICT,
     ValidationError: HTTPStatus.UNPROCESSABLE_ENTITY,
     JudgeRequiredError: HTTPStatus.UNPROCESSABLE_ENTITY,
     EvaluationConfigurationUnavailableError: HTTPStatus.BAD_GATEWAY,

@@ -333,6 +333,16 @@ integraciones dotprompt/Langfuse).
   el paquete) que lanza el run, espera y sale con código ≠0 si el gate falla. Se acompaña de un
   ejemplo de GitHub Action.
 
+Estado de cierre de la fase 5 (2026-12-26): la comparación de runs, baseline y GatePolicy están
+conectados en DI y REST. Los endpoints cubren `PUT`/`DELETE` de baseline y policy, comparación
+pareada bootstrap y veredicto determinista (`PASS`/`FAIL`) con checks `PASSED`/`FAILED`/`SKIPPED`.
+Los intentos `ERROR` respetan `FAIL` o `EXCLUDE`; los runs no completados responden 409. La
+persistencia añade la migración `0006` y pruebas de ORM/migración, rollback y reclamación
+concurrente de arenas. La PR del backend de experimentos sigue abierta (#61), y la PR de la
+corrección del generador FastAPI/Pydantic para UUID en query parameters está abierta en
+`openapi-contract-toolkit#22`; la release del contrato 0.6.0 aún debe publicarse antes de marcar
+la fase como mergeada.
+
 ## 5. Fases y todos (seguimiento en SQL)
 
 | Fase | Todo id | Resumen | Estado |
@@ -354,8 +364,8 @@ integraciones dotprompt/Langfuse).
 | 3 | `back-efficiency` | Informe de eficiencia determinista + loops y redundancias | 🔎 #55 |
 | 3 | `back-orchestration` | Métricas agénticas DeepEval (trace dict) + `DecisionQualityMetric` | 🔎 #56 |
 | 4 | `contract-v050` + `back-prompts` | Registro de prompts LOCAL + adaptador LiteLLM solo lectura + snapshot en el run | ⏳ |
-| 5 | `contract-v060` + `back-experiments` | Experimentos, leaderboard (IC, pass@k, Pareto, Elo con ArenaGEval, significancia), confusión de tools | ⏳ |
-| 5 | `back-comparison-gate` | Baseline, comparación de runs, GatePolicy (incluida la política para intentos `ERROR`) | ⏳ |
+| 5 | `contract-v060` + `back-experiments` | Experimentos, leaderboard (IC, pass@k, Pareto, Elo con ArenaGEval, significancia), confusión de tools | 🔎 PR #61 abierta; contrato app-devtools#94 pendiente de merge/release |
+| 5 | `back-comparison-gate` | Baseline, comparación de runs, GatePolicy (incluida la política para intentos `ERROR`) | ✅ implementación completa en esta rama; PR pendiente de abrir |
 | 6 | `contract-v070` + `back-reliability` | pass@k/pass^k, anotaciones, calibración y umbral sugerido | ⏳ |
 | 7 | `ci-gating-cli` | CLI `evalscore gate` + ejemplo de GitHub Action | ⏳ |
 | 8 | `contract-v080` + `back-optimizer` | Jobs de PromptOptimizer (GEPA) → candidatos → experimento | ⏳ |

@@ -284,7 +284,7 @@ class TestGetExperimentLeaderboardUseCase:
             fixture.experiments, fixture.runs
         ).execute(created.identifier)
 
-        assert [(entry.variant, entry.attempts) for entry in leaderboard.entries] == [
+        assert [(entry.variant, entry.attempts.total) for entry in leaderboard.entries] == [
             ("base", 2),
             ("fast", 0),
         ]

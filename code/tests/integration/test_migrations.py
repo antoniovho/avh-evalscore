@@ -24,6 +24,8 @@ TABLES = {
     "prompt_versions",
     "experiments",
     "experiment_variants",
+    "evaluation_baselines",
+    "evaluation_gate_policies",
 }
 
 

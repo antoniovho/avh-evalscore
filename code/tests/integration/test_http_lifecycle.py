@@ -10,6 +10,7 @@ import pytest_asyncio
 from opyoid import Injector, Module
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from evalscore.application.ports.output.providers.arena_judge_port import ArenaJudgePort
 from evalscore.application.ports.output.providers.evaluation_availability_port import (
     EvaluationAvailabilityPort,
 )
@@ -43,6 +44,7 @@ from evalscore.infrastructure.adapters.output.providers.catalog.profile_catalog_
 from evalscore.infrastructure.infrastructure_module import DatabaseModule, SystemModule
 from evalscore.main import create_application
 from tests.mothers.evaluations import a_result, a_trace
+from tests.mothers.experiments import StubArenaJudge
 from tests.mothers.prompts import StubRemotePromptRegistry
 
 pytestmark = pytest.mark.integration
@@ -115,6 +117,7 @@ async def http_client(
             self.bind(TargetInvokerResolverPort, to_instance=target)
             self.bind(EvaluationEnginePort, to_instance=StubJudge())
             self.bind(EvaluationAvailabilityPort, to_instance=StubAvailability())
+            self.bind(ArenaJudgePort, to_instance=StubArenaJudge())
             self.bind(
                 ProfileCatalogPort,
                 to_instance=ProviderProfileCatalogAdapter(ProviderProfilesSettings(_env_file=None)),
@@ -661,3 +664,202 @@ async def test_http_prompt_registry_pins_prompt_version_in_runs(http_client) -> 
         {"role": "system", "content": "Be brief with {{customerName}}."}
     ]
     assert target.prompts[-1].version == 2
+
+
+async def _create_comparison_evaluation(client: httpx.AsyncClient) -> str:
+    response = await client.post(
+        "/v1/evaluations",
+        json={
+            "name": "Phase 5 regression suite",
+            "target": {"kind": "HTTP", "profile": "runtime"},
+            "scorecard": {"judge": JUDGE, "metrics": [G_EVAL]},
+            "repetitions": 1,
+            "concurrency": 1,
+        },
+    )
+    assert response.status_code == 201, response.text
+    evaluation_id = response.json()["id"]
+    response = await client.post(
+        f"/v1/evaluations/{evaluation_id}/cases",
+        json={"kind": "SINGLE_TURN", "input": "Where is my order?", "expectedOutput": "Shipped"},
+    )
+    assert response.status_code == 201, response.text
+    return evaluation_id
+
+
+async def _start_comparison_run(client: httpx.AsyncClient, evaluation_id: str) -> str:
+    response = await client.post(f"/v1/evaluations/{evaluation_id}/runs")
+    assert response.status_code == 202, response.text
+    return response.json()["id"]
+
+
+async def test_http_baseline_comparison_and_gate_lifecycle(http_client) -> None:
+    client, _ = http_client
+    evaluation_id = await _create_comparison_evaluation(client)
+    settings = f"/v1/evaluations/{evaluation_id}"
+    for suffix in ("baseline", "gate-policy"):
+        response = await client.get(f"{settings}/{suffix}")
+        assert response.status_code == 404
+    baseline_id = await _start_comparison_run(client, evaluation_id)
+    await _wait_for_status(client, baseline_id, "COMPLETED")
+    run_id = await _start_comparison_run(client, evaluation_id)
+    await _wait_for_status(client, run_id, "COMPLETED")
+    run_path = f"/v1/evaluation-runs/{run_id}"
+    assert (await client.get(f"{run_path}/gate")).status_code == 404
+    assert (await client.get(f"{run_path}/comparison")).status_code == 422
+
+    response = await client.put(f"{settings}/baseline", json={"runId": baseline_id})
+    assert response.status_code == 200, response.text
+    assert response.json()["runId"] == baseline_id
+    assert (await client.get(f"{settings}/baseline")).json() == response.json()
+    response = await client.get(f"{run_path}/comparison")
+    assert response.status_code == 200, response.text
+    comparison = response.json()
+    assert comparison["gate"] is None
+    assert comparison["baselineRunId"] == baseline_id
+    assert comparison["summary"]["scoreDelta"] == 0
+    assert comparison["summary"]["candidate"]["attempts"] == {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "errored": 0,
+    }
+    assert comparison["metrics"][0]["metricId"] == "accuracy"
+    assert comparison["cases"][0]["change"] == "UNCHANGED"
+    assert comparison["significance"]["sharedCases"] == 1
+    assert comparison["significance"]["significant"] is False
+
+    policy = {"minPassRate": 1, "maxScoreDrop": 0, "requiredMetrics": ["accuracy"]}
+    response = await client.put(f"{settings}/gate-policy", json=policy)
+    assert response.status_code == 200, response.text
+    assert response.json()["errorPolicy"] == "FAIL"
+    assert (await client.get(f"{settings}/gate-policy")).json() == response.json()
+    response = await client.get(f"{run_path}/gate")
+    assert response.status_code == 200, response.text
+    verdict = response.json()
+    assert verdict["verdict"] == "PASS"
+    assert [check["status"] for check in verdict["checks"]] == ["PASSED"] * 3
+    assert (await client.get(f"{run_path}/comparison")).json()["gate"] == verdict
+
+    response = await client.get(f"{run_path}/comparison", params={"baselineRunId": run_id})
+    assert response.status_code == 200, response.text
+    assert response.json()["gate"]["baselineRunId"] == run_id
+    assert (await client.get(f"{settings}/baseline")).json()["runId"] == baseline_id
+    response = await client.put(f"{settings}/gate-policy", json={"maxScoreDrop": 0})
+    assert response.status_code == 200
+    assert response.json()["minPassRate"] is None
+    assert response.json()["requiredMetrics"] == []
+    assert (await client.delete(f"{settings}/baseline")).status_code == 204
+    verdict = (await client.get(f"{run_path}/gate")).json()
+    assert verdict["verdict"] == "PASS"
+    assert verdict["checks"][0]["status"] == "SKIPPED"
+    assert (await client.delete(f"{settings}/gate-policy")).status_code == 204
+    for suffix in ("baseline", "gate-policy"):
+        assert (await client.delete(f"{settings}/{suffix}")).status_code == 404
+        assert (await client.get(f"{settings}/{suffix}")).status_code == 404
+
+
+async def test_http_comparison_rejects_missing_foreign_and_unfinished_runs(http_client) -> None:
+    client, target = http_client
+    evaluation_id = await _create_comparison_evaluation(client)
+    other_id = await _create_comparison_evaluation(client)
+    foreign_run = await _start_comparison_run(client, other_id)
+    await _wait_for_status(client, foreign_run, "COMPLETED")
+    settings = f"/v1/evaluations/{evaluation_id}"
+    for invalid_policy in (
+        {},
+        {"minPassRate": 1.1},
+        {"requiredMetrics": ["unknown"]},
+        {"requiredMetrics": ["accuracy", "accuracy"]},
+    ):
+        response = await client.put(f"{settings}/gate-policy", json=invalid_policy)
+        assert response.status_code == 422, response.text
+        assert response.headers["content-type"] == "application/problem+json"
+    assert (await client.get(f"{settings}/gate-policy")).status_code == 404
+    assert (
+        await client.put(f"{settings}/baseline", json={"runId": foreign_run})
+    ).status_code == 422
+    assert (
+        await client.put(f"{settings}/baseline", json={"runId": str(uuid4())})
+    ).status_code == 404
+    assert (await client.put(f"{settings}/gate-policy", json={"minPassRate": 1})).status_code == 200
+    target.block = True
+    run_id = await _start_comparison_run(client, evaluation_id)
+    await _wait_for_status(client, run_id, "RUNNING")
+    response = await client.put(f"{settings}/baseline", json={"runId": run_id})
+    assert response.status_code == 409, response.text
+    for path in (
+        f"/v1/evaluation-runs/{run_id}/gate",
+        f"/v1/evaluation-runs/{run_id}/comparison?baselineRunId={run_id}",
+    ):
+        response = await client.get(path)
+        assert response.status_code == 409, response.text
+        assert response.json()["type"] == "/problems/evaluation-run-not-completed"
+    target.release.set()
+    await _wait_for_status(client, run_id, "COMPLETED")
+    response = await client.get(
+        f"/v1/evaluation-runs/{run_id}/comparison", params={"baselineRunId": foreign_run}
+    )
+    assert response.status_code == 422
+    for suffix in ("gate", "comparison"):
+        assert (await client.get(f"/v1/evaluation-runs/{uuid4()}/{suffix}")).status_code == 404
+
+
+@pytest.mark.parametrize("arena", [False, True])
+async def test_http_experiment_executes_variants_and_returns_leaderboard(
+    http_client, arena
+) -> None:
+    client, target = http_client
+    evaluation_id = await _create_comparison_evaluation(client)
+    target.block = True
+    payload = {
+        "name": "Compare targets",
+        "evaluationId": evaluation_id,
+        "baselineVariant": "base",
+        "repetitions": 2,
+        "variants": [
+            {"name": name, "target": {"kind": "HTTP", "profile": name}} for name in ("base", "fast")
+        ],
+    }
+    if arena:
+        payload["arena"] = {"criteria": "Prefer the more accurate answer."}
+    response = await client.post("/v1/experiments", json=payload)
+    assert response.status_code == 202, response.text
+    experiment = response.json()
+    experiment_id = experiment["id"]
+    path = f"/v1/experiments/{experiment_id}"
+    response = await client.get(f"{path}/leaderboard")
+    assert response.status_code == 409, response.text
+    assert response.json()["type"] == "/problems/experiment-not-finished"
+    response = await client.get(
+        "/v1/experiments", params={"evaluationId": evaluation_id, "limit": 1}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["pagination"]["total"] == 1
+    assert response.json()["data"][0]["id"] == experiment_id
+    target.release.set()
+    for variant in experiment["variants"]:
+        run = await _wait_for_status(client, variant["runId"], "COMPLETED")
+        assert run["snapshot"]["target"]["profile"] == variant["name"]
+        assert run["summary"]["total"] == 2
+    async with asyncio.timeout(10):
+        while True:
+            response = await client.get(f"{path}/leaderboard")
+            if response.status_code != 409:
+                break
+            await asyncio.sleep(0.01)
+    assert response.status_code == 200, response.text
+    board = response.json()
+    assert board["ratingSource"] == ("ARENA" if arena else "SCORE")
+    assert board["baselineVariant"] == "base"
+    assert board["k"] == 2
+    assert len(board["entries"]) == 2
+    for entry in board["entries"]:
+        assert entry["attempts"] == {"total": 2, "passed": 2, "failed": 0, "errored": 0}
+        assert entry["passAtK"] == entry["passHatK"] == 1
+        assert entry["score"]["mean"] == 1
+        assert entry["elo"] is not None
+    assert (await client.get(path)).json()["status"] == "COMPLETED"
+    response = await client.get("/v1/experiments", params={"evaluationId": str(uuid4())})
+    assert response.status_code == 200
+    assert response.json()["data"] == []

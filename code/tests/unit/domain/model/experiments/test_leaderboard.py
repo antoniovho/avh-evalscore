@@ -67,7 +67,8 @@ class TestBuildLeaderboard:
             if entry.variant == "base"
         )
 
-        assert base.attempts == 4
+        assert base.attempts.total == 4
+        assert (base.attempts.passed, base.attempts.failed, base.attempts.errored) == (1, 3, 0)
         assert base.pass_rate == pytest.approx(0.25)
         assert base.score.mean == pytest.approx(0.4)
         assert base.score.lower <= base.score.mean <= base.score.upper
@@ -88,7 +89,12 @@ class TestBuildLeaderboard:
 
         assert [entry.variant for entry in entries] == ["smart", "base", "fast"]
         failed = entries[-1]
-        assert (failed.attempts, failed.score, failed.elo, failed.pareto) == (0, None, None, False)
+        assert (failed.attempts.total, failed.score, failed.elo, failed.pareto) == (
+            0,
+            None,
+            None,
+            False,
+        )
         assert failed.run_status is EvaluationRunStatus.FAILED
 
     def test_when_the_baseline_has_no_statistics_expect_no_comparisons(self) -> None:
