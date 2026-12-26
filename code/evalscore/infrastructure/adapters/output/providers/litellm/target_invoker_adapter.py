@@ -13,6 +13,7 @@ from evalscore.domain.model.evaluations.evaluation import (
     TargetKind,
 )
 from evalscore.domain.model.evaluations.evaluation_case import EvaluationCase
+from evalscore.domain.model.prompts.prompt_reference import PromptSnapshot, PromptSource
 from evalscore.domain.model.traces.evaluation_trace import (
     EvaluationTrace,
     TargetInvocationResult,
@@ -50,11 +51,15 @@ class LiteLLMTargetInvokerAdapter(TargetInvokerPort):
         evaluation: Evaluation,
         evaluation_case: EvaluationCase,
         cancellation: asyncio.Event,
+        *,
+        prompt: PromptSnapshot | None = None,
     ) -> TargetInvocationResult:
         """Submit the case and retain a credential-free model interaction trace.
 
         Targets with a toolset run as agents: the simulated tools answer the model's
         tool calls until it replies without calling tools or the turn limit is reached.
+        A LOCAL prompt is rendered with the case variables and sent before the case
+        messages; a LITELLM prompt is applied by the gateway with the pinned version.
         """
         _raise_if_cancelled(cancellation)
         target = evaluation.target
@@ -68,6 +73,13 @@ class LiteLLMTargetInvokerAdapter(TargetInvokerPort):
         }
         metadata = {"target_kind": TargetKind.LITELLM.value, "profile": target.profile}
         messages = _messages_for_case(evaluation_case)
+        if prompt is not None:
+            metadata |= {
+                "prompt_source": prompt.source.value,
+                "prompt_id": prompt.prompt_id,
+                "prompt_version": str(prompt.version),
+            }
+            messages = _apply_prompt(prompt, evaluation_case, messages, request)
         if target.toolset is None:
             turn = await _call_model(request, model, messages, metadata, "model-1", cancellation)
             content = _field(turn.message, "content")
@@ -92,6 +104,28 @@ class LiteLLMTargetInvokerAdapter(TargetInvokerPort):
             )
 
         return await loop.run(messages, call_agent_model)
+
+
+def _apply_prompt(
+    prompt: PromptSnapshot,
+    evaluation_case: EvaluationCase,
+    messages: list[dict[str, str]],
+    request: dict[str, Any],
+) -> list[dict[str, str]]:
+    """Return the messages to send, delegating LITELLM prompts to the gateway."""
+    variables = evaluation_case.details.variables
+    if prompt.source is PromptSource.LITELLM:
+        request["extra_body"] = {
+            "prompt_id": prompt.prompt_id,
+            "prompt_version": prompt.version,
+            "prompt_variables": dict(variables),
+        }
+        return messages
+    rendered = [
+        {"role": message.role.value, "content": message.content}
+        for message in prompt.render(variables)
+    ]
+    return rendered + messages
 
 
 async def _call_model(

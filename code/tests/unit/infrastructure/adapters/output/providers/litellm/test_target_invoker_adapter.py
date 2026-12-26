@@ -17,7 +17,10 @@ from evalscore.domain.model.evaluations.evaluation import (
     TargetConfiguration,
     TargetKind,
 )
+from evalscore.domain.model.evaluations.evaluation_case import EvaluationCaseDetails
 from evalscore.domain.model.exceptions.target_invocation_error import TargetInvocationError
+from evalscore.domain.model.exceptions.validation_error import ValidationError
+from evalscore.domain.model.prompts.prompt_reference import PromptSnapshot, PromptSource
 from evalscore.domain.model.traces.evaluation_trace import (
     TokenUsage,
     ToolCall,
@@ -28,6 +31,7 @@ from evalscore.infrastructure.adapters.output.providers.litellm.target_invoker_a
     LiteLLMTargetInvokerAdapter,
 )
 from tests.mothers.evaluations import NOW, a_trajectory_case, an_agent_target, an_evaluation
+from tests.mothers.prompts import PROMPT_ID, a_local_prompt_snapshot
 
 
 class TestLiteLLMTargetInvokerAdapter:
@@ -377,3 +381,84 @@ class TestLiteLLMAgentTargets:
             )
 
         assert completion.call_count == 1
+
+
+class TestLiteLLMPromptTargets:
+    async def test_when_local_prompt_is_pinned_expect_rendered_messages_before_case(
+        self, mocker: MockerFixture
+    ) -> None:
+        completion = mocker.patch(
+            ACOMPLETION, new_callable=mocker.AsyncMock, return_value=_a_reply("Done.")
+        )
+        evaluation_case = _a_case_with_variables()
+
+        result = await LiteLLMTargetInvokerAdapter(GATEWAY_PROFILES).invoke(
+            _a_plain_evaluation(),
+            evaluation_case,
+            asyncio.Event(),
+            prompt=a_local_prompt_snapshot(),
+        )
+
+        request = completion.await_args.kwargs
+        assert request["messages"] == [
+            {"role": "system", "content": "You help Ana with billing."},
+            {"role": "user", "content": evaluation_case.input},
+        ]
+        assert "extra_body" not in request
+        assert result.trace.steps[0].metadata == {
+            "target_kind": "LITELLM",
+            "profile": "gw",
+            "prompt_source": "LOCAL",
+            "prompt_id": str(PROMPT_ID),
+            "prompt_version": "1",
+        }
+
+    async def test_when_litellm_prompt_is_pinned_expect_gateway_prompt_fields(
+        self, mocker: MockerFixture
+    ) -> None:
+        completion = mocker.patch(
+            ACOMPLETION, new_callable=mocker.AsyncMock, return_value=_a_reply("Done.")
+        )
+        evaluation_case = _a_case_with_variables()
+        snapshot = PromptSnapshot(PromptSource.LITELLM, "support-agent", 3, NOW)
+
+        await LiteLLMTargetInvokerAdapter(GATEWAY_PROFILES).invoke(
+            _a_plain_evaluation(), evaluation_case, asyncio.Event(), prompt=snapshot
+        )
+
+        request = completion.await_args.kwargs
+        assert request["messages"] == [{"role": "user", "content": evaluation_case.input}]
+        assert request["extra_body"] == {
+            "prompt_id": "support-agent",
+            "prompt_version": 3,
+            "prompt_variables": {"customerName": "Ana", "topic": "billing"},
+        }
+
+    async def test_when_local_prompt_variable_is_missing_expect_no_model_call(
+        self, mocker: MockerFixture
+    ) -> None:
+        completion = mocker.patch(ACOMPLETION, new_callable=mocker.AsyncMock)
+
+        with pytest.raises(ValidationError, match="prompt variables are missing"):
+            await LiteLLMTargetInvokerAdapter(GATEWAY_PROFILES).invoke(
+                _a_plain_evaluation(),
+                a_trajectory_case(),
+                asyncio.Event(),
+                prompt=a_local_prompt_snapshot(),
+            )
+
+        completion.assert_not_awaited()
+
+
+def _a_plain_evaluation() -> Evaluation:
+    return replace(
+        an_evaluation(),
+        target=TargetConfiguration(kind=TargetKind.LITELLM, profile="gw", model="gpt-4.1-mini"),
+    )
+
+
+def _a_case_with_variables():
+    return replace(
+        a_trajectory_case(),
+        details=EvaluationCaseDetails(variables={"customerName": "Ana", "topic": "billing"}),
+    )

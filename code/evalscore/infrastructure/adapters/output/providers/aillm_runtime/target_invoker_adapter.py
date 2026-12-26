@@ -11,6 +11,7 @@ from evalscore.domain.model.evaluations.evaluation import (
     TargetKind,
 )
 from evalscore.domain.model.evaluations.evaluation_case import EvaluationCase
+from evalscore.domain.model.prompts.prompt_reference import PromptSnapshot
 from evalscore.domain.model.traces.evaluation_trace import (
     EvaluationTrace,
     TargetInvocationResult,
@@ -41,6 +42,8 @@ class AillmRuntimeTargetInvokerAdapter(TargetInvokerPort):
         evaluation: Evaluation,
         evaluation_case: EvaluationCase,
         cancellation: asyncio.Event,
+        *,
+        prompt: PromptSnapshot | None = None,
     ) -> TargetInvocationResult:
         _raise_if_cancelled(cancellation)
         profile = _get_aillm_runtime_profile(self._profiles, evaluation.target.profile)

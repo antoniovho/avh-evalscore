@@ -12,6 +12,7 @@ from evalscore.domain.model.evaluations.evaluation_case import EvaluationCase
 from evalscore.domain.model.exceptions.invalid_evaluation_trace_error import (
     InvalidEvaluationTraceError,
 )
+from evalscore.domain.model.prompts.prompt_reference import PromptSnapshot
 from evalscore.domain.model.traces.evaluation_trace import (
     EvaluationTrace,
     TargetInvocationResult,
@@ -34,6 +35,8 @@ class HttpTargetInvokerAdapter(TargetInvokerPort):
         evaluation: Evaluation,
         evaluation_case: EvaluationCase,
         cancellation: asyncio.Event,
+        *,
+        prompt: PromptSnapshot | None = None,
     ) -> TargetInvocationResult:
         """Submit one case to the configured endpoint without following redirects."""
         _raise_if_cancelled(cancellation)
