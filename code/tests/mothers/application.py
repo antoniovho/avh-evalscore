@@ -39,6 +39,7 @@ from evalscore.domain.model.evaluations.evaluation_case import (
     EvaluationCase,
     EvaluationCaseKind,
 )
+from evalscore.domain.model.prompts.prompt_reference import PromptSnapshot
 from evalscore.domain.model.traces.evaluation_trace import (
     EvaluationTrace,
     TargetInvocationResult,
@@ -192,14 +193,18 @@ class InMemoryEvaluationRunRepository:
 class StubTargetInvoker:
     def __init__(self) -> None:
         self.invocations = 0
+        self.prompts: list[PromptSnapshot | None] = []
 
     async def invoke(
         self,
         evaluation: Evaluation,
         evaluation_case: EvaluationCase,
         cancellation: asyncio.Event,
+        *,
+        prompt: PromptSnapshot | None = None,
     ) -> TargetInvocationResult:
         self.invocations += 1
+        self.prompts.append(prompt)
         return TargetInvocationResult(output="The request was completed successfully.")
 
 
@@ -209,6 +214,8 @@ class TraceTargetInvoker(StubTargetInvoker):
         evaluation: Evaluation,
         evaluation_case: EvaluationCase,
         cancellation: asyncio.Event,
+        *,
+        prompt: PromptSnapshot | None = None,
     ) -> TargetInvocationResult:
         self.invocations += 1
         return TargetInvocationResult(

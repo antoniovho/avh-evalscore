@@ -2,17 +2,26 @@ import pytest
 
 from evalscore.application.services.availability import AvailabilityStatus
 from evalscore.application.services.catalog import ProfileModels
+from evalscore.application.services.prompts import RemotePrompt
+from evalscore.application.use_cases.catalog.get_target_profile_prompt_use_case import (
+    GetTargetProfilePromptUseCase,
+)
 from evalscore.application.use_cases.catalog.list_judge_profile_models_use_case import (
     ListJudgeProfileModelsUseCase,
 )
 from evalscore.application.use_cases.catalog.list_target_profile_models_use_case import (
     ListTargetProfileModelsUseCase,
 )
+from evalscore.application.use_cases.catalog.list_target_profile_prompts_use_case import (
+    ListTargetProfilePromptsUseCase,
+)
 from evalscore.application.use_cases.catalog.list_target_profiles_use_case import (
     ListTargetProfilesUseCase,
 )
 from evalscore.domain.model.evaluations.evaluation import TargetKind
 from evalscore.domain.model.exceptions.entity_not_found_error import EntityNotFoundError
+from evalscore.domain.model.exceptions.validation_error import ValidationError
+from tests.mothers.prompts import StubRemotePromptRegistry
 
 MODELS = ProfileModels("judge", AvailabilityStatus.AVAILABLE, ("gpt-4.1-mini",))
 
@@ -58,3 +67,40 @@ class TestCatalogUseCases:
 
         assert listed == ()
         profiles.target_profiles.assert_called_once_with(TargetKind.LITELLM)
+
+
+class TestTargetProfilePromptUseCases:
+    async def test_when_profile_has_prompt_registry_expect_its_prompts(self) -> None:
+        prompts = await ListTargetProfilePromptsUseCase(StubRemotePromptRegistry()).execute(
+            TargetKind.LITELLM, "openai"
+        )
+
+        assert prompts.profile == "openai"
+
+    async def test_when_kind_has_no_prompt_registry_expect_not_found(self) -> None:
+        with pytest.raises(EntityNotFoundError, match="target profile"):
+            await ListTargetProfilePromptsUseCase(StubRemotePromptRegistry()).execute(
+                TargetKind.HTTP, "agent-api"
+            )
+
+    async def test_when_prompt_exists_expect_registry_prompt(self) -> None:
+        remote = RemotePrompt("openai", "support-agent", 1)
+        registry = StubRemotePromptRegistry({"support-agent": remote})
+
+        prompt = await GetTargetProfilePromptUseCase(registry).execute(
+            TargetKind.LITELLM, "openai", "support-agent"
+        )
+
+        assert prompt is remote
+
+    async def test_when_prompt_id_is_invalid_expect_validation_error_without_lookup(
+        self,
+    ) -> None:
+        registry = StubRemotePromptRegistry()
+
+        with pytest.raises(ValidationError, match="not a valid prompt identifier"):
+            await GetTargetProfilePromptUseCase(registry).execute(
+                TargetKind.LITELLM, "openai", "../secrets"
+            )
+
+        assert registry.requested == []
