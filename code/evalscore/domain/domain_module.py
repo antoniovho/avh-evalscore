@@ -23,6 +23,30 @@ from evalscore.application.ports.input.catalog.list_target_profile_prompts_port 
 from evalscore.application.ports.input.catalog.list_target_profiles_port import (
     ListTargetProfilesPort,
 )
+from evalscore.application.ports.input.comparisons.compare_evaluation_run_port import (
+    CompareEvaluationRunPort,
+)
+from evalscore.application.ports.input.comparisons.delete_evaluation_baseline_port import (
+    DeleteEvaluationBaselinePort,
+)
+from evalscore.application.ports.input.comparisons.delete_gate_policy_port import (
+    DeleteGatePolicyPort,
+)
+from evalscore.application.ports.input.comparisons.get_evaluation_baseline_port import (
+    GetEvaluationBaselinePort,
+)
+from evalscore.application.ports.input.comparisons.get_evaluation_run_gate_port import (
+    GetEvaluationRunGatePort,
+)
+from evalscore.application.ports.input.comparisons.get_gate_policy_port import (
+    GetGatePolicyPort,
+)
+from evalscore.application.ports.input.comparisons.set_evaluation_baseline_port import (
+    SetEvaluationBaselinePort,
+)
+from evalscore.application.ports.input.comparisons.set_gate_policy_port import (
+    SetGatePolicyPort,
+)
 from evalscore.application.ports.input.evaluation_runs.cancel_evaluation_run_port import (
     CancelEvaluationRunPort,
 )
@@ -122,6 +146,30 @@ from evalscore.application.use_cases.catalog.list_target_profile_prompts_use_cas
 )
 from evalscore.application.use_cases.catalog.list_target_profiles_use_case import (
     ListTargetProfilesUseCase,
+)
+from evalscore.application.use_cases.comparisons.compare_evaluation_run_use_case import (
+    CompareEvaluationRunUseCase,
+)
+from evalscore.application.use_cases.comparisons.delete_evaluation_baseline_use_case import (
+    DeleteEvaluationBaselineUseCase,
+)
+from evalscore.application.use_cases.comparisons.delete_gate_policy_use_case import (
+    DeleteGatePolicyUseCase,
+)
+from evalscore.application.use_cases.comparisons.get_evaluation_baseline_use_case import (
+    GetEvaluationBaselineUseCase,
+)
+from evalscore.application.use_cases.comparisons.get_evaluation_run_gate_use_case import (
+    GetEvaluationRunGateUseCase,
+)
+from evalscore.application.use_cases.comparisons.get_gate_policy_use_case import (
+    GetGatePolicyUseCase,
+)
+from evalscore.application.use_cases.comparisons.set_evaluation_baseline_use_case import (
+    SetEvaluationBaselineUseCase,
+)
+from evalscore.application.use_cases.comparisons.set_gate_policy_use_case import (
+    SetGatePolicyUseCase,
 )
 from evalscore.application.use_cases.evaluation_runs.cancel_evaluation_run_use_case import (
     CancelEvaluationRunUseCase,
@@ -272,6 +320,20 @@ class ExperimentModule(Module):
         self.bind(ProcessNextExperimentArenaPort, to_class=ProcessNextExperimentArenaUseCase)
 
 
+class ComparisonModule(Module):
+    """Bind comparison, baseline and gate input ports to their use cases."""
+
+    def configure(self) -> None:
+        self.bind(CompareEvaluationRunPort, to_class=CompareEvaluationRunUseCase)
+        self.bind(DeleteEvaluationBaselinePort, to_class=DeleteEvaluationBaselineUseCase)
+        self.bind(DeleteGatePolicyPort, to_class=DeleteGatePolicyUseCase)
+        self.bind(GetEvaluationBaselinePort, to_class=GetEvaluationBaselineUseCase)
+        self.bind(GetEvaluationRunGatePort, to_class=GetEvaluationRunGateUseCase)
+        self.bind(GetGatePolicyPort, to_class=GetGatePolicyUseCase)
+        self.bind(SetEvaluationBaselinePort, to_class=SetEvaluationBaselineUseCase)
+        self.bind(SetGatePolicyPort, to_class=SetGatePolicyUseCase)
+
+
 class DomainModule(Module):
     """Root module for Evalscore's domain/application behaviour."""
 
@@ -280,4 +342,5 @@ class DomainModule(Module):
         self.install(CatalogModule)
         self.install(PromptModule)
         self.install(ExperimentModule)
+        self.install(ComparisonModule)
         self.bind(GetReadinessPort, to_class=GetReadinessUseCase)

@@ -118,6 +118,13 @@ def compare_case_scores[K: Hashable](
     return paired_comparison([candidate[key] - baseline[key] for key in shared], rng)
 
 
+def relative_increase(candidate: float | None, baseline: float | None) -> float | None:
+    """Return ``(candidate - baseline) / baseline``; unknown without a non-zero baseline."""
+    if candidate is None or baseline is None or baseline == 0:
+        return None
+    return (candidate - baseline) / baseline
+
+
 def pass_at_k(attempts: int, passes: int, k: int) -> float:
     """Return the probability that at least one of ``k`` sampled attempts passes."""
     k = min(k, attempts)
