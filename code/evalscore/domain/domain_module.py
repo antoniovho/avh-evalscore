@@ -76,6 +76,19 @@ from evalscore.application.ports.input.evaluations.update_evaluation_case_port i
 from evalscore.application.ports.input.evaluations.update_evaluation_port import (
     UpdateEvaluationPort,
 )
+from evalscore.application.ports.input.experiments.create_experiment_port import (
+    CreateExperimentPort,
+)
+from evalscore.application.ports.input.experiments.get_experiment_leaderboard_port import (
+    GetExperimentLeaderboardPort,
+)
+from evalscore.application.ports.input.experiments.get_experiment_port import GetExperimentPort
+from evalscore.application.ports.input.experiments.list_experiments_port import (
+    ListExperimentsPort,
+)
+from evalscore.application.ports.input.experiments.process_next_experiment_arena_port import (
+    ProcessNextExperimentArenaPort,
+)
 from evalscore.application.ports.input.health.get_readiness_port import GetReadinessPort
 from evalscore.application.ports.input.prompts.create_prompt_port import CreatePromptPort
 from evalscore.application.ports.input.prompts.create_prompt_version_port import (
@@ -165,6 +178,21 @@ from evalscore.application.use_cases.evaluations.update_evaluation_case_use_case
 from evalscore.application.use_cases.evaluations.update_evaluation_use_case import (
     UpdateEvaluationUseCase,
 )
+from evalscore.application.use_cases.experiments.create_experiment_use_case import (
+    CreateExperimentUseCase,
+)
+from evalscore.application.use_cases.experiments.get_experiment_leaderboard_use_case import (
+    GetExperimentLeaderboardUseCase,
+)
+from evalscore.application.use_cases.experiments.get_experiment_use_case import (
+    GetExperimentUseCase,
+)
+from evalscore.application.use_cases.experiments.list_experiments_use_case import (
+    ListExperimentsUseCase,
+)
+from evalscore.application.use_cases.experiments.process_next_experiment_arena_use_case import (
+    ProcessNextExperimentArenaUseCase,
+)
 from evalscore.application.use_cases.health.get_readiness_use_case import GetReadinessUseCase
 from evalscore.application.use_cases.prompts.create_prompt_use_case import CreatePromptUseCase
 from evalscore.application.use_cases.prompts.create_prompt_version_use_case import (
@@ -233,6 +261,17 @@ class PromptModule(Module):
         self.bind(ListPromptVersionsPort, to_class=ListPromptVersionsUseCase)
 
 
+class ExperimentModule(Module):
+    """Bind experiment input ports to their use cases."""
+
+    def configure(self) -> None:
+        self.bind(CreateExperimentPort, to_class=CreateExperimentUseCase)
+        self.bind(GetExperimentPort, to_class=GetExperimentUseCase)
+        self.bind(ListExperimentsPort, to_class=ListExperimentsUseCase)
+        self.bind(GetExperimentLeaderboardPort, to_class=GetExperimentLeaderboardUseCase)
+        self.bind(ProcessNextExperimentArenaPort, to_class=ProcessNextExperimentArenaUseCase)
+
+
 class DomainModule(Module):
     """Root module for Evalscore's domain/application behaviour."""
 
@@ -240,4 +279,5 @@ class DomainModule(Module):
         self.install(EvaluationModule)
         self.install(CatalogModule)
         self.install(PromptModule)
+        self.install(ExperimentModule)
         self.bind(GetReadinessPort, to_class=GetReadinessUseCase)

@@ -22,6 +22,8 @@ TABLES = {
     "evaluation_results",
     "prompts",
     "prompt_versions",
+    "experiments",
+    "experiment_variants",
 }
 
 

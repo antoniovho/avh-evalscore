@@ -12,9 +12,13 @@ from evalscore.application.ports.output.persistence.evaluation_runs import (
 from evalscore.application.ports.output.persistence.evaluations.evaluation_repository_port import (
     EvaluationRepositoryPort,
 )
+from evalscore.application.ports.output.persistence.experiments.experiment_repository_port import (  # noqa: E501
+    ExperimentRepositoryPort,
+)
 from evalscore.application.ports.output.persistence.prompts.prompt_repository_port import (
     PromptRepositoryPort,
 )
+from evalscore.application.ports.output.providers.arena_judge_port import ArenaJudgePort
 from evalscore.application.ports.output.providers.evaluation_availability_port import (
     EvaluationAvailabilityPort,
 )
@@ -52,6 +56,12 @@ from evalscore.infrastructure.adapters.output.evaluations.persistence.evaluation
 from evalscore.infrastructure.adapters.output.evaluations.persistence.repositories.evaluation_repository import (  # noqa: E501
     EvaluationRepository,
 )
+from evalscore.infrastructure.adapters.output.experiments.persistence.experiment_persistence_adapter import (  # noqa: E501
+    ExperimentPersistenceAdapter,
+)
+from evalscore.infrastructure.adapters.output.experiments.persistence.repositories.experiment_repository import (  # noqa: E501
+    ExperimentRepository,
+)
 from evalscore.infrastructure.adapters.output.health.postgres_health_adapter import (
     PostgresHealthAdapter,
 )
@@ -69,6 +79,9 @@ from evalscore.infrastructure.adapters.output.providers.availability_adapter imp
 )
 from evalscore.infrastructure.adapters.output.providers.catalog.profile_catalog_adapter import (
     ProviderProfileCatalogAdapter,
+)
+from evalscore.infrastructure.adapters.output.providers.deepeval.arena_judge_adapter import (
+    DeepEvalArenaJudgeAdapter,
 )
 from evalscore.infrastructure.adapters.output.providers.deepeval.evaluation_engine_adapter import (
     DeepEvalEvaluationEngineAdapter,
@@ -107,6 +120,8 @@ class DatabaseModule(Module):
         self.bind(EvaluationRunRepository)
         self.bind(PromptRepository)
         self.bind(PromptRepositoryPort, to_class=PromptPersistenceAdapter)
+        self.bind(ExperimentRepository)
+        self.bind(ExperimentRepositoryPort, to_class=ExperimentPersistenceAdapter)
         self.bind(EvaluationRepositoryPort, to_class=EvaluationPersistenceAdapter)
         self.bind(
             run_repository_port.EvaluationRunRepositoryPort,
@@ -128,6 +143,7 @@ class ProviderModule(Module):
         self.bind(EvaluationAvailabilityPort, to_class=ProviderAvailabilityAdapter)
         self.bind(JudgeModelResolver)
         self.bind(EvaluationEnginePort, to_class=DeepEvalEvaluationEngineAdapter)
+        self.bind(ArenaJudgePort, to_class=DeepEvalArenaJudgeAdapter)
 
 
 class SystemModule(Module):

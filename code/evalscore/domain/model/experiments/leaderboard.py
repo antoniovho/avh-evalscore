@@ -25,7 +25,10 @@ from evalscore.domain.model.analysis.statistics import (
     pass_hat_k,
 )
 from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResult
-from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRunStatus
+from evalscore.domain.model.evaluation_runs.evaluation_run import (
+    EvaluationRunStatus,
+    EvaluationRunSummary,
+)
 from evalscore.domain.model.evaluations.metric_catalog import MetricKind
 from evalscore.domain.model.experiments.experiment import (
     ArenaStatus,
@@ -52,7 +55,7 @@ class MetricEstimate:
     metric_id: str
     kind: MetricKind
     estimate: Estimate
-    pass_rate: float | None
+    pass_rate: float
 
 
 @dataclass(frozen=True)
@@ -72,7 +75,7 @@ class LeaderboardEntry:
     run_id: UUID
     run_status: EvaluationRunStatus
     rank: int
-    attempts: int
+    attempts: EvaluationRunSummary
     pass_rate: float | None
     score: Estimate | None
     metrics: tuple[MetricEstimate, ...]
@@ -235,7 +238,7 @@ def _entry(
     if stats is None:
         return LeaderboardEntry(
             **common,
-            attempts=0,
+            attempts=EvaluationRunSummary(),
             pass_rate=None,
             score=None,
             metrics=(),
@@ -253,7 +256,7 @@ def _entry(
     cases = list(stats.cases.values())
     return LeaderboardEntry(
         **common,
-        attempts=stats.summary.total,
+        attempts=stats.summary,
         pass_rate=stats.pass_rate,
         score=bootstrap_estimate(case_scores, Random(f"{seed}:score")) if case_scores else None,
         metrics=tuple(
@@ -266,6 +269,7 @@ def _entry(
                 pass_rate=metric.pass_rate,
             )
             for metric in stats.metrics.values()
+            if metric.case_scores and metric.pass_rate is not None
             if metric.case_scores
         ),
         pass_at_k=mean([pass_at_k(case.attempts, case.passed, k) for case in cases]),
@@ -319,7 +323,7 @@ def _bounded_name(name: str | None) -> str | None:
 def _rank_key(entry: LeaderboardEntry) -> tuple[bool, bool, float, bool, float, str]:
     score = entry.score.mean if entry.score is not None else None
     return (
-        entry.attempts == 0,
+        entry.attempts.total == 0,
         entry.elo is None,
         -(entry.elo or 0.0),
         score is None,
