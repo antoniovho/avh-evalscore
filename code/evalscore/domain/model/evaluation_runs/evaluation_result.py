@@ -6,6 +6,10 @@ from enum import StrEnum
 from functools import reduce
 from uuid import UUID
 
+from evalscore.domain.model.evaluation_runs.decision_audit import (
+    MAX_DECISION_AUDIT_ENTRIES,
+    DecisionAuditEntry,
+)
 from evalscore.domain.model.evaluations.evaluation_case import TrajectoryStepExpectation
 from evalscore.domain.model.evaluations.metric_catalog import MetricKind
 from evalscore.domain.model.evaluations.scorecard import (
@@ -80,12 +84,17 @@ class EvaluationMetricResult:
     judge_trace: EvaluationTrace | None = None
     error_code: MetricResultErrorCode | None = None
     error_message: str | None = None
+    decision_audit: tuple[DecisionAuditEntry, ...] = ()
 
     def __post_init__(self) -> None:
         if self.error_code is not None:
             _validate_errored(self.score, self.passed, self.reasoning, self.error_message)
         else:
             _validate_evaluated(self.score, self.passed, self.reasoning, self.error_message)
+        if len(self.decision_audit) > MAX_DECISION_AUDIT_ENTRIES:
+            raise InvalidEvaluationResultError(
+                f"a metric result keeps at most {MAX_DECISION_AUDIT_ENTRIES} decision audit entries"
+            )
 
     @classmethod
     def errored(

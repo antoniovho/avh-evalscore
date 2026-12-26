@@ -1,6 +1,10 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
+from evalscore.domain.model.evaluation_runs.decision_audit import (
+    DecisionAuditEntry,
+    DecisionVerdict,
+)
 from evalscore.domain.model.evaluation_runs.evaluation_result import (
     EvaluationMetricResult,
     EvaluationResult,
@@ -260,4 +264,67 @@ def an_enriched_trace() -> EvaluationTrace:
                 error="order service timed out",
             ),
         )
+    )
+
+
+def an_agent_trace() -> EvaluationTrace:
+    """Trace shaped like the LiteLLM agent loop: one tool round trip and a final answer."""
+    return EvaluationTrace(
+        steps=(
+            TraceStep(
+                kind=TraceStepKind.AGENT,
+                name="agent",
+                input="Where is ORD-123?",
+                output="ORD-123 is dispatched.",
+                started_at=NOW,
+                finished_at=NOW,
+                step_id="agent",
+            ),
+            TraceStep(
+                kind=TraceStepKind.MODEL,
+                name="model-1",
+                input='{"messages": []}',
+                output='{"choices": [{"message": {"content": null}}]}',
+                started_at=NOW,
+                finished_at=NOW,
+                step_id="model-1",
+                parent_id="agent",
+                tool_calls=(
+                    ToolCall(name="get_order", arguments='{"orderId": "ORD-123"}', call_id="c1"),
+                ),
+            ),
+            TraceStep(
+                kind=TraceStepKind.TOOL,
+                name="get_order",
+                input='{"orderId": "ORD-123"}',
+                output='{"status": "dispatched"}',
+                started_at=NOW,
+                finished_at=NOW,
+                step_id="tool-1",
+                parent_id="agent",
+            ),
+            TraceStep(
+                kind=TraceStepKind.MODEL,
+                name="model-2",
+                input='{"messages": []}',
+                output='{"choices": [{"message": {"content": "ORD-123 is dispatched."}}]}',
+                started_at=NOW,
+                finished_at=NOW,
+                step_id="model-2",
+                parent_id="agent",
+            ),
+        )
+    )
+
+
+def a_decision_audit_entry(
+    verdict: DecisionVerdict = DecisionVerdict.SUBOPTIMAL,
+) -> DecisionAuditEntry:
+    return DecisionAuditEntry(
+        step_id="model-1",
+        available_tools=("get_order", "cancel_order"),
+        chosen_action='cancel_order({"orderId": "ORD-123"})',
+        verdict=verdict,
+        reason="The order status was needed first.",
+        better_alternative='get_order({"orderId": "ORD-123"})',
     )

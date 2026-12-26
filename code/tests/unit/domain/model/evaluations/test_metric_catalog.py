@@ -19,7 +19,13 @@ class TestMetricCatalog:
             definition.kind for definition in METRIC_CATALOG if not definition.requires_judge
         }
 
-        assert without_judge == {MetricKind.EXACT_MATCH, MetricKind.PATTERN_MATCH}
+        assert without_judge == {
+            MetricKind.EXACT_MATCH,
+            MetricKind.PATTERN_MATCH,
+            MetricKind.TOOL_CORRECTNESS,
+            MetricKind.TOOL_PERMISSION,
+            MetricKind.AGENT_LOOP_DETECTION,
+        }
 
 
 class TestUnmetCaseRequirements:

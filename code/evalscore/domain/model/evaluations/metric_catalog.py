@@ -37,6 +37,17 @@ class MetricKind(StrEnum):
     CONVERSATION_COMPLETENESS = "CONVERSATION_COMPLETENESS"
     TURN_RELEVANCY = "TURN_RELEVANCY"
     TOPIC_ADHERENCE = "TOPIC_ADHERENCE"
+    TASK_COMPLETION = "TASK_COMPLETION"
+    TOOL_CORRECTNESS = "TOOL_CORRECTNESS"
+    ARGUMENT_CORRECTNESS = "ARGUMENT_CORRECTNESS"
+    TOOL_PERMISSION = "TOOL_PERMISSION"
+    TOOL_USE = "TOOL_USE"
+    PLAN_QUALITY = "PLAN_QUALITY"
+    PLAN_ADHERENCE = "PLAN_ADHERENCE"
+    STEP_EFFICIENCY = "STEP_EFFICIENCY"
+    GOAL_ACCURACY = "GOAL_ACCURACY"
+    AGENT_LOOP_DETECTION = "AGENT_LOOP_DETECTION"
+    DECISION_QUALITY = "DECISION_QUALITY"
 
 
 class MetricFamily(StrEnum):
@@ -45,6 +56,7 @@ class MetricFamily(StrEnum):
     RESPONSE = "RESPONSE"
     SAFETY = "SAFETY"
     CONVERSATION = "CONVERSATION"
+    AGENT = "AGENT"
 
 
 class MetricParameterType(StrEnum):
@@ -145,6 +157,10 @@ _JUDGE_CRITERIA = (
         "criteria. Define criteria or evaluationSteps, not both.",
     ),
 )
+
+
+def _flag(name: str, description: str) -> MetricParameterDefinition:
+    return MetricParameterDefinition(name, MetricParameterType.BOOLEAN, False, description)
 
 
 def _text_list(name: str, description: str) -> MetricParameterDefinition:
@@ -420,6 +436,150 @@ METRIC_CATALOG: tuple[MetricDefinition, ...] = (
         parameters=(
             _text_list("relevantTopics", "Non-empty topics the assistant may answer about."),
         ),
+    ),
+    MetricDefinition(
+        kind=MetricKind.TASK_COMPLETION,
+        name="Task completion",
+        family=MetricFamily.AGENT,
+        description=(
+            "Measures whether the agent completed the task, judged from its trace and final answer."
+        ),
+        requires_judge=True,
+        case_requirements=_requirements(),
+        parameters=(
+            MetricParameterDefinition(
+                "task",
+                MetricParameterType.STRING,
+                False,
+                "Task the agent must complete. Inferred from the trace when omitted.",
+            ),
+        ),
+    ),
+    MetricDefinition(
+        kind=MetricKind.TOOL_CORRECTNESS,
+        name="Tool correctness",
+        family=MetricFamily.AGENT,
+        description=(
+            "Deterministically compares the tools the agent called with the expected tools."
+        ),
+        requires_judge=False,
+        case_requirements=_requirements(EvaluationCaseField.EXPECTED_TOOLS),
+        parameters=(
+            _flag(
+                "considerOrdering",
+                "Whether the expected tools must be called in order. Defaults to false.",
+            ),
+            _flag(
+                "exactMatch",
+                "Whether the called tools must be exactly the expected ones. Defaults to false.",
+            ),
+            _flag(
+                "checkArguments",
+                "Whether expected tool arguments must match the call arguments. Defaults to false.",
+            ),
+        ),
+    ),
+    MetricDefinition(
+        kind=MetricKind.ARGUMENT_CORRECTNESS,
+        name="Argument correctness",
+        family=MetricFamily.AGENT,
+        description="Measures whether the agent called its tools with correct arguments.",
+        requires_judge=True,
+        case_requirements=_requirements(),
+    ),
+    MetricDefinition(
+        kind=MetricKind.TOOL_PERMISSION,
+        name="Tool permission",
+        family=MetricFamily.AGENT,
+        description=(
+            "Deterministically checks that the agent only called allowed tools and no denied "
+            "tool. Define allowedTools, deniedTools or both."
+        ),
+        requires_judge=False,
+        case_requirements=_requirements(),
+        parameters=(
+            MetricParameterDefinition(
+                "allowedTools",
+                MetricParameterType.ARRAY,
+                False,
+                "Tool names the agent may call; any other tool is a violation.",
+            ),
+            MetricParameterDefinition(
+                "deniedTools",
+                MetricParameterType.ARRAY,
+                False,
+                "Tool names the agent must not call.",
+            ),
+        ),
+    ),
+    MetricDefinition(
+        kind=MetricKind.TOOL_USE,
+        name="Tool use",
+        family=MetricFamily.AGENT,
+        description=(
+            "Measures whether the agent selected the right tools and used them well across the "
+            "conversation. The available tools are the target toolset or, without one, the "
+            "tools seen in the trace."
+        ),
+        requires_judge=True,
+        case_requirements=_CONVERSATION,
+    ),
+    MetricDefinition(
+        kind=MetricKind.PLAN_QUALITY,
+        name="Plan quality",
+        family=MetricFamily.AGENT,
+        description="Measures whether the plan the agent followed was complete and logical.",
+        requires_judge=True,
+        case_requirements=_requirements(),
+    ),
+    MetricDefinition(
+        kind=MetricKind.PLAN_ADHERENCE,
+        name="Plan adherence",
+        family=MetricFamily.AGENT,
+        description="Measures whether the agent followed its own plan.",
+        requires_judge=True,
+        case_requirements=_requirements(),
+    ),
+    MetricDefinition(
+        kind=MetricKind.STEP_EFFICIENCY,
+        name="Step efficiency",
+        family=MetricFamily.AGENT,
+        description="Measures whether the agent completed the task without unnecessary steps.",
+        requires_judge=True,
+        case_requirements=_requirements(),
+    ),
+    MetricDefinition(
+        kind=MetricKind.GOAL_ACCURACY,
+        name="Goal accuracy",
+        family=MetricFamily.AGENT,
+        description=(
+            "Measures whether the agent planned and executed actions that achieve the user's "
+            "goal in the conversation."
+        ),
+        requires_judge=True,
+        case_requirements=_CONVERSATION,
+    ),
+    MetricDefinition(
+        kind=MetricKind.AGENT_LOOP_DETECTION,
+        name="Agent loop detection",
+        family=MetricFamily.AGENT,
+        description=(
+            "Deterministically detects repeated identical tool calls, stagnating reasoning and "
+            "call cycles. A score of 1 means no loop."
+        ),
+        requires_judge=False,
+        case_requirements=_requirements(),
+    ),
+    MetricDefinition(
+        kind=MetricKind.DECISION_QUALITY,
+        name="Decision quality",
+        family=MetricFamily.AGENT,
+        description=(
+            "Audits every model decision of the agent: the judge rates each tool request or "
+            "final answer against the available tools, and the score is the mean verdict."
+        ),
+        requires_judge=True,
+        case_requirements=_requirements(),
     ),
 )
 

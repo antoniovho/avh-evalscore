@@ -38,6 +38,7 @@ from evalscore.domain.model.evaluations.evaluation_case import (
 from evalscore.domain.model.exceptions.entity_not_found_error import EntityNotFoundError
 from evalscore.domain.model.exceptions.target_invocation_error import TargetInvocationError
 from evalscore.domain.model.traces.evaluation_trace import (
+    TargetInvocationResult,
     TraceStepKind,
 )
 from tests.mothers.application import (
@@ -357,7 +358,7 @@ class TestProcessNextEvaluationRunUseCase:
         assert result.error_message == "TargetInvocationError: agent reached 3 turns"
         assert result.trace == partial_trace
 
-    async def test_when_attempt_is_evaluated_expect_providers_receive_run_snapshot_and_output(
+    async def test_when_attempt_is_evaluated_expect_providers_receive_run_snapshot_and_invocation(
         self, mocker
     ) -> None:
         evaluation_run = replace(
@@ -374,7 +375,7 @@ class TestProcessNextEvaluationRunUseCase:
         await use_case.execute()
 
         snapshot, evaluation_case, invoke_cancellation = invoke.call_args.args
-        run_id, judged_snapshot, judged_case, output, attempt, evaluate_cancellation = (
+        run_id, judged_snapshot, judged_case, invocation, attempt, evaluate_cancellation = (
             evaluate.call_args.args
         )
         assert snapshot is evaluation_run.snapshot
@@ -386,7 +387,7 @@ class TestProcessNextEvaluationRunUseCase:
             evaluation_case,
             1,
         )
-        assert output == "The request was completed successfully."
+        assert invocation is invoke.spy_return
         assert evaluate_cancellation is invoke_cancellation
 
     async def test_when_judge_fails_expect_errored_attempt_with_target_evidence(self) -> None:
@@ -456,7 +457,12 @@ class TestGetEvaluationRunUseCase:
         evaluation_run = _a_created_evaluation_run(evaluation)
         run_repository = InMemoryEvaluationRunRepository([evaluation_run])
         result = await StubEvaluationEngine().evaluate(
-            RUN_ID, evaluation, _an_evaluation_case(), "A helpful answer", 1, asyncio.Event()
+            RUN_ID,
+            evaluation,
+            _an_evaluation_case(),
+            TargetInvocationResult(output="A helpful answer"),
+            1,
+            asyncio.Event(),
         )
         await run_repository.save_result(result)
 
@@ -479,7 +485,12 @@ class TestGetEvaluationResultTraceUseCase:
         evaluation = _an_evaluation(repetitions=1)
         run_repository = InMemoryEvaluationRunRepository([_a_created_evaluation_run(evaluation)])
         result = await StubEvaluationEngine().evaluate(
-            RUN_ID, evaluation, _an_evaluation_case(), "x" * 60_000, 1, asyncio.Event()
+            RUN_ID,
+            evaluation,
+            _an_evaluation_case(),
+            TargetInvocationResult(output="x" * 60_000),
+            1,
+            asyncio.Event(),
         )
         await run_repository.save_result(result)
 
@@ -516,7 +527,12 @@ class TestEvaluationRunResultsAndCancellation:
         evaluation_run = _a_created_evaluation_run(evaluation)
         run_repository = InMemoryEvaluationRunRepository([evaluation_run])
         result = await StubEvaluationEngine().evaluate(
-            RUN_ID, evaluation, _an_evaluation_case(), "A helpful answer", 1, asyncio.Event()
+            RUN_ID,
+            evaluation,
+            _an_evaluation_case(),
+            TargetInvocationResult(output="A helpful answer"),
+            1,
+            asyncio.Event(),
         )
         await run_repository.save_result(result)
 

@@ -12,18 +12,24 @@ from evalscore.domain.model.evaluation_runs.evaluation_result import (
 )
 from evalscore.domain.model.evaluations.metric_catalog import MetricKind
 from evalscore.domain.model.evaluations.scorecard import MetricSpec
+from evalscore.domain.model.traces.evaluation_trace import EvaluationTrace, TargetInvocationResult
 from evalscore.infrastructure.adapters.output.providers.deepeval import (
     evaluation_engine_adapter,
+)
+from evalscore.infrastructure.adapters.output.providers.deepeval.decision_quality import (
+    DecisionQualityMetric,
 )
 from evalscore.infrastructure.adapters.output.providers.deepeval.evaluation_engine_adapter import (
     DeepEvalEvaluationEngineAdapter,
 )
 from tests.mothers.evaluations import (
+    a_decision_audit_entry,
     a_deterministic_metric,
     a_judged_metric,
     a_scorecard,
     a_trace,
     a_trajectory_case,
+    an_agent_trace,
 )
 from tests.mothers.providers import _evaluation
 
@@ -42,6 +48,17 @@ class _FakeMetric:
             raise self._error
 
 
+class _AuditedMetric(DecisionQualityMetric):
+    def __init__(self) -> None:
+        self.score = 0.3
+        self.success = False
+        self.reason = "1 decisions audited: 1 SUBOPTIMAL"
+        self.decision_audit = (a_decision_audit_entry(),)
+
+    def measure(self, _test_case, *_args, **_kwargs) -> float:
+        return 0.3
+
+
 class TestDeepEvalEvaluationEngineAdapter:
     @pytest.fixture
     def judges(self, mocker):
@@ -53,7 +70,7 @@ class TestDeepEvalEvaluationEngineAdapter:
         self, judges, monkeypatch
     ) -> None:
         monkeypatch.setattr(
-            evaluation_engine_adapter, "deepeval_metric", lambda *_: _FakeMetric(0.9)
+            evaluation_engine_adapter, "deepeval_metric", lambda *_, **__: _FakeMetric(0.9)
         )
         scorecard = a_scorecard(
             a_judged_metric("accuracy"), a_judged_metric("tone"), a_deterministic_metric()
@@ -100,7 +117,9 @@ class TestDeepEvalEvaluationEngineAdapter:
         monkeypatch.setattr(
             evaluation_engine_adapter,
             "deepeval_metric",
-            lambda spec, *args: fake if spec.requires_judge else real(spec, *args),
+            lambda spec, *args, **kwargs: (
+                fake if spec.requires_judge else real(spec, *args, **kwargs)
+            ),
         )
         scorecard = a_scorecard(a_judged_metric(), a_deterministic_metric())
 
@@ -117,7 +136,7 @@ class TestDeepEvalEvaluationEngineAdapter:
         self, judges, monkeypatch
     ) -> None:
         monkeypatch.setattr(
-            evaluation_engine_adapter, "deepeval_metric", lambda *_: _FakeMetric(1.2, None)
+            evaluation_engine_adapter, "deepeval_metric", lambda *_, **__: _FakeMetric(1.2, None)
         )
 
         result = await _evaluate(judges, a_scorecard(a_deterministic_metric()))
@@ -134,6 +153,53 @@ class TestDeepEvalEvaluationEngineAdapter:
         assert (result.score, result.passed) == (1.0, True)
         judges.resolve.assert_not_called()
 
+    async def test_when_agent_metric_has_no_target_trace_expect_metric_errored(
+        self, judges
+    ) -> None:
+        metric = MetricSpec(
+            identifier="loops", kind=MetricKind.AGENT_LOOP_DETECTION, threshold=0.5, weight=1
+        )
+
+        result = await _evaluate(judges, a_scorecard(metric))
+
+        errored = result.metric_scores[0]
+        assert errored.error_code is MetricResultErrorCode.METRIC_EVALUATION_ERROR
+        assert errored.error_message == "AGENT_LOOP_DETECTION requires a target trace"
+
+    @pytest.mark.parametrize(
+        ("params", "expected"),
+        [
+            ({"allowedTools": ["get_order"]}, (1.0, True)),
+            ({"deniedTools": ["get_order"]}, (0.0, False)),
+        ],
+        ids=["allowed", "denied"],
+    )
+    async def test_when_tool_permission_scores_agent_trace_expect_verdict_without_judge(
+        self, judges, params: dict[str, object], expected: tuple[float, bool]
+    ) -> None:
+        metric = MetricSpec(
+            identifier="perm", kind=MetricKind.TOOL_PERMISSION, threshold=1, weight=1, params=params
+        )
+
+        result = await _evaluate(judges, a_scorecard(metric), trace=an_agent_trace())
+
+        assert (result.metric_scores[0].score, result.metric_scores[0].passed) == expected
+        judges.resolve.assert_not_called()
+
+    async def test_when_decision_quality_scores_trace_expect_audit_on_metric_result(
+        self, judges, monkeypatch
+    ) -> None:
+        monkeypatch.setattr(
+            evaluation_engine_adapter, "deepeval_metric", lambda *_, **__: _AuditedMetric()
+        )
+        metric = MetricSpec(
+            identifier="decisions", kind=MetricKind.DECISION_QUALITY, threshold=0.5, weight=1
+        )
+
+        result = await _evaluate(judges, a_scorecard(metric), trace=an_agent_trace())
+
+        assert result.metric_scores[0].decision_audit == (a_decision_audit_entry(),)
+
     async def test_when_run_is_already_cancelled_expect_no_judge_resolution(self, judges) -> None:
         cancellation = asyncio.Event()
         cancellation.set()
@@ -144,12 +210,18 @@ class TestDeepEvalEvaluationEngineAdapter:
         judges.resolve.assert_not_called()
 
 
-async def _evaluate(judges, scorecard, output="Order dispatched.", cancellation=None):
+async def _evaluate(
+    judges,
+    scorecard,
+    output="Order dispatched.",
+    cancellation=None,
+    trace: EvaluationTrace | None = None,
+):
     return await DeepEvalEvaluationEngineAdapter(judges).evaluate(
         RUN_ID,
         _evaluation(scorecard),
         a_trajectory_case(),
-        output,
+        TargetInvocationResult(output=output, trace=trace),
         1,
         cancellation or asyncio.Event(),
     )

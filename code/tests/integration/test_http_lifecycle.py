@@ -74,7 +74,7 @@ class StubJudge:
         run_id: UUID,
         evaluation: Evaluation,
         evaluation_case: EvaluationCase,
-        output: str,
+        invocation: TargetInvocationResult,
         attempt: int,
         cancellation: asyncio.Event,
     ) -> EvaluationResult:
@@ -83,7 +83,7 @@ class StubJudge:
             identifier=uuid4(),
             run_id=run_id,
             case_id=evaluation_case.identifier,
-            output=output,
+            output=invocation.output,
             attempt=attempt,
         )
 
@@ -318,7 +318,7 @@ async def test_http_authoring_execution_results_and_cancellation(
     response = await client.get("/v1/catalog/metrics")
     assert response.status_code == 200, response.text
     catalog = {metric["kind"]: metric for metric in response.json()["data"]}
-    assert len(catalog) == 24
+    assert len(catalog) == 35
     assert catalog["G_EVAL"]["requiresJudge"] is True
     assert catalog["EXACT_MATCH"]["requiresJudge"] is False
     response = await client.get("/health/ready")

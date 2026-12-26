@@ -2,10 +2,13 @@
 
 import json
 from collections.abc import Callable, Mapping
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, NoReturn
 
 from deepeval.metrics import (
+    AgentLoopDetectionMetric,
     AnswerRelevancyMetric,
+    ArgumentCorrectnessMetric,
     BaseConversationalMetric,
     BaseMetric,
     BiasMetric,
@@ -17,6 +20,7 @@ from deepeval.metrics import (
     ExactMatchMetric,
     FaithfulnessMetric,
     GEval,
+    GoalAccuracyMetric,
     HallucinationMetric,
     JsonCorrectnessMetric,
     KnowledgeRetentionMetric,
@@ -24,10 +28,17 @@ from deepeval.metrics import (
     NonAdviceMetric,
     PatternMatchMetric,
     PIILeakageMetric,
+    PlanAdherenceMetric,
+    PlanQualityMetric,
     PromptAlignmentMetric,
     RoleAdherenceMetric,
     RoleViolationMetric,
+    StepEfficiencyMetric,
     SummarizationMetric,
+    TaskCompletionMetric,
+    ToolCorrectnessMetric,
+    ToolPermissionMetric,
+    ToolUseMetric,
     TopicAdherenceMetric,
     ToxicityMetric,
     TurnRelevancyMetric,
@@ -38,11 +49,13 @@ from deepeval.test_case import (
     LLMTestCase,
     MultiTurnParams,
     SingleTurnParams,
+    ToolCallParams,
     Turn,
 )
 from jsonschema import Draft202012Validator
 from pydantic import ValidationError as PydanticValidationError
 
+from evalscore.domain.model.evaluations.agent_toolset import AgentToolset
 from evalscore.domain.model.evaluations.evaluation_case import EvaluationCase
 from evalscore.domain.model.evaluations.metric_catalog import (
     MetricFamily,
@@ -50,29 +63,68 @@ from evalscore.domain.model.evaluations.metric_catalog import (
     metric_definition,
 )
 from evalscore.domain.model.evaluations.scorecard import MetricSpec
+from evalscore.domain.model.traces.evaluation_trace import EvaluationTrace
 from evalscore.infrastructure.adapters.output.providers.common.messages import _input_for_case
+from evalscore.infrastructure.adapters.output.providers.deepeval.agent_trace import (
+    available_tools,
+    expected_tools,
+    tools_called,
+    trace_dict,
+)
+from evalscore.infrastructure.adapters.output.providers.deepeval.decision_quality import (
+    DecisionQualityMetric,
+)
 
 DeepEvalMetric = BaseMetric | BaseConversationalMetric
 DeepEvalTestCase = LLMTestCase | ConversationalTestCase
 
 _CONVERSATION_ROLES = frozenset({"user", "assistant"})
+_CONVERSATIONAL_AGENT_KINDS = frozenset({MetricKind.TOOL_USE, MetricKind.GOAL_ACCURACY})
+
+
+@dataclass(frozen=True)
+class _BuildContext:
+    case: EvaluationCase
+    toolset: AgentToolset | None
+    trace: EvaluationTrace | None
+
+
+def requires_trace(metric: MetricSpec) -> bool:
+    """Return whether the metric scores the target trace, not only its output."""
+    return metric_definition(metric.kind).family is MetricFamily.AGENT
 
 
 def deepeval_metric(
-    metric: MetricSpec, model: DeepEvalBaseLLM | None, evaluation_case: EvaluationCase
+    metric: MetricSpec,
+    model: DeepEvalBaseLLM | None,
+    evaluation_case: EvaluationCase,
+    *,
+    toolset: AgentToolset | None = None,
+    trace: EvaluationTrace | None = None,
 ) -> DeepEvalMetric:
     """Build the DeepEval metric for one scorecard metric, synchronous and deterministic."""
     if not metric.requires_judge:
         return _DETERMINISTIC[metric.kind](metric)
     common: dict[str, Any] = {"model": model, "threshold": metric.threshold, "async_mode": False}
-    return _JUDGED[metric.kind](metric, common, evaluation_case)
+    return _JUDGED[metric.kind](metric, common, _BuildContext(evaluation_case, toolset, trace))
 
 
 def deepeval_test_case(
-    metric: MetricSpec, evaluation_case: EvaluationCase, output: str
+    metric: MetricSpec,
+    evaluation_case: EvaluationCase,
+    output: str,
+    *,
+    trace: EvaluationTrace | None = None,
 ) -> DeepEvalTestCase:
-    """Build the single-turn or conversational test case the metric scores."""
-    if metric_definition(metric.kind).family is MetricFamily.CONVERSATION:
+    """Build the single-turn or conversational test case the metric scores.
+
+    Agent metrics also receive the traced tool calls, the expected tools and the span tree.
+    """
+    agent_trace = trace if requires_trace(metric) else None
+    if (
+        metric_definition(metric.kind).family is MetricFamily.CONVERSATION
+        or metric.kind in _CONVERSATIONAL_AGENT_KINDS
+    ):
         role = metric.params.get("chatbotRole")
         return ConversationalTestCase(
             turns=[
@@ -81,21 +133,33 @@ def deepeval_test_case(
                     for message in evaluation_case.messages
                     if message.role in _CONVERSATION_ROLES
                 ),
-                Turn(role="assistant", content=output),
+                Turn(
+                    role="assistant",
+                    content=output,
+                    tools_called=(tools_called(agent_trace) or None) if agent_trace else None,
+                ),
             ],
             chatbot_role=str(role) if role is not None else None,
         )
     details = evaluation_case.details
-    return LLMTestCase(
-        input=_input_for_case(evaluation_case),
+    case_input = _input_for_case(evaluation_case)
+    test_case = LLMTestCase(
+        input=case_input,
         actual_output=output,
         expected_output=evaluation_case.expected_output,
         context=list(details.context) or None,
         retrieval_context=list(details.retrieval_context) or None,
+        tools_called=tools_called(agent_trace) if agent_trace else None,
+        expected_tools=(expected_tools(evaluation_case) or None) if agent_trace else None,
     )
+    if agent_trace is not None:
+        # DeepEval reads the span tree from this private attribute when it traces itself.
+        test_case._trace_dict = trace_dict(agent_trace, case_input, output)
+    return test_case
 
 
-def _g_eval(metric: MetricSpec, common: dict[str, Any], case: EvaluationCase) -> GEval:
+def _g_eval(metric: MetricSpec, common: dict[str, Any], context: _BuildContext) -> GEval:
+    case = context.case
     params = [SingleTurnParams.INPUT, SingleTurnParams.ACTUAL_OUTPUT]
     if case.expected_output is not None:
         params.append(SingleTurnParams.EXPECTED_OUTPUT)
@@ -113,7 +177,7 @@ def _g_eval(metric: MetricSpec, common: dict[str, Any], case: EvaluationCase) ->
 
 
 def _conversational_g_eval(
-    metric: MetricSpec, common: dict[str, Any], _case: EvaluationCase
+    metric: MetricSpec, common: dict[str, Any], _context: _BuildContext
 ) -> ConversationalGEval:
     return ConversationalGEval(
         name=metric.identifier,
@@ -124,19 +188,19 @@ def _conversational_g_eval(
     )
 
 
-_MetricBuilder = Callable[[MetricSpec, dict[str, Any], EvaluationCase], DeepEvalMetric]
+_MetricBuilder = Callable[[MetricSpec, dict[str, Any], _BuildContext], DeepEvalMetric]
 
 
 def _plain(
     metric_type: Callable[..., DeepEvalMetric],
 ) -> _MetricBuilder:
-    return lambda _metric, common, _case: metric_type(**common)
+    return lambda _metric, common, _context: metric_type(**common)
 
 
 def _with_param(
     metric_type: Callable[..., DeepEvalMetric], argument: str, param: str
 ) -> _MetricBuilder:
-    def build(metric: MetricSpec, common: dict[str, Any], _case: EvaluationCase):
+    def build(metric: MetricSpec, common: dict[str, Any], _context: _BuildContext):
         value = metric.params[param]
         argument_value = list(value) if isinstance(value, list) else value
         return metric_type(**{argument: argument_value}, **common)
@@ -145,7 +209,7 @@ def _with_param(
 
 
 def _json_correctness(
-    metric: MetricSpec, common: dict[str, Any], _case: EvaluationCase
+    metric: MetricSpec, common: dict[str, Any], _context: _BuildContext
 ) -> JsonCorrectnessMetric:
     schema = metric.params["jsonSchema"]
     if not isinstance(schema, Mapping):
@@ -155,6 +219,52 @@ def _json_correctness(
         expected_schema=JsonSchemaExpectation(dict(schema)),  # type: ignore[arg-type]
         strict_mode=False,
         **common,
+    )
+
+
+def _task_completion(
+    metric: MetricSpec, common: dict[str, Any], _context: _BuildContext
+) -> TaskCompletionMetric:
+    return TaskCompletionMetric(task=_optional_text(metric.params, "task"), **common)
+
+
+def _tool_use(_metric: MetricSpec, common: dict[str, Any], context: _BuildContext) -> ToolUseMetric:
+    trace = context.trace or EvaluationTrace(steps=())
+    return ToolUseMetric(available_tools=available_tools(context.toolset, trace), **common)
+
+
+def _decision_quality(
+    metric: MetricSpec, common: dict[str, Any], context: _BuildContext
+) -> DecisionQualityMetric:
+    trace = context.trace or EvaluationTrace(steps=())
+    return DecisionQualityMetric(
+        model=common["model"],
+        threshold=metric.threshold,
+        available_tools=[tool.name for tool in available_tools(context.toolset, trace)],
+        trace=context.trace,
+    )
+
+
+def _tool_correctness(metric: MetricSpec) -> ToolCorrectnessMetric:
+    params = metric.params
+    # Without available tools the metric is deterministic, but it still builds a judge model.
+    return ToolCorrectnessMetric(
+        threshold=metric.threshold,
+        evaluation_params=(
+            [ToolCallParams.INPUT_PARAMETERS] if params.get("checkArguments") is True else []
+        ),
+        model=_UnusedJudge(),
+        should_exact_match=params.get("exactMatch") is True,
+        should_consider_ordering=params.get("considerOrdering") is True,
+        async_mode=False,
+    )
+
+
+def _tool_permission(metric: MetricSpec) -> ToolPermissionMetric:
+    return ToolPermissionMetric(
+        allowed_tools=_optional_texts(metric.params, "allowedTools"),
+        denied_tools=_optional_texts(metric.params, "deniedTools"),
+        threshold=metric.threshold,
     )
 
 
@@ -185,6 +295,14 @@ _JUDGED: dict[MetricKind, _MetricBuilder] = {
     MetricKind.TOPIC_ADHERENCE: _with_param(
         TopicAdherenceMetric, "relevant_topics", "relevantTopics"
     ),
+    MetricKind.TASK_COMPLETION: _task_completion,
+    MetricKind.ARGUMENT_CORRECTNESS: _plain(ArgumentCorrectnessMetric),
+    MetricKind.TOOL_USE: _tool_use,
+    MetricKind.PLAN_QUALITY: _plain(PlanQualityMetric),
+    MetricKind.PLAN_ADHERENCE: _plain(PlanAdherenceMetric),
+    MetricKind.STEP_EFFICIENCY: _plain(StepEfficiencyMetric),
+    MetricKind.GOAL_ACCURACY: _plain(GoalAccuracyMetric),
+    MetricKind.DECISION_QUALITY: _decision_quality,
 }
 
 _DETERMINISTIC: dict[MetricKind, Callable[[MetricSpec], DeepEvalMetric]] = {
@@ -194,7 +312,32 @@ _DETERMINISTIC: dict[MetricKind, Callable[[MetricSpec], DeepEvalMetric]] = {
         ignore_case=bool(metric.params.get("ignoreCase", False)),
         threshold=metric.threshold,
     ),
+    MetricKind.TOOL_CORRECTNESS: _tool_correctness,
+    MetricKind.TOOL_PERMISSION: _tool_permission,
+    MetricKind.AGENT_LOOP_DETECTION: lambda metric: AgentLoopDetectionMetric(
+        threshold=metric.threshold, async_mode=False
+    ),
 }
+
+
+class _UnusedJudge(DeepEvalBaseLLM):
+    """Placeholder model for DeepEval metrics that require one but score deterministically."""
+
+    def __init__(self) -> None:
+        # No model initialization is needed because deterministic scoring never calls a judge.
+        pass
+
+    def load_model(self) -> None:
+        return None
+
+    def generate(self, *_args: Any, **_kwargs: Any) -> NoReturn:
+        raise RuntimeError("this metric is deterministic and cannot call a judge")
+
+    async def a_generate(self, *_args: Any, **_kwargs: Any) -> NoReturn:
+        raise RuntimeError("this metric is deterministic and cannot call a judge")
+
+    def get_model_name(self) -> str:
+        return "deterministic"
 
 
 class JsonSchemaExpectation:

@@ -223,6 +223,18 @@ def _metric_score(metric: EvaluationMetricResult) -> dict[str, Any]:
     if metric.error_code is not None:
         payload["errorCode"] = metric.error_code.value
         payload["errorMessage"] = metric.error_message
+    if metric.decision_audit:
+        payload["decisionAudit"] = [
+            {
+                "stepId": entry.step_id,
+                "availableTools": list(entry.available_tools),
+                "chosenAction": entry.chosen_action,
+                "verdict": entry.verdict.value,
+                "betterAlternative": entry.better_alternative,
+                "reason": entry.reason,
+            }
+            for entry in metric.decision_audit
+        ]
     return payload
 
 

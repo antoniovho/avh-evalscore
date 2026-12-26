@@ -1,5 +1,9 @@
 from collections.abc import Mapping
 
+from evalscore.domain.model.evaluation_runs.decision_audit import (
+    DecisionAuditEntry,
+    DecisionVerdict,
+)
 from evalscore.domain.model.evaluation_runs.evaluation_result import (
     EvaluationMetricResult,
     EvaluationResult,
@@ -139,6 +143,7 @@ def metric_result_to_payload(metric: EvaluationMetricResult) -> dict[str, object
         "judge_trace": trace_to_payload(metric.judge_trace),
         "error_code": metric.error_code.value if metric.error_code is not None else None,
         "error_message": metric.error_message,
+        "decision_audit": [_audit_entry_to_payload(entry) for entry in metric.decision_audit],
     }
 
 
@@ -160,6 +165,35 @@ def metric_result_from_payload(payload: Mapping[str, object]) -> EvaluationMetri
         judge_trace=trace_from_payload(_as_optional_mapping(payload, "judge_trace")),
         error_code=MetricResultErrorCode(error_code) if error_code is not None else None,
         error_message=_as_optional_string(payload, "error_message"),
+        # Results stored before decision audits existed have no such key.
+        decision_audit=tuple(
+            _audit_entry_from_payload(_as_mapping_value(entry, "decision_audit entry"))
+            for entry in _as_list(payload, "decision_audit")
+        )
+        if "decision_audit" in payload
+        else (),
+    )
+
+
+def _audit_entry_to_payload(entry: DecisionAuditEntry) -> dict[str, object]:
+    return {
+        "step_id": entry.step_id,
+        "available_tools": list(entry.available_tools),
+        "chosen_action": entry.chosen_action,
+        "verdict": entry.verdict.value,
+        "better_alternative": entry.better_alternative,
+        "reason": entry.reason,
+    }
+
+
+def _audit_entry_from_payload(payload: Mapping[str, object]) -> DecisionAuditEntry:
+    return DecisionAuditEntry(
+        step_id=_as_string(payload, "step_id"),
+        available_tools=tuple(str(tool) for tool in _as_list(payload, "available_tools")),
+        chosen_action=_as_string(payload, "chosen_action"),
+        verdict=DecisionVerdict(_as_string(payload, "verdict")),
+        better_alternative=_as_optional_string(payload, "better_alternative"),
+        reason=_as_string(payload, "reason"),
     )
 
 
