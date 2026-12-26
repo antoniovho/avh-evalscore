@@ -86,7 +86,10 @@ class LiteLLMTargetInvokerAdapter(TargetInvokerPort):
                 f"model-{number}",
                 cancellation,
             )
-            return replace(turn, step=replace(turn.step, parent_id=AGENT_STEP_ID))
+            return ModelTurn(
+                step=replace(turn.step, parent_id=AGENT_STEP_ID),
+                message=turn.message,
+            )
 
         return await loop.run(messages, call_agent_model)
 
