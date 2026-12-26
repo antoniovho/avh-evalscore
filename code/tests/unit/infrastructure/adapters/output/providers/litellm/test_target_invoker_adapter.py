@@ -9,8 +9,8 @@ from pytest_mock import MockerFixture
 from evalscore.config import ProviderProfilesSettings
 from evalscore.domain.model.evaluations.agent_toolset import (
     AgentToolset,
-    MockTool,
-    MockToolResponse,
+    SimulatedTool,
+    SimulatedToolResponse,
 )
 from evalscore.domain.model.evaluations.evaluation import (
     Evaluation,
@@ -272,9 +272,9 @@ class TestLiteLLMAgentTargets:
     async def test_when_tool_call_cannot_be_simulated_expect_error_steps_fed_back(
         self, mocker: MockerFixture
     ) -> None:
-        strict_tool = MockTool(
+        strict_tool = SimulatedTool(
             name="get_order",
-            responses=(MockToolResponse(arguments={"orderId": "A-1"}, output="SHIPPED"),),
+            responses=(SimulatedToolResponse(arguments={"orderId": "A-1"}, output="SHIPPED"),),
         )
         completion = mocker.patch(
             ACOMPLETION,

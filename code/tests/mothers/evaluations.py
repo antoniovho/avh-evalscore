@@ -9,9 +9,9 @@ from evalscore.domain.model.evaluation_runs.evaluation_result import (
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
 from evalscore.domain.model.evaluations.agent_toolset import (
     AgentToolset,
-    MockTool,
-    MockToolResponse,
     ModelParameters,
+    SimulatedTool,
+    SimulatedToolResponse,
 )
 from evalscore.domain.model.evaluations.evaluation import (
     Evaluation,
@@ -71,7 +71,7 @@ def a_scorecard(*metrics: MetricSpec, judge: JudgeConfiguration | None = None) -
     return Scorecard(judge=judge or (a_judge() if needs_judge else None), metrics=chosen)
 
 
-def an_agent_target(*tools: MockTool, max_agent_turns: int = 3) -> TargetConfiguration:
+def an_agent_target(*tools: SimulatedTool, max_agent_turns: int = 3) -> TargetConfiguration:
     return TargetConfiguration(
         kind=TargetKind.LITELLM,
         profile="gw",
@@ -80,7 +80,7 @@ def an_agent_target(*tools: MockTool, max_agent_turns: int = 3) -> TargetConfigu
         toolset=AgentToolset(
             tools=tools
             or (
-                MockTool(
+                SimulatedTool(
                     name="get_order",
                     description="Returns the status of an order.",
                     parameters={
@@ -89,7 +89,7 @@ def an_agent_target(*tools: MockTool, max_agent_turns: int = 3) -> TargetConfigu
                         "required": ["orderId"],
                     },
                     responses=(
-                        MockToolResponse(
+                        SimulatedToolResponse(
                             arguments={"orderId": "A-1"}, output='{"status":"SHIPPED"}'
                         ),
                     ),

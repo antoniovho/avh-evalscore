@@ -2346,7 +2346,7 @@ components:
           type: integer
       title: ModelParameters
       type: object
-    MockToolResponse:
+    SimulatedToolResponse:
       additionalProperties: false
       description: "Fixed output returned when a tool call matches arguments. A call\
         \ matches when every configured argument equals the argument the model sent;\
@@ -2370,9 +2370,9 @@ components:
       required:
       - arguments
       - output
-      title: MockToolResponse
+      title: SimulatedToolResponse
       type: object
-    MockTool:
+    SimulatedTool:
       additionalProperties: false
       description: "Simulated function tool offered to the target model. The first\
         \ matching response is returned; otherwise defaultOutput. Calls that match\
@@ -2434,7 +2434,7 @@ components:
           type: object
         responses:
           items:
-            $ref: "#/components/schemas/MockToolResponse"
+            $ref: "#/components/schemas/SimulatedToolResponse"
           maxItems: 50
           title: responses
           type: array
@@ -2445,7 +2445,7 @@ components:
           type: string
       required:
       - name
-      title: MockTool
+      title: SimulatedTool
       type: object
     LiteLLMTarget:
       additionalProperties: false
@@ -2614,7 +2614,7 @@ components:
             \ until the model replies without tool calls or maxAgentTurns model calls\
             \ are made."
           items:
-            $ref: "#/components/schemas/MockTool"
+            $ref: "#/components/schemas/SimulatedTool"
           maxItems: 50
           minItems: 1
           title: toolset

@@ -3,9 +3,9 @@ from collections.abc import Mapping
 from evalscore.domain.model.evaluations.agent_toolset import (
     DEFAULT_MAX_AGENT_TURNS,
     AgentToolset,
-    MockTool,
-    MockToolResponse,
     ModelParameters,
+    SimulatedTool,
+    SimulatedToolResponse,
 )
 from evalscore.domain.model.evaluations.evaluation import TargetConfiguration, TargetKind
 from evalscore.infrastructure.adapters.output.commons.persistence.values import (
@@ -73,7 +73,7 @@ def target_from_payload(payload: Mapping[str, object]) -> TargetConfiguration:
     )
 
 
-def _tool_to_payload(tool: MockTool) -> dict[str, object]:
+def _tool_to_payload(tool: SimulatedTool) -> dict[str, object]:
     return {
         "name": tool.name,
         "description": tool.description,
@@ -86,14 +86,14 @@ def _tool_to_payload(tool: MockTool) -> dict[str, object]:
     }
 
 
-def _tool_from_payload(payload: Mapping[str, object]) -> MockTool:
+def _tool_from_payload(payload: Mapping[str, object]) -> SimulatedTool:
     parameters = _as_optional_mapping(payload, "parameters")
-    return MockTool(
+    return SimulatedTool(
         name=_as_string(payload, "name"),
         description=_as_optional_string(payload, "description"),
         parameters=dict(parameters) if parameters is not None else None,
         responses=tuple(
-            MockToolResponse(
+            SimulatedToolResponse(
                 arguments=dict(_as_mapping(response, "arguments")),
                 output=_as_string(response, "output"),
             )

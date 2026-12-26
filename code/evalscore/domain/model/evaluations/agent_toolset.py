@@ -39,7 +39,7 @@ class ModelParameters:
 
 
 @dataclass(frozen=True)
-class MockToolResponse:
+class SimulatedToolResponse:
     """Fixed output returned when every configured argument equals the call argument."""
 
     arguments: Mapping[str, object]
@@ -56,13 +56,13 @@ class MockToolResponse:
 
 
 @dataclass(frozen=True)
-class MockTool:
+class SimulatedTool:
     """Simulated function tool: answered by the first matching response or the default."""
 
     name: str
     description: str | None = None
     parameters: Mapping[str, object] | None = None
-    responses: tuple[MockToolResponse, ...] = ()
+    responses: tuple[SimulatedToolResponse, ...] = ()
     default_output: str | None = None
 
     def __post_init__(self) -> None:
@@ -103,7 +103,7 @@ class MockTool:
 class AgentToolset:
     """Simulated tools offered to a model target, with unique names."""
 
-    tools: tuple[MockTool, ...] = field(default_factory=tuple)
+    tools: tuple[SimulatedTool, ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
         if not 1 <= len(self.tools) <= MAX_TOOLSET_SIZE:
@@ -112,7 +112,7 @@ class AgentToolset:
         if len(set(names)) != len(names):
             raise ValidationError("toolset tool names must be unique")
 
-    def tool(self, name: str) -> MockTool | None:
+    def tool(self, name: str) -> SimulatedTool | None:
         """Return the tool with this name, if offered."""
         return next((tool for tool in self.tools if tool.name == name), None)
 

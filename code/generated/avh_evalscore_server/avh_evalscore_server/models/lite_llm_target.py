@@ -24,8 +24,8 @@ import json
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
-from avh_evalscore_server.models.mock_tool import MockTool
 from avh_evalscore_server.models.model_parameters import ModelParameters
+from avh_evalscore_server.models.simulated_tool import SimulatedTool
 try:
     from typing import Self
 except ImportError:
@@ -39,7 +39,7 @@ class LiteLLMTarget(BaseModel):
     profile: Annotated[str, Field(min_length=1, strict=True, max_length=100)]
     model: Annotated[str, Field(min_length=1, strict=True, max_length=255)]
     parameters: Optional[ModelParameters] = None
-    toolset: Optional[Annotated[List[MockTool], Field(min_length=1, max_length=50)]] = Field(default=None, description="Simulated tools with unique names. When present, the target runs as an agent: tool calls are answered with the simulated outputs until the model replies without tool calls or maxAgentTurns model calls are made.")
+    toolset: Optional[Annotated[List[SimulatedTool], Field(min_length=1, max_length=50)]] = Field(default=None, description="Simulated tools with unique names. When present, the target runs as an agent: tool calls are answered with the simulated outputs until the model replies without tool calls or maxAgentTurns model calls are made.")
     max_agent_turns: Optional[Annotated[int, Field(le=20, strict=True, ge=1)]] = Field(default=5, description="Maximum model calls in the agent loop. Reaching it while the model still requests tools makes the attempt ERROR and keeps its trace.", alias="maxAgentTurns")
     __properties: ClassVar[List[str]] = ["kind", "profile", "model", "parameters", "toolset", "maxAgentTurns"]
 
@@ -113,7 +113,7 @@ class LiteLLMTarget(BaseModel):
             "profile": obj.get("profile"),
             "model": obj.get("model"),
             "parameters": ModelParameters.from_dict(obj.get("parameters")) if obj.get("parameters") is not None else None,
-            "toolset": [MockTool.from_dict(_item) for _item in obj.get("toolset")] if obj.get("toolset") is not None else None,
+            "toolset": [SimulatedTool.from_dict(_item) for _item in obj.get("toolset")] if obj.get("toolset") is not None else None,
             "maxAgentTurns": obj.get("maxAgentTurns") if obj.get("maxAgentTurns") is not None else 5
         })
         return _obj

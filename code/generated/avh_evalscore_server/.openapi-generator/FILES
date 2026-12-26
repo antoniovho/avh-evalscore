@@ -69,8 +69,6 @@ avh_evalscore_server/models/metric_family.py
 avh_evalscore_server/models/metric_kind.py
 avh_evalscore_server/models/metric_parameter_definition.py
 avh_evalscore_server/models/metric_parameter_type.py
-avh_evalscore_server/models/mock_tool.py
-avh_evalscore_server/models/mock_tool_response.py
 avh_evalscore_server/models/model_availability_status.py
 avh_evalscore_server/models/model_descriptor.py
 avh_evalscore_server/models/model_parameters.py
@@ -79,6 +77,8 @@ avh_evalscore_server/models/pagination.py
 avh_evalscore_server/models/profile_models.py
 avh_evalscore_server/models/result_usage.py
 avh_evalscore_server/models/scorecard.py
+avh_evalscore_server/models/simulated_tool.py
+avh_evalscore_server/models/simulated_tool_response.py
 avh_evalscore_server/models/single_turn_evaluation_case.py
 avh_evalscore_server/models/sort_order.py
 avh_evalscore_server/models/target_configuration.py

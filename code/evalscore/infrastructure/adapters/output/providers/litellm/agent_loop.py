@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, NoReturn
 
-from evalscore.domain.model.evaluations.agent_toolset import AgentToolset, MockTool
+from evalscore.domain.model.evaluations.agent_toolset import AgentToolset, SimulatedTool
 from evalscore.domain.model.exceptions.target_invocation_error import TargetInvocationError
 from evalscore.domain.model.traces.evaluation_trace import (
     MAX_TRACE_STEPS,
@@ -137,7 +137,7 @@ class AgentLoop:
         return EvaluationTrace(steps=(root, *self._steps))
 
 
-def _function_tool(tool: MockTool) -> dict[str, Any]:
+def _function_tool(tool: SimulatedTool) -> dict[str, Any]:
     function: dict[str, Any] = {
         "name": tool.name,
         "parameters": dict(tool.parameters) if tool.parameters is not None else _EMPTY_PARAMETERS,
@@ -180,7 +180,7 @@ def _assistant_message(message: object, calls: list[tuple[str, str, str]]) -> di
     }
 
 
-def _simulate(tool: MockTool | None, name: str, arguments: str) -> _ToolOutcome:
+def _simulate(tool: SimulatedTool | None, name: str, arguments: str) -> _ToolOutcome:
     if tool is None:
         return _ToolOutcome(None, f"unknown tool '{name}'")
     try:

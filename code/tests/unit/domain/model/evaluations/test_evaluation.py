@@ -1,6 +1,10 @@
 import pytest
 
-from evalscore.domain.model.evaluations.agent_toolset import AgentToolset, MockTool, ModelParameters
+from evalscore.domain.model.evaluations.agent_toolset import (
+    AgentToolset,
+    ModelParameters,
+    SimulatedTool,
+)
 from evalscore.domain.model.evaluations.evaluation import (
     TargetConfiguration,
     TargetKind,
@@ -28,7 +32,7 @@ class TestTargetConfiguration:
                 kind=kind,
                 profile="runtime",
                 model=model,
-                toolset=AgentToolset(tools=(MockTool(name="lookup"),)),
+                toolset=AgentToolset(tools=(SimulatedTool(name="lookup"),)),
             )
 
     def test_when_non_litellm_target_changes_max_agent_turns_expect_validation_error(
@@ -50,7 +54,7 @@ class TestTargetConfiguration:
             profile="gw",
             model="m",
             parameters=ModelParameters(temperature=0, seed=7),
-            toolset=AgentToolset(tools=(MockTool(name="lookup"),)),
+            toolset=AgentToolset(tools=(SimulatedTool(name="lookup"),)),
             max_agent_turns=20,
         )
 

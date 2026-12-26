@@ -29,7 +29,7 @@ try:
 except ImportError:
     from typing_extensions import Self
 
-class MockToolResponse(BaseModel):
+class SimulatedToolResponse(BaseModel):
     """
     Fixed output returned when a tool call matches arguments. A call matches when every configured argument equals the argument the model sent; unlisted arguments are ignored, so an empty object matches any call.
     """ # noqa: E501
@@ -55,7 +55,7 @@ class MockToolResponse(BaseModel):
 
     @classmethod
     def from_json(cls, json_str: str) -> Self:
-        """Create an instance of MockToolResponse from a JSON string"""
+        """Create an instance of SimulatedToolResponse from a JSON string"""
         return cls.from_dict(json.loads(json_str))
 
     def to_dict(self) -> Dict[str, Any]:
@@ -78,7 +78,7 @@ class MockToolResponse(BaseModel):
 
     @classmethod
     def from_dict(cls, obj: Dict) -> Self:
-        """Create an instance of MockToolResponse from a dict"""
+        """Create an instance of SimulatedToolResponse from a dict"""
         if obj is None:
             return None
 

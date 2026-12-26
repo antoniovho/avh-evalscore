@@ -24,20 +24,20 @@ import json
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
-from avh_evalscore_server.models.mock_tool_response import MockToolResponse
+from avh_evalscore_server.models.simulated_tool_response import SimulatedToolResponse
 try:
     from typing import Self
 except ImportError:
     from typing_extensions import Self
 
-class MockTool(BaseModel):
+class SimulatedTool(BaseModel):
     """
     Simulated function tool offered to the target model. The first matching response is returned; otherwise defaultOutput. Calls that match no response and have no defaultOutput, call an unknown tool or send invalid JSON arguments are returned to the model as errors and recorded as failed TOOL steps.
     """ # noqa: E501
     name: Annotated[str, Field(strict=True)] = Field(description="Function name, unique within the toolset.", json_schema_extra={"examples": ["get_order_status"]})
     description: Optional[Annotated[str, Field(min_length=1, strict=True, max_length=1024)]] = Field(default=None, json_schema_extra={"examples": ["Returns the shipping status of an order."]})
     parameters: Optional[Dict[str, Any]] = Field(default=None, description="JSON Schema (draft 2020-12) of the function arguments. Defaults to an object without constraints.", json_schema_extra={"examples": [{"type": "object", "properties": {"orderId": {"type": "string"}}, "required": ["orderId"]}]})
-    responses: Optional[Annotated[List[MockToolResponse], Field(max_length=50)]] = None
+    responses: Optional[Annotated[List[SimulatedToolResponse], Field(max_length=50)]] = None
     default_output: Optional[Annotated[str, Field(strict=True, max_length=100000)]] = Field(default=None, alias="defaultOutput", json_schema_extra={"examples": ["{\"error\": \"order not found\"}"]})
     __properties: ClassVar[List[str]] = ["name", "description", "parameters", "responses", "defaultOutput"]
 
@@ -66,7 +66,7 @@ class MockTool(BaseModel):
 
     @classmethod
     def from_json(cls, json_str: str) -> Self:
-        """Create an instance of MockTool from a JSON string"""
+        """Create an instance of SimulatedTool from a JSON string"""
         return cls.from_dict(json.loads(json_str))
 
     def to_dict(self) -> Dict[str, Any]:
@@ -96,7 +96,7 @@ class MockTool(BaseModel):
 
     @classmethod
     def from_dict(cls, obj: Dict) -> Self:
-        """Create an instance of MockTool from a dict"""
+        """Create an instance of SimulatedTool from a dict"""
         if obj is None:
             return None
 
@@ -107,7 +107,7 @@ class MockTool(BaseModel):
             "name": obj.get("name"),
             "description": obj.get("description"),
             "parameters": obj.get("parameters"),
-            "responses": [MockToolResponse.from_dict(_item) for _item in obj.get("responses")] if obj.get("responses") is not None else None,
+            "responses": [SimulatedToolResponse.from_dict(_item) for _item in obj.get("responses")] if obj.get("responses") is not None else None,
             "defaultOutput": obj.get("defaultOutput")
         })
         return _obj

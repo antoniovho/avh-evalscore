@@ -18,9 +18,9 @@ from avh_evalscore_server.models.evaluation_case import EvaluationCase as ApiEva
 from avh_evalscore_server.models.evaluation_case_list_response import EvaluationCaseListResponse
 from avh_evalscore_server.models.evaluation_list_response import EvaluationListResponse
 from avh_evalscore_server.models.lite_llm_target import LiteLLMTarget
-from avh_evalscore_server.models.mock_tool import MockTool as ApiMockTool
 from avh_evalscore_server.models.pagination import Pagination
 from avh_evalscore_server.models.scorecard import Scorecard as ApiScorecard
+from avh_evalscore_server.models.simulated_tool import SimulatedTool as ApiSimulatedTool
 from avh_evalscore_server.models.target_configuration import (
     TargetConfiguration as ApiTargetConfiguration,
 )
@@ -43,9 +43,9 @@ from evalscore.application.queries.evaluations import (
 from evalscore.domain.model.evaluations.agent_toolset import (
     DEFAULT_MAX_AGENT_TURNS,
     AgentToolset,
-    MockTool,
-    MockToolResponse,
     ModelParameters,
+    SimulatedTool,
+    SimulatedToolResponse,
 )
 from evalscore.domain.model.evaluations.evaluation import (
     Evaluation,
@@ -271,7 +271,7 @@ class EvaluationRestMapper:
                 else None
             ),
             toolset=(
-                AgentToolset(tools=tuple(_mock_tool_from_api(tool) for tool in value.toolset))
+                AgentToolset(tools=tuple(_simulated_tool_from_api(tool) for tool in value.toolset))
                 if value.toolset is not None
                 else None
             ),
@@ -301,7 +301,7 @@ class EvaluationRestMapper:
                 if value is not None
             }
         if target.toolset is not None:
-            payload["toolset"] = [_mock_tool_to_api(tool) for tool in target.toolset.tools]
+            payload["toolset"] = [_simulated_tool_to_api(tool) for tool in target.toolset.tools]
         payload["maxAgentTurns"] = target.max_agent_turns
         return payload
 
@@ -413,20 +413,20 @@ class EvaluationRestMapper:
         return TrajectoryStepExpectation(kind=TraceStepKind(enum_value(step.kind)), name=step.name)
 
 
-def _mock_tool_from_api(tool: ApiMockTool) -> MockTool:
-    return MockTool(
+def _simulated_tool_from_api(tool: ApiSimulatedTool) -> SimulatedTool:
+    return SimulatedTool(
         name=tool.name,
         description=tool.description,
         parameters=tool.parameters,
         responses=tuple(
-            MockToolResponse(arguments=response.arguments, output=response.output)
+            SimulatedToolResponse(arguments=response.arguments, output=response.output)
             for response in tool.responses or ()
         ),
         default_output=tool.default_output,
     )
 
 
-def _mock_tool_to_api(tool: MockTool) -> dict[str, Any]:
+def _simulated_tool_to_api(tool: SimulatedTool) -> dict[str, Any]:
     payload: dict[str, Any] = {"name": tool.name}
     if tool.description is not None:
         payload["description"] = tool.description
