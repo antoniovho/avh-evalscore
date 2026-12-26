@@ -12,11 +12,17 @@ from evalscore.application.ports.output.persistence.evaluation_runs import (
 from evalscore.application.ports.output.persistence.evaluations.evaluation_repository_port import (
     EvaluationRepositoryPort,
 )
+from evalscore.application.ports.output.persistence.prompts.prompt_repository_port import (
+    PromptRepositoryPort,
+)
 from evalscore.application.ports.output.providers.evaluation_availability_port import (
     EvaluationAvailabilityPort,
 )
 from evalscore.application.ports.output.providers.evaluation_engine_port import EvaluationEnginePort
 from evalscore.application.ports.output.providers.profile_catalog_port import ProfileCatalogPort
+from evalscore.application.ports.output.providers.remote_prompt_registry_port import (
+    RemotePromptRegistryPort,
+)
 from evalscore.application.ports.output.providers.target_invoker_resolver_port import (
     TargetInvokerResolverPort,
 )
@@ -49,6 +55,12 @@ from evalscore.infrastructure.adapters.output.evaluations.persistence.repositori
 from evalscore.infrastructure.adapters.output.health.postgres_health_adapter import (
     PostgresHealthAdapter,
 )
+from evalscore.infrastructure.adapters.output.prompts.persistence.prompt_persistence_adapter import (  # noqa: E501
+    PromptPersistenceAdapter,
+)
+from evalscore.infrastructure.adapters.output.prompts.persistence.repositories.prompt_repository import (  # noqa: E501
+    PromptRepository,
+)
 from evalscore.infrastructure.adapters.output.providers.aillm_runtime import (
     target_invoker_adapter as aillm_adapter,
 )
@@ -66,6 +78,9 @@ from evalscore.infrastructure.adapters.output.providers.deepeval.judge_models im
 )
 from evalscore.infrastructure.adapters.output.providers.http.target_invoker_adapter import (
     HttpTargetInvokerAdapter,
+)
+from evalscore.infrastructure.adapters.output.providers.litellm.prompt_registry_adapter import (
+    LiteLLMPromptRegistryAdapter,
 )
 from evalscore.infrastructure.adapters.output.providers.litellm.target_invoker_adapter import (
     LiteLLMTargetInvokerAdapter,
@@ -90,6 +105,8 @@ class DatabaseModule(Module):
         self.bind(DatabaseHealthPort, to_class=PostgresHealthAdapter)
         self.bind(EvaluationRepository)
         self.bind(EvaluationRunRepository)
+        self.bind(PromptRepository)
+        self.bind(PromptRepositoryPort, to_class=PromptPersistenceAdapter)
         self.bind(EvaluationRepositoryPort, to_class=EvaluationPersistenceAdapter)
         self.bind(
             run_repository_port.EvaluationRunRepositoryPort,
@@ -107,6 +124,7 @@ class ProviderModule(Module):
         self.bind(aillm_adapter.AillmRuntimeTargetInvokerAdapter)
         self.bind(TargetInvokerResolverPort, to_class=ProviderTargetInvokerResolverAdapter)
         self.bind(ProfileCatalogPort, to_class=ProviderProfileCatalogAdapter)
+        self.bind(RemotePromptRegistryPort, to_class=LiteLLMPromptRegistryAdapter)
         self.bind(EvaluationAvailabilityPort, to_class=ProviderAvailabilityAdapter)
         self.bind(JudgeModelResolver)
         self.bind(EvaluationEnginePort, to_class=DeepEvalEvaluationEngineAdapter)

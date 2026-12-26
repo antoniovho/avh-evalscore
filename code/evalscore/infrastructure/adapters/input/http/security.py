@@ -3,6 +3,7 @@
 import json
 import logging
 from collections import defaultdict, deque
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
@@ -22,6 +23,14 @@ _SUPPORTED_ALGORITHMS = frozenset({"RS256", "RS384", "RS512", "ES256", "ES384", 
 
 # Documentation and unauthenticated health probes.
 _PUBLIC_PATHS = frozenset({"/docs", "/openapi.json", "/redoc", "/health/live", "/health/ready"})
+
+# Generated controllers do not receive the request, so the subject travels in the context.
+_current_subject: ContextVar[str | None] = ContextVar("evalscore_current_subject", default=None)
+
+
+def current_subject() -> str | None:
+    """Return the authenticated subject of the request being handled, if any."""
+    return _current_subject.get()
 
 
 class AuthenticationError(Exception):
@@ -184,7 +193,11 @@ class JwtAuthenticationMiddleware(BaseHTTPMiddleware):
                 headers={"Retry-After": "60"},
             )
         request.state.principal = principal
-        return await call_next(request)
+        token = _current_subject.set(principal.subject)
+        try:
+            return await call_next(request)
+        finally:
+            _current_subject.reset(token)
 
     def _allow_request(self, subject: str) -> bool:
         now = datetime.now(UTC)

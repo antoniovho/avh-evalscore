@@ -15,6 +15,9 @@ from evalscore.application.ports.output.providers.evaluation_availability_port i
 )
 from evalscore.application.ports.output.providers.evaluation_engine_port import EvaluationEnginePort
 from evalscore.application.ports.output.providers.profile_catalog_port import ProfileCatalogPort
+from evalscore.application.ports.output.providers.remote_prompt_registry_port import (
+    RemotePromptRegistryPort,
+)
 from evalscore.application.ports.output.providers.target_invoker_port import TargetInvokerPort
 from evalscore.application.ports.output.providers.target_invoker_resolver_port import (
     TargetInvokerResolverPort,
@@ -40,6 +43,7 @@ from evalscore.infrastructure.adapters.output.providers.catalog.profile_catalog_
 from evalscore.infrastructure.infrastructure_module import DatabaseModule, SystemModule
 from evalscore.main import create_application
 from tests.mothers.evaluations import a_result, a_trace
+from tests.mothers.prompts import StubRemotePromptRegistry
 
 pytestmark = pytest.mark.integration
 
@@ -51,13 +55,20 @@ class ControlledTarget:
         self.block = False
         self.started = asyncio.Event()
         self.release = asyncio.Event()
+        self.prompts: list[object] = []
 
     def resolve(self, evaluation: Evaluation) -> TargetInvokerPort:
         return self
 
     async def invoke(
-        self, evaluation: Evaluation, evaluation_case: EvaluationCase, cancellation: asyncio.Event
+        self,
+        evaluation: Evaluation,
+        evaluation_case: EvaluationCase,
+        cancellation: asyncio.Event,
+        *,
+        prompt: object = None,
     ) -> TargetInvocationResult:
+        self.prompts.append(prompt)
         if self.block:
             self.started.set()
             await self.release.wait()
@@ -108,6 +119,7 @@ async def http_client(
                 ProfileCatalogPort,
                 to_instance=ProviderProfileCatalogAdapter(ProviderProfilesSettings(_env_file=None)),
             )
+            self.bind(RemotePromptRegistryPort, to_instance=StubRemotePromptRegistry())
 
     url = integration_engine.url
     for key, value in {
@@ -205,6 +217,12 @@ AGENT_TARGET = {
 }
 
 
+def _wire_target(target_payload: dict) -> dict:
+    if target_payload["kind"] != "LITELLM":
+        return target_payload
+    return {"prompt": None, **target_payload}
+
+
 @pytest.mark.parametrize(
     ("target_payload", "scorecard"),
     [
@@ -248,12 +266,12 @@ async def test_http_authoring_execution_results_and_cancellation(
     assert response.status_code == 201, response.text
     evaluation = response.json()
     assert evaluation["name"] == "Order support"
-    assert evaluation["target"] == target_payload
+    assert evaluation["target"] == _wire_target(target_payload)
     assert evaluation["scorecard"] == _wire(scorecard)
     evaluation_id = evaluation["id"]
     response = await client.get(f"/v1/evaluations/{evaluation_id}")
     assert response.status_code == 200, response.text
-    assert response.json()["target"] == target_payload
+    assert response.json()["target"] == _wire_target(target_payload)
     assert response.json()["scorecard"] == _wire(scorecard)
     response = await client.post(
         f"/v1/evaluations/{evaluation_id}/cases",
@@ -279,7 +297,7 @@ async def test_http_authoring_execution_results_and_cancellation(
     completed = await _wait_for_status(client, run_id, "COMPLETED")
 
     assert completed["snapshot"]["name"] == "Order support"
-    assert completed["snapshot"]["target"] == target_payload
+    assert completed["snapshot"]["target"] == _wire_target(target_payload)
     assert completed["snapshot"]["scorecard"] == _wire(scorecard)
     assert len(completed["results"]) == 1
     metric_score = completed["results"][0]["metricScores"][0]
@@ -339,7 +357,7 @@ async def test_http_authoring_execution_results_and_cancellation(
     assert response.status_code == 200, response.text
     assert response.json()["description"] == "Updated description"
     assert response.json()["name"] == "Order support"
-    assert response.json()["target"] == target_payload
+    assert response.json()["target"] == _wire_target(target_payload)
     assert response.json()["scorecard"] == _wire(scorecard)
     response = await client.post(f"/v1/evaluation-runs/{run_id}/cancellations")
     assert response.status_code == 409, response.text
@@ -560,3 +578,86 @@ async def test_http_import_into_missing_evaluation_returns_not_found(http_client
 
     assert response.status_code == 404
     assert response.headers["content-type"] == "application/problem+json"
+
+
+PROMPT_MESSAGES = [{"role": "system", "content": "You help {{customerName}}."}]
+
+
+async def test_http_prompt_registry_pins_prompt_version_in_runs(http_client) -> None:
+    client, target = http_client
+    name = f"support-agent-{uuid4()}"
+
+    response = await client.post("/v1/prompts", json={"name": name, "messages": PROMPT_MESSAGES})
+    assert response.status_code == 201, response.text
+    prompt = response.json()
+    assert prompt["latestVersion"] == 1
+    prompt_id = prompt["id"]
+    response = await client.post("/v1/prompts", json={"name": name, "messages": PROMPT_MESSAGES})
+    assert response.status_code == 409, response.text
+    assert response.headers["content-type"] == "application/problem+json"
+    response = await client.post(
+        f"/v1/prompts/{prompt_id}/versions",
+        json={"messages": [{"role": "system", "content": "Be brief with {{customerName}}."}]},
+    )
+    assert response.status_code == 201, response.text
+    version = response.json()
+    assert (version["version"], version["author"]) == (2, "integration-user")
+    assert version["variables"] == ["customerName"]
+    response = await client.get(f"/v1/prompts/{prompt_id}/versions", params={"order": "ASC"})
+    assert response.status_code == 200, response.text
+    assert [item["version"] for item in response.json()["data"]] == [1, 2]
+    response = await client.patch(f"/v1/prompts/{prompt_id}", json={"description": "Support"})
+    assert response.status_code == 200, response.text
+    assert (response.json()["name"], response.json()["description"]) == (name, "Support")
+
+    target_payload = {
+        "kind": "LITELLM",
+        "profile": "runtime",
+        "model": "openai/gpt-4.1-mini",
+        "prompt": {"source": "LOCAL", "promptId": prompt_id},
+    }
+    response = await client.post(
+        "/v1/evaluations",
+        json={
+            "name": "Prompted support",
+            "target": target_payload,
+            "scorecard": {"metrics": [_metric("exact", "EXACT_MATCH")]},
+        },
+    )
+    assert response.status_code == 201, response.text
+    evaluation_id = response.json()["id"]
+    response = await client.post(
+        f"/v1/evaluations/{evaluation_id}/cases",
+        json={"kind": "SINGLE_TURN", "input": "Hi", "expectedOutput": "Hello"},
+    )
+    assert response.status_code == 201, response.text
+    case_id = response.json()["id"]
+    response = await client.post(f"/v1/evaluations/{evaluation_id}/runs")
+    assert response.status_code == 422, response.text
+    assert "customerName" in response.json()["detail"]
+    response = await client.patch(
+        f"/v1/evaluations/{evaluation_id}/cases/{case_id}",
+        json={
+            "kind": "SINGLE_TURN",
+            "input": "Hi",
+            "expectedOutput": "Hello",
+            "variables": {"customerName": "Ana"},
+        },
+    )
+    assert response.status_code == 200, response.text
+
+    response = await client.post(f"/v1/evaluations/{evaluation_id}/runs")
+    assert response.status_code == 202, response.text
+    completed = await _wait_for_status(client, response.json()["id"], "COMPLETED")
+
+    assert completed["snapshot"]["target"]["prompt"] == {
+        "source": "LOCAL",
+        "promptId": prompt_id,
+        "version": 2,
+    }
+    snapshot = completed["promptSnapshot"]
+    assert (snapshot["version"], snapshot["name"]) == (2, name)
+    assert snapshot["messages"] == [
+        {"role": "system", "content": "Be brief with {{customerName}}."}
+    ]
+    assert target.prompts[-1].version == 2

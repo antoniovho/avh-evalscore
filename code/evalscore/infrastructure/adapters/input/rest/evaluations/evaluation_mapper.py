@@ -69,6 +69,7 @@ from evalscore.domain.model.evaluations.scorecard import (
 from evalscore.domain.model.traces.evaluation_trace import TraceStepKind
 from evalscore.infrastructure.adapters.input.rest.common.api_value import enum_value, sort_order
 from evalscore.infrastructure.adapters.input.rest.common.request_validation import invalid_request
+from evalscore.infrastructure.adapters.input.rest.prompts.prompt_mapper import PromptRestMapper
 from evalscore.infrastructure.adapters.input.rest.traces.trace_mapper import TraceRestMapper
 
 ApiCreateCase = (
@@ -280,6 +281,9 @@ class EvaluationRestMapper:
                 if value.max_agent_turns is not None
                 else DEFAULT_MAX_AGENT_TURNS
             ),
+            prompt=(
+                PromptRestMapper.to_prompt_ref(value.prompt) if value.prompt is not None else None
+            ),
         )
 
     @staticmethod
@@ -303,6 +307,8 @@ class EvaluationRestMapper:
         if target.toolset is not None:
             payload["toolset"] = [_simulated_tool_to_api(tool) for tool in target.toolset.tools]
         payload["maxAgentTurns"] = target.max_agent_turns
+        if target.prompt is not None:
+            payload["prompt"] = PromptRestMapper.prompt_ref_to_api(target.prompt)
         return payload
 
     @staticmethod

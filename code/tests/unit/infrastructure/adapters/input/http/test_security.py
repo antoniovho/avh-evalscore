@@ -305,6 +305,19 @@ class TestJwtAuthenticationMiddleware:
         assert response.status_code == 200
         assert request.state.principal.subject == "local-user"
 
+    async def test_when_request_is_authenticated_expect_subject_only_while_handled(self) -> None:
+        middleware = _middleware(MockJwtAuthenticator("local-user"))
+        seen: list[str | None] = []
+
+        async def next_handler(_: Request) -> Response:
+            seen.append(security.current_subject())
+            return Response(status_code=200)
+
+        await middleware.dispatch(_request("/prompts", authorization="Bearer token"), next_handler)
+
+        assert seen == ["local-user"]
+        assert security.current_subject() is None
+
 
 class TestSecurityHeadersMiddleware:
     @pytest.mark.parametrize("scheme", ["http", "https"])

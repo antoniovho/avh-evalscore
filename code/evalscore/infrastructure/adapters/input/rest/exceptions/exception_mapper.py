@@ -31,6 +31,7 @@ from evalscore.domain.model.exceptions.evaluation_configuration_unavailable_erro
 )
 from evalscore.domain.model.exceptions.invalid_run_transition_error import InvalidRunTransitionError
 from evalscore.domain.model.exceptions.judge_required_error import JudgeRequiredError
+from evalscore.domain.model.exceptions.prompt_name_conflict_error import PromptNameConflictError
 from evalscore.domain.model.exceptions.validation_error import ValidationError
 
 _GENERIC_SERVER_ERROR_DETAIL = "An unexpected server error occurred."
@@ -39,6 +40,7 @@ _GENERIC_PROVIDER_ERROR_DETAIL = "A dependent service error occurred."
 _EXCEPTION_STATUS_MAP: dict[type[DomainException], HTTPStatus] = {
     EntityNotFoundError: HTTPStatus.NOT_FOUND,
     InvalidRunTransitionError: HTTPStatus.CONFLICT,
+    PromptNameConflictError: HTTPStatus.CONFLICT,
     ValidationError: HTTPStatus.UNPROCESSABLE_ENTITY,
     JudgeRequiredError: HTTPStatus.UNPROCESSABLE_ENTITY,
     EvaluationConfigurationUnavailableError: HTTPStatus.BAD_GATEWAY,

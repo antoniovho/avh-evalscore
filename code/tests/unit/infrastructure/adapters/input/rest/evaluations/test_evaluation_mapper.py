@@ -36,6 +36,7 @@ from evalscore.domain.model.evaluations.metric_catalog import MetricKind
 from evalscore.domain.model.evaluations.scorecard import MetricSpec, Scorecard
 from evalscore.domain.model.exceptions.judge_required_error import JudgeRequiredError
 from evalscore.domain.model.exceptions.validation_error import ValidationError
+from evalscore.domain.model.prompts.prompt_reference import PromptRef, PromptSource
 from evalscore.domain.model.traces.evaluation_trace import TraceStepKind
 from evalscore.infrastructure.adapters.input.rest.evaluations.evaluation_mapper import (
     EvaluationRestMapper,
@@ -235,6 +236,34 @@ class TestEvaluationRestMapper:
             ],
             "maxAgentTurns": 3,
         }
+
+    @pytest.mark.parametrize(
+        ("reference", "expected"),
+        [
+            (
+                PromptRef(PromptSource.LITELLM, "support-agent", 2),
+                {"source": "LITELLM", "promptId": "support-agent", "version": 2},
+            ),
+            (
+                PromptRef(PromptSource.LOCAL, "3fa85f64-5717-4562-b3fc-2c963f66afa6"),
+                {"source": "LOCAL", "promptId": "3fa85f64-5717-4562-b3fc-2c963f66afa6"},
+            ),
+        ],
+        ids=["litellm-pinned", "local-latest"],
+    )
+    def test_when_target_has_prompt_expect_contract_round_trip(self, reference, expected) -> None:
+        target = TargetConfiguration(
+            kind=TargetKind.LITELLM, profile="gw", model="openai/gpt-4.1-mini", prompt=reference
+        )
+        evaluation = replace(an_evaluation(), target=target)
+
+        payload = EvaluationRestMapper.to_evaluation(evaluation).to_dict()
+        command = EvaluationRestMapper.to_create_evaluation_command(
+            CreateEvaluationRequest.from_dict(payload)
+        )
+
+        assert payload["target"]["prompt"] == expected
+        assert command.target == target
 
     def test_when_agent_toolset_repeats_names_expect_validation_error(self) -> None:
         payload = EvaluationRestMapper.to_evaluation(

@@ -20,6 +20,7 @@ from evalscore.domain.model.exceptions.invalid_evaluation_trace_error import (
 )
 from evalscore.domain.model.exceptions.invalid_run_transition_error import InvalidRunTransitionError
 from evalscore.domain.model.exceptions.judge_required_error import JudgeRequiredError
+from evalscore.domain.model.exceptions.prompt_name_conflict_error import PromptNameConflictError
 from evalscore.domain.model.exceptions.validation_error import ValidationError
 from evalscore.infrastructure.adapters.input.rest.exceptions.exception_mapper import ExceptionMapper
 
@@ -36,6 +37,7 @@ class TestExceptionMapper:
             (EvaluationConfigurationUnavailableError("model is not available"), 502),
             (JudgeRequiredError(("accuracy",)), 422),
             (InvalidEvaluationTraceError("trace step cost cannot be negative"), 500),
+            (PromptNameConflictError("support-agent"), 409),
         ],
         ids=[
             "invalid-domain-value",
@@ -44,6 +46,7 @@ class TestExceptionMapper:
             "availability",
             "judge-required",
             "internal-invariant",
+            "prompt-name-conflict",
         ],
     )
     def test_when_domain_error_is_mapped_expect_safe_problem_details(

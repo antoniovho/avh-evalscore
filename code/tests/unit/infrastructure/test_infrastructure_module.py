@@ -10,10 +10,16 @@ from evalscore.application.ports.output.persistence.evaluation_runs import (
 from evalscore.application.ports.output.persistence.evaluations.evaluation_repository_port import (
     EvaluationRepositoryPort,
 )
+from evalscore.application.ports.output.persistence.prompts.prompt_repository_port import (
+    PromptRepositoryPort,
+)
 from evalscore.application.ports.output.providers.evaluation_availability_port import (
     EvaluationAvailabilityPort,
 )
 from evalscore.application.ports.output.providers.evaluation_engine_port import EvaluationEnginePort
+from evalscore.application.ports.output.providers.remote_prompt_registry_port import (
+    RemotePromptRegistryPort,
+)
 from evalscore.application.ports.output.providers.target_invoker_resolver_port import (
     TargetInvokerResolverPort,
 )
@@ -30,11 +36,17 @@ from evalscore.infrastructure.adapters.output.evaluation_runs.persistence.evalua
 from evalscore.infrastructure.adapters.output.evaluations.persistence.evaluation_persistence_adapter import (  # noqa: E501
     EvaluationPersistenceAdapter,
 )
+from evalscore.infrastructure.adapters.output.prompts.persistence.prompt_persistence_adapter import (  # noqa: E501
+    PromptPersistenceAdapter,
+)
 from evalscore.infrastructure.adapters.output.providers.availability_adapter import (
     ProviderAvailabilityAdapter,
 )
 from evalscore.infrastructure.adapters.output.providers.deepeval.evaluation_engine_adapter import (
     DeepEvalEvaluationEngineAdapter,
+)
+from evalscore.infrastructure.adapters.output.providers.litellm.prompt_registry_adapter import (
+    LiteLLMPromptRegistryAdapter,
 )
 from evalscore.infrastructure.adapters.output.providers.target_invoker_resolver_adapter import (
     ProviderTargetInvokerResolverAdapter,
@@ -57,6 +69,8 @@ class TestInfrastructureModule:
             (EvaluationRunCancellationPort, EvaluationRunCancellationRegistry),
             (ClockPort, system.SystemClock),
             (IdentifierGeneratorPort, system.UUID4IdentifierGenerator),
+            (PromptRepositoryPort, PromptPersistenceAdapter),
+            (RemotePromptRegistryPort, LiteLLMPromptRegistryAdapter),
         ],
         ids=lambda value: value.__name__,
     )
