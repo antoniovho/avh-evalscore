@@ -43,6 +43,10 @@ from evalscore.infrastructure.adapters.output.evaluations.persistence.mappers.ev
     evaluation_from_payload,
     evaluation_to_payload,
 )
+from evalscore.infrastructure.adapters.output.prompts.persistence.mappers.prompt_reference_mapper import (  # noqa: E501
+    prompt_snapshot_from_payload,
+    prompt_snapshot_to_payload,
+)
 
 
 def run_from_record(record: EvaluationRunRecord) -> EvaluationRun:
@@ -50,6 +54,7 @@ def run_from_record(record: EvaluationRunRecord) -> EvaluationRun:
     snapshot = record.snapshot
     evaluation_snapshot = _evaluation_snapshot_from_run_payload(snapshot)
     case_snapshot = _case_snapshot_from_run_payload(snapshot)
+    prompt_snapshot = _as_optional_mapping(snapshot, "prompt") if "evaluation" in snapshot else None
     return EvaluationRun(
         identifier=record.id,
         evaluation_id=record.evaluation_id,
@@ -60,6 +65,9 @@ def run_from_record(record: EvaluationRunRecord) -> EvaluationRun:
         finished_at=record.finished_at,
         error=record.error,
         case_snapshot=case_snapshot,
+        prompt_snapshot=(
+            prompt_snapshot_from_payload(prompt_snapshot) if prompt_snapshot is not None else None
+        ),
     )
 
 
@@ -97,6 +105,11 @@ def run_to_record(evaluation_run: EvaluationRun) -> EvaluationRunRecord:
         snapshot={
             "evaluation": evaluation_to_payload(evaluation_run.snapshot),
             "cases": [case_to_payload(case) for case in evaluation_run.case_snapshot],
+            "prompt": (
+                prompt_snapshot_to_payload(evaluation_run.prompt_snapshot)
+                if evaluation_run.prompt_snapshot is not None
+                else None
+            ),
         },
         status=evaluation_run.status.value,
         created_at=evaluation_run.created_at,

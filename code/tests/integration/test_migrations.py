@@ -15,7 +15,14 @@ from tests.integration.conftest import run_alembic
 
 pytestmark = pytest.mark.integration
 
-TABLES = {"evaluations", "evaluation_cases", "evaluation_runs", "evaluation_results"}
+TABLES = {
+    "evaluations",
+    "evaluation_cases",
+    "evaluation_runs",
+    "evaluation_results",
+    "prompts",
+    "prompt_versions",
+}
 
 
 @pytest.fixture
