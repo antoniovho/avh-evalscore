@@ -5,7 +5,7 @@ info:
     name: Antonio Velasco Horcajada
   description: API for authoring and executing reproducible LLM evaluations.
   title: AVH Evalscore
-  version: 0.4.0
+  version: 0.5.0
 servers:
 - description: Local development server
   url: http://localhost:8080
@@ -16,7 +16,10 @@ tags:
   name: Evaluations
 - description: Asynchronous evaluation execution and immutable results.
   name: Evaluation Runs
-- description: Supported metrics and configured judge and target profiles.
+- description: Local registry of versioned prompt templates.
+  name: Prompts
+- description: "Supported metrics, configured judge and target profiles, and remote\
+    \ prompts."
   name: Catalog
 - description: Unauthenticated liveness and readiness probes.
   name: Health
@@ -1119,6 +1122,17 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorDetails"
           description: An unexpected server error occurred.
+        "502":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/upstream-error
+                status: 502
+                title: Bad Gateway
+                detail: An upstream dependency returned an invalid response.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An upstream dependency returned an invalid response.
       summary: Schedule one evaluation case
       tags:
       - Evaluation Runs
@@ -1306,6 +1320,17 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorDetails"
           description: An unexpected server error occurred.
+        "502":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/upstream-error
+                status: 502
+                title: Bad Gateway
+                detail: An upstream dependency returned an invalid response.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An upstream dependency returned an invalid response.
       summary: Schedule an evaluation run
       tags:
       - Evaluation Runs
@@ -1670,6 +1695,634 @@ paths:
       summary: Cancel an evaluation run
       tags:
       - Evaluation Runs
+  /v1/prompts:
+    get:
+      description: Returns a paginated list of prompts in the local registry.
+      operationId: listPrompts
+      parameters:
+      - description: Number of records to skip.
+        explode: true
+        in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          minimum: 0
+          type: integer
+        style: form
+      - description: Maximum records to return.
+        explode: true
+        in: query
+        name: limit
+        required: false
+        schema:
+          default: 20
+          maximum: 100
+          minimum: 1
+          type: integer
+        style: form
+      - description: Direction applied to the selected sort field.
+        explode: true
+        in: query
+        name: order
+        required: false
+        schema:
+          $ref: "#/components/schemas/SortOrder"
+        style: form
+      - description: Field used to sort prompts.
+        explode: true
+        in: query
+        name: sortBy
+        required: false
+        schema:
+          $ref: "#/components/schemas/PromptSortBy"
+        style: form
+      - description: Case-insensitive substring filter applied to prompt names.
+        explode: true
+        in: query
+        name: name
+        required: false
+        schema:
+          example: support
+          maxLength: 255
+          minLength: 1
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromptListResponse"
+          description: Prompts
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/bad-request
+                status: 400
+                title: Bad Request
+                detail: The request is invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is invalid.
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: List prompts
+      tags:
+      - Prompts
+    post:
+      description: Creates a prompt with a unique name and its immutable version 1.
+      operationId: createPrompt
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePromptRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prompt"
+          description: Prompt created
+          headers:
+            Location:
+              explode: false
+              required: true
+              schema:
+                format: uri-reference
+                type: string
+              style: simple
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/bad-request
+                status: 400
+                title: Bad Request
+                detail: The request is invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is invalid.
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "409":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/conflict
+                status: 409
+                title: Conflict
+                detail: The resource state conflicts with this operation.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The operation conflicts with the current state of the resource.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: Create a prompt
+      tags:
+      - Prompts
+  /v1/prompts/{promptId}:
+    get:
+      description: Returns the metadata and latest version number of a prompt.
+      operationId: getPrompt
+      parameters:
+      - description: UUID of the prompt.
+        explode: false
+        in: path
+        name: promptId
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prompt"
+          description: Prompt
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: Get a prompt
+      tags:
+      - Prompts
+    patch:
+      description: Updates the name or description of a prompt. Versions are never
+        modified.
+      operationId: updatePrompt
+      parameters:
+      - description: UUID of the prompt.
+        explode: false
+        in: path
+        name: promptId
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePromptRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prompt"
+          description: Prompt updated
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/bad-request
+                status: 400
+                title: Bad Request
+                detail: The request is invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is invalid.
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "409":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/conflict
+                status: 409
+                title: Conflict
+                detail: The resource state conflicts with this operation.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The operation conflicts with the current state of the resource.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: Update a prompt
+      tags:
+      - Prompts
+  /v1/prompts/{promptId}/versions:
+    get:
+      description: Returns a paginated list of the versions of a prompt sorted by
+        version number.
+      operationId: listPromptVersions
+      parameters:
+      - description: UUID of the prompt.
+        explode: false
+        in: path
+        name: promptId
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+        style: simple
+      - description: Number of records to skip.
+        explode: true
+        in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          minimum: 0
+          type: integer
+        style: form
+      - description: Maximum records to return.
+        explode: true
+        in: query
+        name: limit
+        required: false
+        schema:
+          default: 20
+          maximum: 100
+          minimum: 1
+          type: integer
+        style: form
+      - description: Direction applied to the selected sort field.
+        explode: true
+        in: query
+        name: order
+        required: false
+        schema:
+          $ref: "#/components/schemas/SortOrder"
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromptVersionListResponse"
+          description: Prompt versions
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/bad-request
+                status: 400
+                title: Bad Request
+                detail: The request is invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is invalid.
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: List prompt versions
+      tags:
+      - Prompts
+    post:
+      description: Appends an immutable version with the next version number to a
+        prompt.
+      operationId: createPromptVersion
+      parameters:
+      - description: UUID of the prompt.
+        explode: false
+        in: path
+        name: promptId
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePromptVersionRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromptVersion"
+          description: Prompt version created
+          headers:
+            Location:
+              explode: false
+              required: true
+              schema:
+                format: uri-reference
+                type: string
+              style: simple
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/bad-request
+                status: 400
+                title: Bad Request
+                detail: The request is invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is invalid.
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: Create a prompt version
+      tags:
+      - Prompts
+  /v1/prompts/{promptId}/versions/{version}:
+    get:
+      description: Returns the immutable content of one prompt version.
+      operationId: getPromptVersion
+      parameters:
+      - description: UUID of the prompt.
+        explode: false
+        in: path
+        name: promptId
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+        style: simple
+      - description: Version number of the prompt.
+        explode: false
+        in: path
+        name: version
+        required: true
+        schema:
+          example: 2
+          minimum: 1
+          type: integer
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromptVersion"
+          description: Prompt version
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: Get a prompt version
+      tags:
+      - Prompts
   /v1/catalog/metrics:
     get:
       description: "Returns each supported metric with its family, case kinds, required\
@@ -1951,6 +2604,189 @@ paths:
       summary: List target profile models
       tags:
       - Catalog
+  /v1/catalog/target-profiles/{targetKind}/{profileName}/prompts:
+    get:
+      description: Reads the prompts visible to one target profile live from its provider
+        registry. Only LITELLM profiles with a gateway expose prompts; other profiles
+        return status UNKNOWN.
+      operationId: listTargetProfilePrompts
+      parameters:
+      - description: Kind of target profile.
+        explode: false
+        in: path
+        name: targetKind
+        required: true
+        schema:
+          $ref: "#/components/schemas/TargetKind"
+        style: simple
+      - description: Name of a provider profile configured in the service environment.
+        explode: false
+        in: path
+        name: profileName
+        required: true
+        schema:
+          maxLength: 100
+          minLength: 1
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfilePrompts"
+          description: Target profile prompts
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: List target profile prompts
+      tags:
+      - Catalog
+  /v1/catalog/target-profiles/{targetKind}/{profileName}/prompts/{promptId}:
+    get:
+      description: "Reads one prompt live from the registry of a LITELLM target profile.\
+        \ Returns 404 when the profile or the prompt does not exist, 422 when the\
+        \ profile cannot expose prompts and 502 when the provider fails."
+      operationId: getTargetProfilePrompt
+      parameters:
+      - description: Kind of target profile.
+        explode: false
+        in: path
+        name: targetKind
+        required: true
+        schema:
+          $ref: "#/components/schemas/TargetKind"
+        style: simple
+      - description: Name of a provider profile configured in the service environment.
+        explode: false
+        in: path
+        name: profileName
+        required: true
+        schema:
+          maxLength: 100
+          minLength: 1
+          type: string
+        style: simple
+      - description: "Identifier of a prompt in the provider of the target profile.\
+          \ A version suffix such as `.v2` selects that version. It must start with\
+          \ a letter or digit followed by letters, digits, `_`, `.`, `:` or `-`; other\
+          \ values are rejected with 422."
+        explode: false
+        in: path
+        name: promptId
+        required: true
+        schema:
+          example: support-agent
+          maxLength: 255
+          minLength: 1
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RemotePrompt"
+          description: Target profile prompt
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+        "502":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/upstream-error
+                status: 502
+                title: Bad Gateway
+                detail: An upstream dependency returned an invalid response.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An upstream dependency returned an invalid response.
+      summary: Get a target profile prompt
+      tags:
+      - Catalog
   /health/live:
     get:
       description: Reports that the process is running. It does not check dependencies.
@@ -2179,6 +3015,47 @@ components:
       schema:
         $ref: "#/components/schemas/UUID"
       style: simple
+    PromptSortBy:
+      description: Field used to sort prompts.
+      explode: true
+      in: query
+      name: sortBy
+      required: false
+      schema:
+        $ref: "#/components/schemas/PromptSortBy"
+      style: form
+    PromptName:
+      description: Case-insensitive substring filter applied to prompt names.
+      explode: true
+      in: query
+      name: name
+      required: false
+      schema:
+        example: support
+        maxLength: 255
+        minLength: 1
+        type: string
+      style: form
+    PromptId:
+      description: UUID of the prompt.
+      explode: false
+      in: path
+      name: promptId
+      required: true
+      schema:
+        $ref: "#/components/schemas/UUID"
+      style: simple
+    PromptVersionNumber:
+      description: Version number of the prompt.
+      explode: false
+      in: path
+      name: version
+      required: true
+      schema:
+        example: 2
+        minimum: 1
+        type: integer
+      style: simple
     ProfileName:
       description: Name of a provider profile configured in the service environment.
       explode: false
@@ -2207,6 +3084,21 @@ components:
       required: true
       schema:
         $ref: "#/components/schemas/TargetKind"
+      style: simple
+    RemotePromptId:
+      description: "Identifier of a prompt in the provider of the target profile.\
+        \ A version suffix such as `.v2` selects that version. It must start with\
+        \ a letter or digit followed by letters, digits, `_`, `.`, `:` or `-`; other\
+        \ values are rejected with 422."
+      explode: false
+      in: path
+      name: promptId
+      required: true
+      schema:
+        example: support-agent
+        maxLength: 255
+        minLength: 1
+        type: string
       style: simple
   responses:
     BadRequest400:
@@ -2264,6 +3156,17 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorDetails"
       description: The requested resource was not found.
+    BadGateway502:
+      content:
+        application/problem+json:
+          example:
+            type: /problems/upstream-error
+            status: 502
+            title: Bad Gateway
+            detail: An upstream dependency returned an invalid response.
+          schema:
+            $ref: "#/components/schemas/ErrorDetails"
+      description: An upstream dependency returned an invalid response.
     Conflict409:
       content:
         application/problem+json:
@@ -2447,6 +3350,49 @@ components:
       - name
       title: SimulatedTool
       type: object
+    PromptSource:
+      description: Registry that holds a prompt. LOCAL prompts live in Evalscore;
+        LITELLM prompts are read from the gateway of the LITELLM target profile.
+      enum:
+      - LOCAL
+      - LITELLM
+      example: LOCAL
+      title: PromptSource
+      type: string
+    PromptRef:
+      additionalProperties: false
+      description: "Prompt applied by a LITELLM target. Without version, the latest\
+        \ version is resolved and pinned in the run promptSnapshot when the run is\
+        \ scheduled. LOCAL prompts are rendered by Evalscore with the case variables\
+        \ and their messages are sent before the case messages; every template variable\
+        \ must exist in the variables of each scheduled case. LITELLM prompts are\
+        \ applied by the gateway with the pinned version and the case variables."
+      example:
+        source: LOCAL
+        promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        version: 2
+      properties:
+        source:
+          $ref: "#/components/schemas/PromptSource"
+        promptId:
+          description: "UUID of a LOCAL prompt, or identifier of a LITELLM prompt\
+            \ without version suffix."
+          example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+          maxLength: 255
+          minLength: 1
+          pattern: "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          title: promptId
+          type: string
+        version:
+          example: 2
+          minimum: 1
+          title: version
+          type: integer
+      required:
+      - promptId
+      - source
+      title: PromptRef
+      type: object
     LiteLLMTarget:
       additionalProperties: false
       example:
@@ -2590,6 +3536,10 @@ components:
             output: "{\"status\": \"SHIPPED\"}"
           defaultOutput: "{\"error\": \"order not found\"}"
         maxAgentTurns: 2
+        prompt:
+          source: LOCAL
+          promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+          version: 2
       properties:
         kind:
           enum:
@@ -2627,6 +3577,8 @@ components:
           minimum: 1
           title: maxAgentTurns
           type: integer
+        prompt:
+          $ref: "#/components/schemas/PromptRef"
       required:
       - kind
       - model
@@ -2992,6 +3944,10 @@ components:
               output: "{\"status\": \"SHIPPED\"}"
             defaultOutput: "{\"error\": \"order not found\"}"
           maxAgentTurns: 2
+          prompt:
+            source: LOCAL
+            promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+            version: 2
         scorecard:
           judge:
             profile: evaluation-judge
@@ -3228,6 +4184,10 @@ components:
                 output: "{\"status\": \"SHIPPED\"}"
               defaultOutput: "{\"error\": \"order not found\"}"
             maxAgentTurns: 2
+            prompt:
+              source: LOCAL
+              promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              version: 2
           scorecard:
             judge:
               profile: evaluation-judge
@@ -3386,6 +4346,10 @@ components:
                 output: "{\"status\": \"SHIPPED\"}"
               defaultOutput: "{\"error\": \"order not found\"}"
             maxAgentTurns: 2
+            prompt:
+              source: LOCAL
+              promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              version: 2
           scorecard:
             judge:
               profile: evaluation-judge
@@ -3544,6 +4508,10 @@ components:
                 output: "{\"status\": \"SHIPPED\"}"
               defaultOutput: "{\"error\": \"order not found\"}"
             maxAgentTurns: 2
+            prompt:
+              source: LOCAL
+              promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              version: 2
           scorecard:
             judge:
               profile: evaluation-judge
@@ -3702,6 +4670,10 @@ components:
                 output: "{\"status\": \"SHIPPED\"}"
               defaultOutput: "{\"error\": \"order not found\"}"
             maxAgentTurns: 2
+            prompt:
+              source: LOCAL
+              promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              version: 2
           scorecard:
             judge:
               profile: evaluation-judge
@@ -3860,6 +4832,10 @@ components:
                 output: "{\"status\": \"SHIPPED\"}"
               defaultOutput: "{\"error\": \"order not found\"}"
             maxAgentTurns: 2
+            prompt:
+              source: LOCAL
+              promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              version: 2
           scorecard:
             judge:
               profile: evaluation-judge
@@ -4084,6 +5060,10 @@ components:
               output: "{\"status\": \"SHIPPED\"}"
             defaultOutput: "{\"error\": \"order not found\"}"
           maxAgentTurns: 2
+          prompt:
+            source: LOCAL
+            promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+            version: 2
         scorecard:
           judge:
             profile: evaluation-judge
@@ -4275,6 +5255,10 @@ components:
               output: "{\"status\": \"SHIPPED\"}"
             defaultOutput: "{\"error\": \"order not found\"}"
           maxAgentTurns: 2
+          prompt:
+            source: LOCAL
+            promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+            version: 2
         scorecard:
           judge:
             profile: evaluation-judge
@@ -5273,6 +6257,133 @@ components:
       example: COMPLETED
       title: EvaluationRunStatus
       type: string
+    PromptMessage:
+      additionalProperties: false
+      description: "One message of a prompt template. `{{variable}}` placeholders\
+        \ are replaced with the case variable of the same name; values that are not\
+        \ strings are rendered as JSON."
+      properties:
+        role:
+          enum:
+          - system
+          - user
+          - assistant
+          example: system
+          title: role
+          type: string
+        content:
+          example: "You are a support agent helping {{customerName}}."
+          maxLength: 50000
+          minLength: 1
+          title: content
+          type: string
+      required:
+      - content
+      - role
+      title: PromptMessage
+      type: object
+    PromptMessages:
+      description: Ordered template messages of a prompt version.
+      example:
+      - role: system
+        content: "You are a support agent helping {{customerName}}."
+      items:
+        $ref: "#/components/schemas/PromptMessage"
+      maxItems: 50
+      minItems: 1
+      title: PromptMessages
+      type: array
+    PromptTemplateVariable:
+      description: "Name of a `{{variable}}` placeholder used by a prompt template."
+      example: customerName
+      maxLength: 100
+      minLength: 1
+      pattern: "^[A-Za-z_][A-Za-z0-9_]*$"
+      title: PromptTemplateVariable
+      type: string
+    PromptSnapshot:
+      additionalProperties: false
+      description: Prompt version resolved when the run was scheduled. messages is
+        present for LOCAL prompts; template holds the raw LITELLM template when the
+        gateway exposes it.
+      example:
+        source: LOCAL
+        promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        name: support-agent
+        version: 2
+        messages:
+        - role: system
+          content: "You are a support agent helping {{customerName}}."
+        template: "System: You are a support agent helping {{customerName}}."
+        variables:
+        - customerName
+        contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+        resolvedAt: 2026-05-02T10:00:00Z
+      properties:
+        source:
+          $ref: "#/components/schemas/PromptSource"
+        promptId:
+          example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+          maxLength: 255
+          minLength: 1
+          title: promptId
+          type: string
+        name:
+          example: support-agent
+          maxLength: 255
+          nullable: true
+          title: name
+          type: string
+        version:
+          example: 2
+          minimum: 1
+          title: version
+          type: integer
+        messages:
+          description: Ordered template messages of a prompt version.
+          example:
+          - role: system
+            content: "You are a support agent helping {{customerName}}."
+          items:
+            $ref: "#/components/schemas/PromptMessage"
+          maxItems: 50
+          minItems: 1
+          title: PromptMessages
+          type: array
+        template:
+          example: "System: You are a support agent helping {{customerName}}."
+          maxLength: 200000
+          nullable: true
+          title: template
+          type: string
+        variables:
+          example:
+          - customerName
+          items:
+            $ref: "#/components/schemas/PromptTemplateVariable"
+          maxItems: 100
+          title: variables
+          type: array
+        contentSha256:
+          description: SHA-256 of the resolved content; null when the content is not
+            exposed.
+          example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+          nullable: true
+          pattern: "^[a-f0-9]{64}$"
+          title: contentSha256
+          type: string
+        resolvedAt:
+          example: 2026-05-02T10:00:00Z
+          format: date-time
+          title: resolvedAt
+          type: string
+      required:
+      - promptId
+      - resolvedAt
+      - source
+      - version
+      title: PromptSnapshot
+      type: object
     EvaluationRunSummary:
       additionalProperties: false
       description: Outcome counts of the result attempts persisted for a run.
@@ -6122,6 +7233,10 @@ components:
                 output: "{\"status\": \"SHIPPED\"}"
               defaultOutput: "{\"error\": \"order not found\"}"
             maxAgentTurns: 2
+            prompt:
+              source: LOCAL
+              promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              version: 2
           scorecard:
             judge:
               profile: evaluation-judge
@@ -6136,6 +7251,19 @@ components:
           concurrency: 3
           createdAt: 2000-01-23T04:56:07.000+00:00
           updatedAt: 2000-01-23T04:56:07.000+00:00
+        promptSnapshot:
+          source: LOCAL
+          promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+          name: support-agent
+          version: 2
+          messages:
+          - role: system
+            content: "You are a support agent helping {{customerName}}."
+          template: "System: You are a support agent helping {{customerName}}."
+          variables:
+          - customerName
+          contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+          resolvedAt: 2026-05-02T10:00:00Z
         createdAt: 2000-01-23T04:56:07.000+00:00
         startedAt: 2000-01-23T04:56:07.000+00:00
         finishedAt: 2000-01-23T04:56:07.000+00:00
@@ -6277,6 +7405,8 @@ components:
           $ref: "#/components/schemas/EvaluationRunStatus"
         snapshot:
           $ref: "#/components/schemas/Evaluation"
+        promptSnapshot:
+          $ref: "#/components/schemas/PromptSnapshot"
         createdAt:
           format: date-time
           title: createdAt
@@ -6461,6 +7591,10 @@ components:
                   output: "{\"status\": \"SHIPPED\"}"
                 defaultOutput: "{\"error\": \"order not found\"}"
               maxAgentTurns: 2
+              prompt:
+                source: LOCAL
+                promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+                version: 2
             scorecard:
               judge:
                 profile: evaluation-judge
@@ -6475,6 +7609,19 @@ components:
             concurrency: 3
             createdAt: 2000-01-23T04:56:07.000+00:00
             updatedAt: 2000-01-23T04:56:07.000+00:00
+          promptSnapshot:
+            source: LOCAL
+            promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+            name: support-agent
+            version: 2
+            messages:
+            - role: system
+              content: "You are a support agent helping {{customerName}}."
+            template: "System: You are a support agent helping {{customerName}}."
+            variables:
+            - customerName
+            contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+            resolvedAt: 2026-05-02T10:00:00Z
           createdAt: 2000-01-23T04:56:07.000+00:00
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
@@ -6751,6 +7898,10 @@ components:
                   output: "{\"status\": \"SHIPPED\"}"
                 defaultOutput: "{\"error\": \"order not found\"}"
               maxAgentTurns: 2
+              prompt:
+                source: LOCAL
+                promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+                version: 2
             scorecard:
               judge:
                 profile: evaluation-judge
@@ -6765,6 +7916,19 @@ components:
             concurrency: 3
             createdAt: 2000-01-23T04:56:07.000+00:00
             updatedAt: 2000-01-23T04:56:07.000+00:00
+          promptSnapshot:
+            source: LOCAL
+            promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+            name: support-agent
+            version: 2
+            messages:
+            - role: system
+              content: "You are a support agent helping {{customerName}}."
+            template: "System: You are a support agent helping {{customerName}}."
+            variables:
+            - customerName
+            contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+            resolvedAt: 2026-05-02T10:00:00Z
           createdAt: 2000-01-23T04:56:07.000+00:00
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
@@ -7041,6 +8205,10 @@ components:
                   output: "{\"status\": \"SHIPPED\"}"
                 defaultOutput: "{\"error\": \"order not found\"}"
               maxAgentTurns: 2
+              prompt:
+                source: LOCAL
+                promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+                version: 2
             scorecard:
               judge:
                 profile: evaluation-judge
@@ -7055,6 +8223,19 @@ components:
             concurrency: 3
             createdAt: 2000-01-23T04:56:07.000+00:00
             updatedAt: 2000-01-23T04:56:07.000+00:00
+          promptSnapshot:
+            source: LOCAL
+            promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+            name: support-agent
+            version: 2
+            messages:
+            - role: system
+              content: "You are a support agent helping {{customerName}}."
+            template: "System: You are a support agent helping {{customerName}}."
+            variables:
+            - customerName
+            contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+            resolvedAt: 2026-05-02T10:00:00Z
           createdAt: 2000-01-23T04:56:07.000+00:00
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
@@ -7331,6 +8512,10 @@ components:
                   output: "{\"status\": \"SHIPPED\"}"
                 defaultOutput: "{\"error\": \"order not found\"}"
               maxAgentTurns: 2
+              prompt:
+                source: LOCAL
+                promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+                version: 2
             scorecard:
               judge:
                 profile: evaluation-judge
@@ -7345,6 +8530,19 @@ components:
             concurrency: 3
             createdAt: 2000-01-23T04:56:07.000+00:00
             updatedAt: 2000-01-23T04:56:07.000+00:00
+          promptSnapshot:
+            source: LOCAL
+            promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+            name: support-agent
+            version: 2
+            messages:
+            - role: system
+              content: "You are a support agent helping {{customerName}}."
+            template: "System: You are a support agent helping {{customerName}}."
+            variables:
+            - customerName
+            contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+            resolvedAt: 2026-05-02T10:00:00Z
           createdAt: 2000-01-23T04:56:07.000+00:00
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
@@ -7621,6 +8819,10 @@ components:
                   output: "{\"status\": \"SHIPPED\"}"
                 defaultOutput: "{\"error\": \"order not found\"}"
               maxAgentTurns: 2
+              prompt:
+                source: LOCAL
+                promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+                version: 2
             scorecard:
               judge:
                 profile: evaluation-judge
@@ -7635,6 +8837,19 @@ components:
             concurrency: 3
             createdAt: 2000-01-23T04:56:07.000+00:00
             updatedAt: 2000-01-23T04:56:07.000+00:00
+          promptSnapshot:
+            source: LOCAL
+            promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+            name: support-agent
+            version: 2
+            messages:
+            - role: system
+              content: "You are a support agent helping {{customerName}}."
+            template: "System: You are a support agent helping {{customerName}}."
+            variables:
+            - customerName
+            contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+            resolvedAt: 2026-05-02T10:00:00Z
           createdAt: 2000-01-23T04:56:07.000+00:00
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
@@ -8182,6 +9397,396 @@ components:
       - resultId
       title: EvaluationResultTrace
       type: object
+    PromptSortBy:
+      default: UPDATED_AT
+      description: Field used to sort prompts.
+      enum:
+      - NAME
+      - CREATED_AT
+      - UPDATED_AT
+      example: UPDATED_AT
+      title: PromptSortBy
+      type: string
+    Prompt:
+      additionalProperties: false
+      description: A named prompt whose content is kept as immutable versions.
+      example:
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        name: support-agent
+        description: System prompt of the customer support agent.
+        latestVersion: 3
+        createdAt: 2026-05-01T10:00:00Z
+        updatedAt: 2026-05-02T10:00:00Z
+      properties:
+        id:
+          format: uuid
+          title: id
+          type: string
+        name:
+          description: Unique prompt name.
+          example: support-agent
+          maxLength: 255
+          minLength: 1
+          title: name
+          type: string
+        description:
+          example: System prompt of the customer support agent.
+          maxLength: 5000
+          nullable: true
+          title: description
+          type: string
+        latestVersion:
+          description: Highest version number of the prompt.
+          example: 3
+          minimum: 1
+          title: latestVersion
+          type: integer
+        createdAt:
+          example: 2026-05-01T10:00:00Z
+          format: date-time
+          title: createdAt
+          type: string
+        updatedAt:
+          example: 2026-05-02T10:00:00Z
+          format: date-time
+          title: updatedAt
+          type: string
+      required:
+      - createdAt
+      - id
+      - latestVersion
+      - name
+      - updatedAt
+      title: Prompt
+      type: object
+    PromptListResponse:
+      additionalProperties: false
+      example:
+        data:
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          name: support-agent
+          description: System prompt of the customer support agent.
+          latestVersion: 3
+          createdAt: 2026-05-01T10:00:00Z
+          updatedAt: 2026-05-02T10:00:00Z
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          name: support-agent
+          description: System prompt of the customer support agent.
+          latestVersion: 3
+          createdAt: 2026-05-01T10:00:00Z
+          updatedAt: 2026-05-02T10:00:00Z
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          name: support-agent
+          description: System prompt of the customer support agent.
+          latestVersion: 3
+          createdAt: 2026-05-01T10:00:00Z
+          updatedAt: 2026-05-02T10:00:00Z
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          name: support-agent
+          description: System prompt of the customer support agent.
+          latestVersion: 3
+          createdAt: 2026-05-01T10:00:00Z
+          updatedAt: 2026-05-02T10:00:00Z
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          name: support-agent
+          description: System prompt of the customer support agent.
+          latestVersion: 3
+          createdAt: 2026-05-01T10:00:00Z
+          updatedAt: 2026-05-02T10:00:00Z
+        pagination:
+          offset: 0
+          limit: 56
+          total: 0
+      properties:
+        data:
+          items:
+            $ref: "#/components/schemas/Prompt"
+          maxItems: 100
+          title: data
+          type: array
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      required:
+      - data
+      - pagination
+      title: PromptListResponse
+      type: object
+    PromptVersionOrigin:
+      default: MANUAL
+      description: How a prompt version was produced.
+      enum:
+      - MANUAL
+      - OPTIMIZER
+      - IMPORTED
+      example: MANUAL
+      title: PromptVersionOrigin
+      type: string
+    CreatePromptRequest:
+      additionalProperties: false
+      description: Creates a prompt together with its version 1.
+      example:
+        name: support-agent
+        description: System prompt of the customer support agent.
+        messages:
+        - role: system
+          content: "You are a support agent helping {{customerName}}."
+        origin: MANUAL
+        notes: Initial version.
+      properties:
+        name:
+          example: support-agent
+          maxLength: 255
+          minLength: 1
+          title: name
+          type: string
+        description:
+          example: System prompt of the customer support agent.
+          maxLength: 5000
+          nullable: true
+          title: description
+          type: string
+        messages:
+          description: Ordered template messages of a prompt version.
+          example:
+          - role: system
+            content: "You are a support agent helping {{customerName}}."
+          items:
+            $ref: "#/components/schemas/PromptMessage"
+          maxItems: 50
+          minItems: 1
+          title: PromptMessages
+          type: array
+        origin:
+          $ref: "#/components/schemas/PromptVersionOrigin"
+        notes:
+          example: Initial version.
+          maxLength: 5000
+          nullable: true
+          title: notes
+          type: string
+      required:
+      - messages
+      - name
+      title: CreatePromptRequest
+      type: object
+    UpdatePromptRequest:
+      additionalProperties: false
+      description: Updates prompt metadata. Content changes require a new version.
+      example:
+        name: support-agent
+        description: System prompt of the customer support agent.
+      properties:
+        name:
+          example: support-agent
+          maxLength: 255
+          minLength: 1
+          title: name
+          type: string
+        description:
+          example: System prompt of the customer support agent.
+          maxLength: 5000
+          nullable: true
+          title: description
+          type: string
+      title: UpdatePromptRequest
+      type: object
+    PromptVersion:
+      additionalProperties: false
+      description: Immutable content of one prompt version.
+      example:
+        promptId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        version: 3
+        messages:
+        - role: system
+          content: "You are a support agent helping {{customerName}}."
+        variables:
+        - customerName
+        origin: MANUAL
+        notes: Shorter instructions.
+        author: user-123
+        contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+        createdAt: 2026-05-02T10:00:00Z
+      properties:
+        promptId:
+          format: uuid
+          title: id
+          type: string
+        version:
+          example: 3
+          minimum: 1
+          title: version
+          type: integer
+        messages:
+          description: Ordered template messages of a prompt version.
+          example:
+          - role: system
+            content: "You are a support agent helping {{customerName}}."
+          items:
+            $ref: "#/components/schemas/PromptMessage"
+          maxItems: 50
+          minItems: 1
+          title: PromptMessages
+          type: array
+        variables:
+          description: Distinct template variables in order of first appearance.
+          example:
+          - customerName
+          items:
+            $ref: "#/components/schemas/PromptTemplateVariable"
+          maxItems: 100
+          title: variables
+          type: array
+        origin:
+          $ref: "#/components/schemas/PromptVersionOrigin"
+        notes:
+          example: Shorter instructions.
+          maxLength: 5000
+          nullable: true
+          title: notes
+          type: string
+        author:
+          description: Subject of the access token that created the version.
+          example: user-123
+          maxLength: 255
+          nullable: true
+          title: author
+          type: string
+        contentSha256:
+          description: SHA-256 of the canonical JSON of the template messages.
+          example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+          pattern: "^[a-f0-9]{64}$"
+          title: contentSha256
+          type: string
+        createdAt:
+          example: 2026-05-02T10:00:00Z
+          format: date-time
+          title: createdAt
+          type: string
+      required:
+      - contentSha256
+      - createdAt
+      - messages
+      - origin
+      - promptId
+      - variables
+      - version
+      title: PromptVersion
+      type: object
+    PromptVersionListResponse:
+      additionalProperties: false
+      example:
+        data:
+        - promptId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          version: 3
+          messages:
+          - role: system
+            content: "You are a support agent helping {{customerName}}."
+          variables:
+          - customerName
+          origin: MANUAL
+          notes: Shorter instructions.
+          author: user-123
+          contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+          createdAt: 2026-05-02T10:00:00Z
+        - promptId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          version: 3
+          messages:
+          - role: system
+            content: "You are a support agent helping {{customerName}}."
+          variables:
+          - customerName
+          origin: MANUAL
+          notes: Shorter instructions.
+          author: user-123
+          contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+          createdAt: 2026-05-02T10:00:00Z
+        - promptId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          version: 3
+          messages:
+          - role: system
+            content: "You are a support agent helping {{customerName}}."
+          variables:
+          - customerName
+          origin: MANUAL
+          notes: Shorter instructions.
+          author: user-123
+          contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+          createdAt: 2026-05-02T10:00:00Z
+        - promptId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          version: 3
+          messages:
+          - role: system
+            content: "You are a support agent helping {{customerName}}."
+          variables:
+          - customerName
+          origin: MANUAL
+          notes: Shorter instructions.
+          author: user-123
+          contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+          createdAt: 2026-05-02T10:00:00Z
+        - promptId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          version: 3
+          messages:
+          - role: system
+            content: "You are a support agent helping {{customerName}}."
+          variables:
+          - customerName
+          origin: MANUAL
+          notes: Shorter instructions.
+          author: user-123
+          contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+          createdAt: 2026-05-02T10:00:00Z
+        pagination:
+          offset: 0
+          limit: 56
+          total: 0
+      properties:
+        data:
+          items:
+            $ref: "#/components/schemas/PromptVersion"
+          maxItems: 100
+          title: data
+          type: array
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      required:
+      - data
+      - pagination
+      title: PromptVersionListResponse
+      type: object
+    CreatePromptVersionRequest:
+      additionalProperties: false
+      description: Appends a new immutable version to a prompt.
+      example:
+        messages:
+        - role: system
+          content: "You are a support agent helping {{customerName}}."
+        origin: MANUAL
+        notes: Shorter instructions.
+      properties:
+        messages:
+          description: Ordered template messages of a prompt version.
+          example:
+          - role: system
+            content: "You are a support agent helping {{customerName}}."
+          items:
+            $ref: "#/components/schemas/PromptMessage"
+          maxItems: 50
+          minItems: 1
+          title: PromptMessages
+          type: array
+        origin:
+          $ref: "#/components/schemas/PromptVersionOrigin"
+        notes:
+          example: Shorter instructions.
+          maxLength: 5000
+          nullable: true
+          title: notes
+          type: string
+      required:
+      - messages
+      title: CreatePromptVersionRequest
+      type: object
     MetricFamily:
       description: Group of quality questions a metric answers.
       enum:
@@ -8603,6 +10208,182 @@ components:
       required:
       - data
       title: TargetProfileCatalog
+      type: object
+    RemotePromptIdentifier:
+      description: Identifier of a prompt in a remote prompt registry.
+      example: support-agent
+      maxLength: 255
+      minLength: 1
+      pattern: "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+      title: RemotePromptIdentifier
+      type: string
+    RemotePromptDescriptor:
+      additionalProperties: false
+      description: A prompt visible to a target profile in its provider registry.
+      example:
+        id: support-agent
+        version: 2
+        promptType: db
+        environment: production
+        updatedAt: 2026-05-02T10:00:00Z
+      properties:
+        id:
+          description: Identifier of a prompt in a remote prompt registry.
+          example: support-agent
+          maxLength: 255
+          minLength: 1
+          pattern: "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          title: RemotePromptIdentifier
+          type: string
+        version:
+          example: 2
+          minimum: 1
+          nullable: true
+          title: version
+          type: integer
+        promptType:
+          example: db
+          maxLength: 100
+          nullable: true
+          title: promptType
+          type: string
+        environment:
+          example: production
+          maxLength: 100
+          nullable: true
+          title: environment
+          type: string
+        updatedAt:
+          example: 2026-05-02T10:00:00Z
+          format: date-time
+          nullable: true
+          title: updatedAt
+          type: string
+      required:
+      - id
+      title: RemotePromptDescriptor
+      type: object
+    ProfilePrompts:
+      additionalProperties: false
+      description: "Prompts visible to one target profile, read live from its provider.\
+        \ Only LITELLM profiles with a gateway expose prompts; other profiles return\
+        \ status UNKNOWN."
+      example:
+        profile: gateway
+        status: AVAILABLE
+        detail: The gateway rejected the request.
+        prompts:
+        - id: support-agent
+          version: 2
+          promptType: db
+          environment: production
+          updatedAt: 2026-05-02T10:00:00Z
+        - id: support-agent
+          version: 2
+          promptType: db
+          environment: production
+          updatedAt: 2026-05-02T10:00:00Z
+        - id: support-agent
+          version: 2
+          promptType: db
+          environment: production
+          updatedAt: 2026-05-02T10:00:00Z
+        - id: support-agent
+          version: 2
+          promptType: db
+          environment: production
+          updatedAt: 2026-05-02T10:00:00Z
+        - id: support-agent
+          version: 2
+          promptType: db
+          environment: production
+          updatedAt: 2026-05-02T10:00:00Z
+      properties:
+        profile:
+          example: gateway
+          maxLength: 100
+          minLength: 1
+          title: profile
+          type: string
+        status:
+          $ref: "#/components/schemas/ModelAvailabilityStatus"
+        detail:
+          description: Safe explanation when the registry is unavailable or unknown.
+          example: The gateway rejected the request.
+          maxLength: 1000
+          nullable: true
+          title: detail
+          type: string
+        prompts:
+          items:
+            $ref: "#/components/schemas/RemotePromptDescriptor"
+          maxItems: 1000
+          title: prompts
+          type: array
+      required:
+      - profile
+      - prompts
+      - status
+      title: ProfilePrompts
+      type: object
+    RemotePrompt:
+      additionalProperties: false
+      description: One prompt read live from the provider of a target profile. template
+        is null when the provider does not expose the raw template.
+      example:
+        profile: gateway
+        id: support-agent
+        version: 2
+        promptType: dotprompt
+        template: "System: You are a support agent helping {{customerName}}."
+        environments:
+        - production
+      properties:
+        profile:
+          example: gateway
+          maxLength: 100
+          minLength: 1
+          title: profile
+          type: string
+        id:
+          description: Identifier of a prompt in a remote prompt registry.
+          example: support-agent
+          maxLength: 255
+          minLength: 1
+          pattern: "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+          title: RemotePromptIdentifier
+          type: string
+        version:
+          example: 2
+          minimum: 1
+          title: version
+          type: integer
+        promptType:
+          example: dotprompt
+          maxLength: 100
+          nullable: true
+          title: promptType
+          type: string
+        template:
+          example: "System: You are a support agent helping {{customerName}}."
+          maxLength: 200000
+          nullable: true
+          title: template
+          type: string
+        environments:
+          example:
+          - production
+          items:
+            maxLength: 100
+            type: string
+          maxItems: 20
+          title: environments
+          type: array
+      required:
+      - id
+      - profile
+      - version
+      title: RemotePrompt
       type: object
     HealthStatus:
       enum:

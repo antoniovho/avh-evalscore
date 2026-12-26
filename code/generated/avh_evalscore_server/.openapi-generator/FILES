@@ -11,6 +11,8 @@ avh_evalscore_server/apis/evaluations_api.py
 avh_evalscore_server/apis/evaluations_api_base.py
 avh_evalscore_server/apis/health_api.py
 avh_evalscore_server/apis/health_api_base.py
+avh_evalscore_server/apis/prompts_api.py
+avh_evalscore_server/apis/prompts_api_base.py
 avh_evalscore_server/impl/__init__.py
 avh_evalscore_server/main.py
 avh_evalscore_server/models/__init__.py
@@ -18,6 +20,8 @@ avh_evalscore_server/models/aillm_runtime_target.py
 avh_evalscore_server/models/create_evaluation_case_request.py
 avh_evalscore_server/models/create_evaluation_request.py
 avh_evalscore_server/models/create_multi_turn_evaluation_case_request.py
+avh_evalscore_server/models/create_prompt_request.py
+avh_evalscore_server/models/create_prompt_version_request.py
 avh_evalscore_server/models/create_single_turn_evaluation_case_request.py
 avh_evalscore_server/models/create_trajectory_evaluation_case_request.py
 avh_evalscore_server/models/decision_audit_entry.py
@@ -75,6 +79,19 @@ avh_evalscore_server/models/model_parameters.py
 avh_evalscore_server/models/multi_turn_evaluation_case.py
 avh_evalscore_server/models/pagination.py
 avh_evalscore_server/models/profile_models.py
+avh_evalscore_server/models/profile_prompts.py
+avh_evalscore_server/models/prompt.py
+avh_evalscore_server/models/prompt_list_response.py
+avh_evalscore_server/models/prompt_message.py
+avh_evalscore_server/models/prompt_ref.py
+avh_evalscore_server/models/prompt_snapshot.py
+avh_evalscore_server/models/prompt_sort_by.py
+avh_evalscore_server/models/prompt_source.py
+avh_evalscore_server/models/prompt_version.py
+avh_evalscore_server/models/prompt_version_list_response.py
+avh_evalscore_server/models/prompt_version_origin.py
+avh_evalscore_server/models/remote_prompt.py
+avh_evalscore_server/models/remote_prompt_descriptor.py
 avh_evalscore_server/models/result_usage.py
 avh_evalscore_server/models/scorecard.py
 avh_evalscore_server/models/simulated_tool.py
@@ -95,6 +112,7 @@ avh_evalscore_server/models/trajectory_evaluation_case.py
 avh_evalscore_server/models/trajectory_expectation.py
 avh_evalscore_server/models/trajectory_step_expectation.py
 avh_evalscore_server/models/update_evaluation_request.py
+avh_evalscore_server/models/update_prompt_request.py
 avh_evalscore_server/models/usage_totals.py
 avh_evalscore_server/security_api.py
 docker-compose.yaml

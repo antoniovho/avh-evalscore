@@ -30,6 +30,8 @@ from avh_evalscore_server.models.error_details import ErrorDetails
 from avh_evalscore_server.models.judge_profile_catalog import JudgeProfileCatalog
 from avh_evalscore_server.models.metric_catalog import MetricCatalog
 from avh_evalscore_server.models.profile_models import ProfileModels
+from avh_evalscore_server.models.profile_prompts import ProfilePrompts
+from avh_evalscore_server.models.remote_prompt import RemotePrompt
 from avh_evalscore_server.models.target_kind import TargetKind
 from avh_evalscore_server.models.target_profile_catalog import TargetProfileCatalog
 from avh_evalscore_server.security_api import get_token_bearerAuth
@@ -223,3 +225,92 @@ async def list_target_profile_models(
     if not BaseCatalogApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
     return await BaseCatalogApi.subclasses[0]().list_target_profile_models(targetKind, profileName)
+
+@router.get(
+    "/v1/catalog/target-profiles/{targetKind}/{profileName}/prompts",
+    responses={
+        200: {
+            "description": "Target profile prompts",
+            "model": ProfilePrompts,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
+    },
+    response_model_by_alias=True,
+    status_code=200,
+    tags=["Catalog"],
+    summary="List target profile prompts",
+)
+async def list_target_profile_prompts(
+    targetKind: Annotated[TargetKind, Field(description="Kind of target profile.")] = Path(..., description="Kind of target profile."),
+    profileName: Annotated[Annotated[str, Field(strict=True, min_length=1, max_length=100)], Field(description="Name of a provider profile configured in the service environment.")] = Path(..., description="Name of a provider profile configured in the service environment.", min_length=1, max_length=100),
+    token_bearerAuth: TokenModel = Security(
+        get_token_bearerAuth
+    ),
+) -> ProfilePrompts:
+    """Reads the prompts visible to one target profile live from its provider registry. Only LITELLM profiles with a gateway expose prompts; other profiles return status UNKNOWN."""
+    
+    if not BaseCatalogApi.subclasses:
+        raise HTTPException(status_code=500, detail="Not implemented")
+    return await BaseCatalogApi.subclasses[0]().list_target_profile_prompts(targetKind, profileName)
+
+@router.get(
+    "/v1/catalog/target-profiles/{targetKind}/{profileName}/prompts/{promptId}",
+    responses={
+        200: {
+            "description": "Target profile prompt",
+            "model": RemotePrompt,
+        },
+        401: {
+            "description": "Authentication is required or failed.",
+            "model": ErrorDetails,
+        },
+        404: {
+            "description": "The requested resource was not found.",
+            "model": ErrorDetails,
+        },
+        422: {
+            "description": "The request is syntactically valid but violates a domain rule.",
+            "model": ErrorDetails,
+        },
+        500: {
+            "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
+        502: {
+            "description": "An upstream dependency returned an invalid response.",
+            "model": ErrorDetails,
+        },
+    },
+    response_model_by_alias=True,
+    status_code=200,
+    tags=["Catalog"],
+    summary="Get a target profile prompt",
+)
+async def get_target_profile_prompt(
+    targetKind: Annotated[TargetKind, Field(description="Kind of target profile.")] = Path(..., description="Kind of target profile."),
+    profileName: Annotated[Annotated[str, Field(strict=True, min_length=1, max_length=100)], Field(description="Name of a provider profile configured in the service environment.")] = Path(..., description="Name of a provider profile configured in the service environment.", min_length=1, max_length=100),
+    promptId: Annotated[Annotated[str, Field(strict=True, min_length=1, max_length=255)], Field(description="Identifier of a prompt in the provider of the target profile. A version suffix such as &#x60;.v2&#x60; selects that version. It must start with a letter or digit followed by letters, digits, &#x60;_&#x60;, &#x60;.&#x60;, &#x60;:&#x60; or &#x60;-&#x60;; other values are rejected with 422.")] = Path(..., description="Identifier of a prompt in the provider of the target profile. A version suffix such as &#x60;.v2&#x60; selects that version. It must start with a letter or digit followed by letters, digits, &#x60;_&#x60;, &#x60;.&#x60;, &#x60;:&#x60; or &#x60;-&#x60;; other values are rejected with 422.", min_length=1, max_length=255, examples=["support-agent"]),
+    token_bearerAuth: TokenModel = Security(
+        get_token_bearerAuth
+    ),
+) -> RemotePrompt:
+    """Reads one prompt live from the registry of a LITELLM target profile. Returns 404 when the profile or the prompt does not exist, 422 when the profile cannot expose prompts and 502 when the provider fails."""
+    
+    if not BaseCatalogApi.subclasses:
+        raise HTTPException(status_code=500, detail="Not implemented")
+    return await BaseCatalogApi.subclasses[0]().get_target_profile_prompt(targetKind, profileName, promptId)

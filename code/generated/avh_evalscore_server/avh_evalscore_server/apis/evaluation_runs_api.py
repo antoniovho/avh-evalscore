@@ -115,6 +115,10 @@ async def list_evaluation_case_runs(
             "description": "An unexpected server error occurred.",
             "model": ErrorDetails,
         },
+        502: {
+            "description": "An upstream dependency returned an invalid response.",
+            "model": ErrorDetails,
+        },
     },
     response_model_by_alias=True,
     status_code=202,
@@ -201,6 +205,10 @@ async def list_evaluation_runs(
         },
         500: {
             "description": "An unexpected server error occurred.",
+            "model": ErrorDetails,
+        },
+        502: {
+            "description": "An upstream dependency returned an invalid response.",
             "model": ErrorDetails,
         },
     },
