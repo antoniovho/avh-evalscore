@@ -26,6 +26,12 @@ def _results(*scores: float) -> list:
 
 
 class TestBuildLeaderboard:
+    @pytest.mark.parametrize("expected", [{}, {CASE_A: ()}])
+    def test_when_no_tool_was_expected_expect_extra_calls_reported(self, expected) -> None:
+        results = {"base": [a_scored_result(1, tools=("unexpected",))]}
+        entry = build_leaderboard(an_experiment(), results, expected).entries[0]
+        assert entry.tool_confusion == (ToolConfusion(None, "unexpected", 1),)
+
     def test_when_a_variant_scores_higher_expect_it_ranked_first_with_rating(self) -> None:
         experiment = an_experiment()
         results = {"base": _results(0.4, 0.6, 0.2, 0.4), "fast": _results(0.9, 1.0, 0.8, 0.9)}

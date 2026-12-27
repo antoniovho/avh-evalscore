@@ -301,8 +301,8 @@ def _tool_confusion(
 ) -> tuple[ToolConfusion, ...]:
     counts: Counter[tuple[str | None, str | None]] = Counter()
     for result in results:
-        expected = expected_tools.get(result.case_id)
-        if not expected or result.trace is None:
+        expected = expected_tools.get(result.case_id, ())
+        if result.trace is None:
             continue
         chosen = [name for name, _ in tool_call_keys(result.trace)]
         for wanted, called in zip_longest(expected, chosen):
