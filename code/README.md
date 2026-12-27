@@ -376,7 +376,7 @@ the toolkit verifies the checksum before generating. CI uses the same flow.
 The contract source is in app-devtools PR #94; bundle it with Redocly 2.53.3
 and update the checksum when changing that source.
 
-The toolkit is pinned to an immutable commit from PR #22 in `pyproject.toml`
+The toolkit is pinned to the immutable `v0.4.0` release in `pyproject.toml`
 and `uv.lock`, covering UUID HTTP parsing and OpenAPI nullability in responses.
 No manual edits to generated files or local toolkit override are required.
 After changing the toolkit

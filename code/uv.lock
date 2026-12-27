@@ -342,7 +342,7 @@ requires-dist = [
     { name = "litellm", specifier = ">=1.63,<2.0" },
     { name = "mutmut", marker = "extra == 'dev'", specifier = ">=3.3,<4.0" },
     { name = "ollama", specifier = ">=0.4,<1.0" },
-    { name = "openapi-contract-toolkit", marker = "extra == 'dev'", git = "https://github.com/antoniovho/openapi-contract-toolkit.git?rev=ec9c0cf5b95478a7899469ff7ecb7db199538211" },
+    { name = "openapi-contract-toolkit", marker = "extra == 'dev'", url = "https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.4.0/openapi_contract_toolkit-0.4.0-py3-none-any.whl" },
     { name = "openapi-schema-validator", marker = "extra == 'dev'", specifier = ">=0.6,<0.7" },
     { name = "opyoid", specifier = ">=4.0.0" },
     { name = "pydantic-settings", specifier = ">=2.7,<3.0" },
@@ -2201,11 +2201,23 @@ wheels = [
 
 [[package]]
 name = "openapi-contract-toolkit"
-version = "0.3.1"
-source = { git = "https://github.com/antoniovho/openapi-contract-toolkit.git?rev=ec9c0cf5b95478a7899469ff7ecb7db199538211#ec9c0cf5b95478a7899469ff7ecb7db199538211" }
+version = "0.4.0"
+source = { url = "https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.4.0/openapi_contract_toolkit-0.4.0-py3-none-any.whl" }
 dependencies = [
     { name = "tomlkit" },
 ]
+wheels = [
+    { url = "https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.4.0/openapi_contract_toolkit-0.4.0-py3-none-any.whl", hash = "sha256:7c2453147e64b04c4595a13f43a378611f2f4700ab64ca1fa0badde107230d2b" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", marker = "extra == 'test'", specifier = ">=0.115,<1" },
+    { name = "httpx", marker = "extra == 'test'", specifier = ">=0.28,<1" },
+    { name = "pydantic", marker = "extra == 'test'", specifier = ">=2.10,<3" },
+    { name = "tomlkit", specifier = ">=0.13,<1.0" },
+]
+provides-extras = ["test"]
 
 [[package]]
 name = "openapi-schema-validator"
