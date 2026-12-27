@@ -8,6 +8,7 @@ from avh_evalscore_server.models.evaluation_result_trace import EvaluationResult
 from avh_evalscore_server.models.evaluation_run import EvaluationRun as ApiEvaluationRun
 from avh_evalscore_server.models.evaluation_run_list_response import EvaluationRunListResponse
 from avh_evalscore_server.models.pagination import Pagination
+from avh_evalscore_server.models.schedule_evaluation_run_request import ScheduleEvaluationRunRequest
 
 from evalscore.application.queries.evaluation_runs import (
     EvaluationResultPage,
@@ -28,6 +29,7 @@ from evalscore.domain.model.evaluation_runs.evaluation_run import (
     EvaluationRunStatus,
     EvaluationRunSummary,
 )
+from evalscore.domain.model.prompts.prompt_reference import PromptRef
 from evalscore.domain.model.traces.trace_efficiency import EfficiencyReport
 from evalscore.infrastructure.adapters.input.rest.common.api_value import enum_value, sort_order
 from evalscore.infrastructure.adapters.input.rest.common.request_validation import invalid_request
@@ -42,7 +44,17 @@ LISTING_PREVIEW_CHARS = 5000
 
 
 class EvaluationRunRestMapper:
-    """Map REST values for evaluationrun."""
+    """Map REST values for evaluation runs."""
+
+    @staticmethod
+    def to_prompt_override(request: ScheduleEvaluationRunRequest | None) -> PromptRef | None:
+        if request is None:
+            return None
+        if request.prompt_ref is None:
+            if "prompt_ref" in request.model_fields_set:
+                raise invalid_request(("body", "promptRef"), "promptRef cannot be null")
+            return None
+        return PromptRestMapper.to_prompt_ref(request.prompt_ref)
 
     @staticmethod
     def to_list_evaluation_runs_query(

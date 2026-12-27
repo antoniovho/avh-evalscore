@@ -1002,3 +1002,101 @@ async def test_reliability_annotations_calibration_complete_http_flow(http_clien
     assert aggregate["metrics"][0]["annotations"] == 0
     assert (await client.get(f"{base}/calibration")).json()["metrics"][0]["annotations"] == 1
     assert (await client.get(f"/v1/evaluations/{uuid4()}/calibration")).status_code == 404
+
+
+async def test_http_prompt_override_is_run_local_and_bodyless_scheduling_is_compatible(http_client):
+    client, target = http_client
+    prompt = (
+        await client.post(
+            "/v1/prompts",
+            json={
+                "name": f"ci-prompt-{uuid4()}",
+                "messages": [{"role": "system", "content": "Be helpful."}],
+            },
+        )
+    ).json()
+    assert (
+        await client.post(
+            f"/v1/prompts/{prompt['id']}/versions",
+            json={
+                "messages": [{"role": "system", "content": "Be brief."}],
+            },
+        )
+    ).status_code == 201
+    original_ref = {"source": "LOCAL", "promptId": prompt["id"], "version": 2}
+    response = await client.post(
+        "/v1/evaluations",
+        json={
+            "name": "CI prompt override",
+            "target": {
+                "kind": "LITELLM",
+                "profile": "runtime",
+                "model": "openai/gpt-4.1-mini",
+                "prompt": original_ref,
+            },
+            "scorecard": {"judge": JUDGE, "metrics": [G_EVAL]},
+        },
+    )
+    assert response.status_code == 201, response.text
+    evaluation_id = response.json()["id"]
+    base = f"/v1/evaluations/{evaluation_id}"
+    assert (
+        await client.post(
+            f"{base}/cases",
+            json={
+                "kind": "SINGLE_TURN",
+                "input": "Hello",
+                "expectedOutput": "Hi",
+            },
+        )
+    ).status_code == 201
+    override = {**original_ref, "version": 1}
+    response = await client.post(f"{base}/runs", json={"promptRef": override})
+    assert response.status_code == 202, response.text
+    completed = await _wait_for_status(client, response.json()["id"], "COMPLETED")
+    assert completed["snapshot"]["target"]["prompt"] == override
+    assert completed["promptSnapshot"]["version"] == 1
+    assert target.prompts[-1].version == 1
+    assert (await client.get(base)).json()["target"]["prompt"] == original_ref
+    for kwargs in ({}, {"json": {}}):
+        response = await client.post(f"{base}/runs", **kwargs)
+        assert response.status_code == 202, response.text
+        assert response.json()["promptSnapshot"]["version"] == 2
+    for invalid in (
+        {"promptRef": None},
+        {"promptRef": {**override, "version": 99}},
+        {"promptRef": {**override, "promptId": str(uuid4())}},
+    ):
+        response = await client.post(f"{base}/runs", json=invalid)
+        assert response.status_code == 422, response.text
+    response = await client.post(
+        f"{base}/runs",
+        json={
+            "promptRef": {"source": "LITELLM", "promptId": "missing-remote", "version": 1},
+        },
+    )
+    assert response.status_code == 422, response.text
+    assert (await client.get(base)).json()["target"]["prompt"] == original_ref
+    http_evaluation_id = await _create_comparison_evaluation(client)
+    response = await client.post(
+        f"/v1/evaluations/{http_evaluation_id}/runs", json={"promptRef": override}
+    )
+    assert response.status_code == 422, response.text
+
+    from evalscore.application.services.prompts import RemotePrompt
+
+    registry = container.get_injector().inject(RemotePromptRegistryPort)
+    registry.prompts["ci-support.v3"] = RemotePrompt(
+        "runtime", "ci-support.v3", 3, template="Be accurate."
+    )
+    response = await client.post(
+        f"{base}/runs",
+        json={
+            "promptRef": {"source": "LITELLM", "promptId": "ci-support", "version": 3},
+        },
+    )
+    assert response.status_code == 202, response.text
+    remote = await _wait_for_status(client, response.json()["id"], "COMPLETED")
+    assert remote["promptSnapshot"]["source"] == "LITELLM"
+    assert remote["promptSnapshot"]["version"] == 3
+    assert (await client.get(base)).json()["target"]["prompt"] == original_ref

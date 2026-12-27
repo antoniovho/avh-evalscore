@@ -137,6 +137,7 @@ avh_evalscore_server/models/run_calibration.py
 avh_evalscore_server/models/run_comparison.py
 avh_evalscore_server/models/run_reliability.py
 avh_evalscore_server/models/run_stats.py
+avh_evalscore_server/models/schedule_evaluation_run_request.py
 avh_evalscore_server/models/score_estimate.py
 avh_evalscore_server/models/scorecard.py
 avh_evalscore_server/models/set_evaluation_baseline_request.py

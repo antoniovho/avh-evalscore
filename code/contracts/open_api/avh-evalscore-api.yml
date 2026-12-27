@@ -663,7 +663,13 @@ paths:
       tags:
         - Evaluation Runs
       summary: Schedule an evaluation run
-      description: Captures the current evaluation definition and schedules it for asynchronous processing.
+      description: Captures the current evaluation definition and schedules it for asynchronous processing. An optional promptRef overrides the prompt only in this run's snapshot and is resolved and pinned before scheduling. The evaluation is never modified. The override requires a LITELLM target (422 otherwise); unknown LOCAL prompts/versions or missing template variables return 422 and provider failures return 502. Without an override, existing bodyless scheduling is unchanged.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleEvaluationRunRequest'
       parameters:
         - $ref: '#/components/parameters/EvaluationId'
       responses:
@@ -3440,6 +3446,12 @@ components:
             $ref: '#/components/schemas/EvaluationRun'
         pagination:
           $ref: '#/components/schemas/Pagination'
+    ScheduleEvaluationRunRequest:
+      type: object
+      description: Optional per-run overrides. Omitting the body or sending an empty object preserves the current evaluation definition. Overrides never update the shared evaluation or any previous run.
+      properties:
+        promptRef:
+          $ref: '#/components/schemas/PromptRef'
     EvaluationBaseline:
       title: EvaluationBaseline
       description: Reference run used by comparisons and gates of an evaluation.
