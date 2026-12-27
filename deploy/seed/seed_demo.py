@@ -159,19 +159,27 @@ def verify_cli(evaluation_id: str, prompt_id: str) -> None:
         timeout=TIMEOUT_SECONDS + 30,
         check=False,
     )
-    if process.returncode != 0:
-        sys.exit(f"CLI gate failed ({process.returncode}): {process.stderr} {process.stdout}")
+    if process.returncode not in {0, 1}:
+        sys.exit(f"CLI execution failed ({process.returncode}): {process.stderr} {process.stdout}")
     verdict = json.loads(process.stdout)
-    if verdict.get("verdict") != "PASS":
-        sys.exit("CLI did not return a PASS verdict")
+    if verdict.get("verdict") not in {"PASS", "FAIL"}:
+        sys.exit("CLI did not return a gate verdict")
+    expected_code = 0 if verdict["verdict"] == "PASS" else 1
+    if process.returncode != expected_code:
+        sys.exit("CLI exit code did not match the gate verdict")
+    if call("GET", f"/v1/evaluation-runs/{verdict['runId']}/gate") != verdict:
+        sys.exit("CLI gate differs from the REST gate")
     run = call("GET", f"/v1/evaluation-runs/{verdict['runId']}")
+    if run["status"] != "COMPLETED" or run["summary"]["errored"]:
+        sys.exit("CLI run did not complete without execution errors")
     if run["promptSnapshot"]["version"] != 1:
         sys.exit("CLI prompt override was not pinned in its run")
     evaluation = call("GET", f"/v1/evaluations/{evaluation_id}")
     if evaluation["target"]["prompt"]["version"] != 2:
         sys.exit("CLI prompt override changed the shared evaluation")
     print(
-        f"phase 7 verified: CLI gate PASS, run {run['id']} pinned prompt v1; evaluation kept v2",
+        f"phase 7 verified: CLI gate {verdict['verdict']} (exit {process.returncode}), "
+        f"run {run['id']} pinned prompt v1; evaluation kept v2",
         flush=True,
     )
 

@@ -182,7 +182,19 @@ def test_cli_prints_json_and_sends_token_and_prompt(token, monkeypatch, capsys):
     monkeypatch.setattr(gate.httpx, "Client", create_client)
     prompt = {"source": "LOCAL", "promptId": str(EVALUATION_ID), "version": 2}
     assert (
-        gate.main(["gate", "--evaluation", str(EVALUATION_ID), "--prompt-ref", json.dumps(prompt)])
+        gate.main(
+            [
+                "gate",
+                "--evaluation",
+                str(EVALUATION_ID),
+                "--prompt-ref",
+                json.dumps(prompt),
+                "--timeout",
+                "10",
+                "--poll-interval",
+                "0.1",
+            ]
+        )
         == 0
     )
     assert json.loads(capsys.readouterr().out)["runId"] == RUN_ID
