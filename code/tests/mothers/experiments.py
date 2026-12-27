@@ -166,7 +166,16 @@ class InMemoryExperimentRepository:
         self.experiments[experiment.identifier] = experiment
         return self._live(experiment)
 
-    async def save(self, experiment: Experiment) -> Experiment:
+    async def save(
+        self, experiment: Experiment, *, claimed_at: datetime | None = None
+    ) -> Experiment:
+        stored = self.experiments.get(experiment.identifier)
+        if (
+            claimed_at is not None
+            and stored is not None
+            and (stored.arena_status is not ArenaStatus.RUNNING or stored.updated_at != claimed_at)
+        ):
+            return self._live(stored)
         self.experiments[experiment.identifier] = experiment
         return self._live(experiment)
 
@@ -197,7 +206,7 @@ class InMemoryExperimentRepository:
             if experiment.arena_status is ArenaStatus.PENDING and experiment.runs_finished:
                 experiment.start_arena(started_at)
                 self.experiments[identifier] = experiment
-                return experiment
+                return replace(experiment)
         return None
 
     def _live(self, experiment: Experiment) -> Experiment:

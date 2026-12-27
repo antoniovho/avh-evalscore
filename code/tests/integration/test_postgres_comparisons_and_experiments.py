@@ -1,5 +1,6 @@
 import asyncio
 from dataclasses import replace
+from datetime import timedelta
 from uuid import uuid4
 
 import pytest
@@ -9,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from evalscore.application.queries.experiments import ListExperimentsQuery
 from evalscore.config import TraceSettings
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRunStatus
+from evalscore.domain.model.experiments.arena_execution import ARENA_LEASE
 from evalscore.domain.model.experiments.experiment import ArenaMatch, ArenaStatus
 from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_session_provider import (  # noqa: E501
     PostgresSessionProvider,
@@ -142,6 +144,35 @@ async def test_when_experiment_runs_finish_expect_live_status_and_single_arena_c
     assert saved.arena_matches[0].winner == "fast"
     assert saved.arena_status is ArenaStatus.COMPLETED
     assert await experiments.claim_next_pending_arena(NOW) is None
+
+
+async def test_when_arena_claim_expires_expect_recovery_and_fenced_old_worker(repositories):
+    _, _, experiments = repositories
+    experiment = an_experiment(arena_criteria="Be accurate", arena_status=ArenaStatus.PENDING)
+    variant_runs = [
+        replace(a_run(), identifier=variant.run_id, status=EvaluationRunStatus.COMPLETED)
+        for variant in experiment.variants
+    ]
+    await experiments.create(experiment, variant_runs)
+    abandoned = await experiments.claim_next_pending_arena(NOW)
+    assert abandoned is not None
+    assert (
+        await experiments.claim_next_pending_arena(NOW + ARENA_LEASE - timedelta(seconds=1)) is None
+    )
+    recovered_at = NOW + ARENA_LEASE
+    claims = await asyncio.gather(
+        experiments.claim_next_pending_arena(recovered_at),
+        experiments.claim_next_pending_arena(recovered_at),
+    )
+    (recovered,) = [claim for claim in claims if claim is not None]
+    abandoned.complete_arena((), recovered_at)
+    saved = await experiments.save(abandoned, claimed_at=NOW)
+    assert saved.arena_status is ArenaStatus.RUNNING
+    assert saved.updated_at == recovered_at
+    recovered.fail_arena("deadline", recovered_at + timedelta(seconds=1))
+    saved = await experiments.save(recovered, claimed_at=recovered_at)
+    assert saved.arena_status is ArenaStatus.FAILED
+    assert (await experiments.save(abandoned, claimed_at=NOW)).arena_status is ArenaStatus.FAILED
 
 
 async def test_when_variant_insert_fails_expect_experiment_and_runs_rolled_back(repositories):

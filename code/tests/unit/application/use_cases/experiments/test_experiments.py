@@ -1,4 +1,6 @@
+import asyncio
 from dataclasses import replace
+from unittest.mock import AsyncMock
 from uuid import UUID
 
 import pytest
@@ -299,6 +301,36 @@ class TestGetExperimentLeaderboardUseCase:
 
 
 class TestProcessNextExperimentArenaUseCase:
+    async def test_when_worker_is_cancelled_expect_persisted_failure_and_cancellation(self):
+        fixture = _Fixture()
+        created = await fixture.create.execute(_a_command(arena_criteria="Prefer concise"))
+        fixture.finish(created)
+        use_case = self._use_case(fixture, StubArenaJudge())
+        use_case._judge = AsyncMock(side_effect=asyncio.CancelledError())
+        with pytest.raises(asyncio.CancelledError):
+            await use_case.execute()
+        stored = await fixture.experiments.find_by_id(created.identifier)
+        assert stored.arena_status is ArenaStatus.FAILED
+        assert stored.status is ExperimentStatus.FAILED
+
+    async def test_when_arena_exceeds_deadline_expect_persisted_failure(self, monkeypatch):
+        fixture = _Fixture()
+        created = await fixture.create.execute(_a_command(arena_criteria="Prefer concise"))
+        fixture.finish(created)
+        use_case = self._use_case(fixture, StubArenaJudge())
+
+        async def stalled(_):
+            await asyncio.Event().wait()
+
+        use_case._judge = stalled
+        monkeypatch.setattr(
+            "evalscore.application.use_cases.experiments.process_next_experiment_arena_use_case.ARENA_TIMEOUT_SECONDS",
+            0.001,
+        )
+        result = await use_case.execute()
+        assert result.arena_status is ArenaStatus.FAILED
+        assert "deadline" in result.arena_error
+
     def _use_case(
         self, fixture: _Fixture, judge: StubArenaJudge
     ) -> ProcessNextExperimentArenaUseCase:
