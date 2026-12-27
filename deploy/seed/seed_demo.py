@@ -6,6 +6,7 @@ API_URL, API_DOCS_URL, DEMO_MODEL (judge model), SEED_TIMEOUT_SECONDS.
 
 import json
 import os
+import subprocess
 import sys
 import time
 import urllib.error
@@ -134,6 +135,45 @@ def verify_reliability(evaluation_id: str, run: dict) -> None:
     if remaining != len(run["results"]) - 1:
         sys.exit("annotation deletion did not update calibration")
     print("phase 6 verified: pass@1/pass@2, pass^k, annotations and calibration", flush=True)
+
+
+def verify_cli(evaluation_id: str, prompt_id: str) -> None:
+    """Run the installed phase 7 entrypoint against the live API."""
+    environment = {**os.environ, "EVALSCORE_API_URL": API_URL, "EVALSCORE_TOKEN": "local-demo"}
+    override = {"source": "LOCAL", "promptId": prompt_id, "version": 1}
+    process = subprocess.run(
+        [
+            "evalscore",
+            "gate",
+            "--evaluation",
+            evaluation_id,
+            "--prompt-ref",
+            json.dumps(override),
+            "--wait",
+            "--timeout",
+            str(TIMEOUT_SECONDS),
+        ],
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=TIMEOUT_SECONDS + 30,
+        check=False,
+    )
+    if process.returncode != 0:
+        sys.exit(f"CLI gate failed ({process.returncode}): {process.stderr} {process.stdout}")
+    verdict = json.loads(process.stdout)
+    if verdict.get("verdict") != "PASS":
+        sys.exit("CLI did not return a PASS verdict")
+    run = call("GET", f"/v1/evaluation-runs/{verdict['runId']}")
+    if run["promptSnapshot"]["version"] != 1:
+        sys.exit("CLI prompt override was not pinned in its run")
+    evaluation = call("GET", f"/v1/evaluations/{evaluation_id}")
+    if evaluation["target"]["prompt"]["version"] != 2:
+        sys.exit("CLI prompt override changed the shared evaluation")
+    print(
+        f"phase 7 verified: CLI gate PASS, run {run['id']} pinned prompt v1; evaluation kept v2",
+        flush=True,
+    )
 
 
 def main() -> None:
@@ -316,6 +356,7 @@ def main() -> None:
     if len(leaderboard.get("entries", [])) < 2:
         sys.exit("experiment leaderboard did not return both variants")
     print(f"experiment {experiment['id']} completed with leaderboard", flush=True)
+    verify_cli(evaluation["id"], prompt_id)
     print(
         f"API docs: {API_DOCS_URL}  ·  results: GET /v1/evaluation-runs/{run['id']}/results",
         flush=True,

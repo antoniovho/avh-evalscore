@@ -202,3 +202,13 @@ def test_cli_reports_errors_on_stderr(token, monkeypatch, capsys, error, code):
     assert gate.main(["gate", "--evaluation", str(EVALUATION_ID), "--wait"]) == code
     captured = capsys.readouterr()
     assert captured.err and not captured.out
+
+
+def test_invalid_url_syntax_does_not_echo_input(token, capsys):
+    assert (
+        gate.main(["gate", "--evaluation", str(EVALUATION_ID), "--api-url", "http://host:SECRET"])
+        == 2
+    )
+    captured = capsys.readouterr()
+    assert captured.err.strip() == "Invalid API URL"
+    assert not captured.out
