@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -37,6 +38,13 @@ class ToolConfusionEntry(BaseModel):
     chosen: Optional[Annotated[str, Field(strict=True, max_length=100)]] = Field(default=None, json_schema_extra={"examples": ["search_orders"]})
     count: Annotated[int, Field(strict=True, ge=1)] = Field(json_schema_extra={"examples": [4]})
     __properties: ClassVar[List[str]] = ["expected", "chosen", "count"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

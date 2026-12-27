@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -36,6 +37,13 @@ class ResultUsage(BaseModel):
     target: UsageTotals
     judge: UsageTotals
     __properties: ClassVar[List[str]] = ["target", "judge"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

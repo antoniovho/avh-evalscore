@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -36,6 +37,15 @@ class UpdatePromptRequest(BaseModel):
     name: Optional[Annotated[str, Field(min_length=1, strict=True, max_length=255)]] = Field(default=None, json_schema_extra={"examples": ["support-agent"]})
     description: Optional[Annotated[str, Field(strict=True, max_length=5000)]] = Field(default=None, json_schema_extra={"examples": ["System prompt of the customer support agent."]})
     __properties: ClassVar[List[str]] = ["name", "description"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        if self.name is None:
+            data.pop("name" if info.by_alias else "name", None)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -42,6 +43,13 @@ class Prompt(BaseModel):
     created_at: datetime = Field(alias="createdAt", json_schema_extra={"examples": ["2026-05-01T10:00:00Z"]})
     updated_at: datetime = Field(alias="updatedAt", json_schema_extra={"examples": ["2026-05-02T10:00:00Z"]})
     __properties: ClassVar[List[str]] = ["id", "name", "description", "latestVersion", "createdAt", "updatedAt"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

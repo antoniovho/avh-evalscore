@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -42,6 +43,17 @@ class EvaluationResultTrace(BaseModel):
     trace: Optional[EvaluationTrace] = None
     metric_traces: Optional[Annotated[List[EvaluationMetricTrace], Field(max_length=100)]] = Field(default=None, alias="metricTraces", json_schema_extra={"examples": [[{"metricId": "answer-relevancy", "trace": {"steps": []}}]]})
     __properties: ClassVar[List[str]] = ["resultId", "output", "outputTruncated", "trace", "metricTraces"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        if self.trace is None:
+            data.pop("trace" if info.by_alias else "trace", None)
+        if self.metric_traces is None:
+            data.pop("metricTraces" if info.by_alias else "metric_traces", None)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

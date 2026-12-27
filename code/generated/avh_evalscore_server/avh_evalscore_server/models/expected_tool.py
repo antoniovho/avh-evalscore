@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -36,6 +37,15 @@ class ExpectedTool(BaseModel):
     name: Annotated[str, Field(min_length=1, strict=True, max_length=255)] = Field(json_schema_extra={"examples": ["search_catalog"]})
     arguments: Optional[Dict[str, Any]] = Field(default=None, description="Expected JSON arguments for the tool, when relevant.", json_schema_extra={"examples": [{"query": "winter coat"}]})
     __properties: ClassVar[List[str]] = ["name", "arguments"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        if self.arguments is None:
+            data.pop("arguments" if info.by_alias else "arguments", None)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

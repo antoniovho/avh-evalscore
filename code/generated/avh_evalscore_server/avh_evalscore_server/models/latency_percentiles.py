@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -31,11 +32,18 @@ except ImportError:
 
 class LatencyPercentiles(BaseModel):
     """
-    Percentiles of the per-attempt trace latency in milliseconds, using linear interpolation. Null when no attempt reported a latency.
+    Percentiles of the per-attempt trace latency in milliseconds, using linear interpolation. The containing latencyMs property is omitted when no attempt reported a latency.
     """ # noqa: E501
     p50: Union[Annotated[float, Field(strict=True, ge=0)], Annotated[int, Field(strict=True, ge=0)]] = Field(json_schema_extra={"examples": [1250]})
     p95: Union[Annotated[float, Field(strict=True, ge=0)], Annotated[int, Field(strict=True, ge=0)]] = Field(json_schema_extra={"examples": [3100]})
     __properties: ClassVar[List[str]] = ["p50", "p95"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

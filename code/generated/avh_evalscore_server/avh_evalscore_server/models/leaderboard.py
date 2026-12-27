@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -45,6 +46,13 @@ class Leaderboard(BaseModel):
     bootstrap_resamples: Annotated[int, Field(strict=True, ge=1)] = Field(alias="bootstrapResamples", json_schema_extra={"examples": [1000]})
     entries: Annotated[List[LeaderboardEntry], Field(max_length=10)]
     __properties: ClassVar[List[str]] = ["experimentId", "evaluationId", "baselineVariant", "k", "ratingSource", "confidenceLevel", "bootstrapResamples", "entries"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     @field_validator('baseline_variant')
     def baseline_variant_validate_regular_expression(cls, value):

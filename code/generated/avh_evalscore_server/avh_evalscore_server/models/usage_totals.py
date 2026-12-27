@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -40,6 +41,13 @@ class UsageTotals(BaseModel):
     cached_tokens: Annotated[int, Field(strict=True, ge=0)] = Field(alias="cachedTokens")
     cost_usd: Optional[Union[Annotated[float, Field(strict=True, ge=0)], Annotated[int, Field(strict=True, ge=0)]]] = Field(default=None, alias="costUsd")
     __properties: ClassVar[List[str]] = ["modelCalls", "promptTokens", "completionTokens", "totalTokens", "cachedTokens", "costUsd"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

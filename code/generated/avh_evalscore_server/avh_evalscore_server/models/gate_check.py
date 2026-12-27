@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -42,6 +43,15 @@ class GateCheck(BaseModel):
     limit: Optional[Union[StrictFloat, StrictInt]] = Field(default=None, json_schema_extra={"examples": [0.8]})
     detail: Optional[Annotated[str, Field(strict=True, max_length=1000)]] = Field(default=None, json_schema_extra={"examples": ["Pass rate 0.90 is at least 0.80."]})
     __properties: ClassVar[List[str]] = ["rule", "metricId", "status", "actual", "limit", "detail"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        if self.metric_id is None:
+            data.pop("metricId" if info.by_alias else "metric_id", None)
+        return data
+
 
     @field_validator('metric_id')
     def metric_id_validate_regular_expression(cls, value):

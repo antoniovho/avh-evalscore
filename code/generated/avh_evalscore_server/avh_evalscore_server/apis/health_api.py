@@ -23,6 +23,9 @@ from fastapi import (  # noqa: F401
     status,
 )
 from avh_evalscore_server.models.extra_models import TokenModel  # noqa: F401
+from pydantic import Field
+from typing import Optional
+from typing_extensions import Annotated
 from avh_evalscore_server.models.health import Health
 
 

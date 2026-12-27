@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -40,6 +41,13 @@ class PairedComparison(BaseModel):
     significant: StrictBool = Field(json_schema_extra={"examples": [True]})
     shared_cases: Annotated[int, Field(strict=True, ge=0)] = Field(alias="sharedCases", json_schema_extra={"examples": [40]})
     __properties: ClassVar[List[str]] = ["scoreDelta", "lower", "upper", "pValue", "significant", "sharedCases"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

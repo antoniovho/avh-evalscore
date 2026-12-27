@@ -26,6 +26,9 @@ from avh_evalscore_server.models.extra_models import TokenModel  # noqa: F401
 from pydantic import Field
 from typing import Optional
 from typing_extensions import Annotated
+from pydantic import Field
+from typing import Optional
+from typing_extensions import Annotated
 from avh_evalscore_server.models.error_details import ErrorDetails
 from avh_evalscore_server.models.judge_profile_catalog import JudgeProfileCatalog
 from avh_evalscore_server.models.metric_catalog import MetricCatalog
@@ -136,7 +139,8 @@ async def list_judge_profiles(
     summary="List judge profile models",
 )
 async def list_judge_profile_models(
-    profileName: Annotated[Annotated[str, Field(strict=True, min_length=1, max_length=100)], Field(description="Name of a provider profile configured in the service environment.")] = Path(..., description="Name of a provider profile configured in the service environment.", min_length=1, max_length=100),
+    profileName: Annotated[Annotated[str, Field(strict=True, min_length=1, max_length=100)], Field(description="Name of a provider profile configured in the service environment.")]
+ = Path(..., description="Name of a provider profile configured in the service environment.", min_length=1, max_length=100),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -215,7 +219,8 @@ async def list_target_profiles(
 )
 async def list_target_profile_models(
     targetKind: Annotated[TargetKind, Field(description="Kind of target profile.")] = Path(..., description="Kind of target profile."),
-    profileName: Annotated[Annotated[str, Field(strict=True, min_length=1, max_length=100)], Field(description="Name of a provider profile configured in the service environment.")] = Path(..., description="Name of a provider profile configured in the service environment.", min_length=1, max_length=100),
+    profileName: Annotated[Annotated[str, Field(strict=True, min_length=1, max_length=100)], Field(description="Name of a provider profile configured in the service environment.")]
+ = Path(..., description="Name of a provider profile configured in the service environment.", min_length=1, max_length=100),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -257,7 +262,8 @@ async def list_target_profile_models(
 )
 async def list_target_profile_prompts(
     targetKind: Annotated[TargetKind, Field(description="Kind of target profile.")] = Path(..., description="Kind of target profile."),
-    profileName: Annotated[Annotated[str, Field(strict=True, min_length=1, max_length=100)], Field(description="Name of a provider profile configured in the service environment.")] = Path(..., description="Name of a provider profile configured in the service environment.", min_length=1, max_length=100),
+    profileName: Annotated[Annotated[str, Field(strict=True, min_length=1, max_length=100)], Field(description="Name of a provider profile configured in the service environment.")]
+ = Path(..., description="Name of a provider profile configured in the service environment.", min_length=1, max_length=100),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -303,8 +309,10 @@ async def list_target_profile_prompts(
 )
 async def get_target_profile_prompt(
     targetKind: Annotated[TargetKind, Field(description="Kind of target profile.")] = Path(..., description="Kind of target profile."),
-    profileName: Annotated[Annotated[str, Field(strict=True, min_length=1, max_length=100)], Field(description="Name of a provider profile configured in the service environment.")] = Path(..., description="Name of a provider profile configured in the service environment.", min_length=1, max_length=100),
-    promptId: Annotated[Annotated[str, Field(strict=True, min_length=1, max_length=255)], Field(description="Identifier of a prompt in the provider of the target profile. A version suffix such as &#x60;.v2&#x60; selects that version. It must start with a letter or digit followed by letters, digits, &#x60;_&#x60;, &#x60;.&#x60;, &#x60;:&#x60; or &#x60;-&#x60;; other values are rejected with 422.")] = Path(..., description="Identifier of a prompt in the provider of the target profile. A version suffix such as &#x60;.v2&#x60; selects that version. It must start with a letter or digit followed by letters, digits, &#x60;_&#x60;, &#x60;.&#x60;, &#x60;:&#x60; or &#x60;-&#x60;; other values are rejected with 422.", min_length=1, max_length=255, examples=["support-agent"]),
+    profileName: Annotated[Annotated[str, Field(strict=True, min_length=1, max_length=100)], Field(description="Name of a provider profile configured in the service environment.")]
+ = Path(..., description="Name of a provider profile configured in the service environment.", min_length=1, max_length=100),
+    promptId: Annotated[Annotated[str, Field(strict=True, min_length=1, max_length=255)], Field(description="Identifier of a prompt in the provider of the target profile. A version suffix such as &#x60;.v2&#x60; selects that version. It must start with a letter or digit followed by letters, digits, &#x60;_&#x60;, &#x60;.&#x60;, &#x60;:&#x60; or &#x60;-&#x60;; other values are rejected with 422.")]
+ = Path(..., description="Identifier of a prompt in the provider of the target profile. A version suffix such as &#x60;.v2&#x60; selects that version. It must start with a letter or digit followed by letters, digits, &#x60;_&#x60;, &#x60;.&#x60;, &#x60;:&#x60; or &#x60;-&#x60;; other values are rejected with 422.", min_length=1, max_length=255, examples=["support-agent"]),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),

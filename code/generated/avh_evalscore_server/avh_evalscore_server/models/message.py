@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -36,6 +37,13 @@ class Message(BaseModel):
     role: StrictStr = Field(json_schema_extra={"examples": ["user"]})
     content: Annotated[str, Field(min_length=1, strict=True, max_length=50000)] = Field(json_schema_extra={"examples": ["Summarize the latest release notes."]})
     __properties: ClassVar[List[str]] = ["role", "content"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     @field_validator('role')
     def role_validate_enum(cls, value):

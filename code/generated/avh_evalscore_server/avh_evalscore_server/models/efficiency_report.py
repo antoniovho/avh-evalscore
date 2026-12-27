@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -42,6 +43,13 @@ class EfficiencyReport(BaseModel):
     latency_ms: Annotated[int, Field(strict=True, ge=0)] = Field(alias="latencyMs")
     ttft_ms: Optional[Annotated[int, Field(strict=True, ge=0)]] = Field(default=None, description="Time to first token of the first MODEL step, when reported.", alias="ttftMs")
     __properties: ClassVar[List[str]] = ["modelCalls", "toolCalls", "redundantToolCalls", "loopsDetected", "totalTokens", "costUsd", "latencyMs", "ttftMs"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -44,6 +45,15 @@ class CreateExperimentRequest(BaseModel):
     repetitions: Optional[Annotated[int, Field(le=10, strict=True, ge=1)]] = Field(default=None, description="Attempts per case and variant. Defaults to the evaluation repetitions, capped at 10.", json_schema_extra={"examples": [3]})
     arena: Optional[ArenaSettings] = None
     __properties: ClassVar[List[str]] = ["name", "description", "evaluationId", "variants", "baselineVariant", "repetitions", "arena"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        if self.arena is None:
+            data.pop("arena" if info.by_alias else "arena", None)
+        return data
+
 
     @field_validator('baseline_variant')
     def baseline_variant_validate_regular_expression(cls, value):

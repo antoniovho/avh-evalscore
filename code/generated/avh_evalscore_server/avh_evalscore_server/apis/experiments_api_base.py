@@ -1,6 +1,9 @@
 # coding: utf-8
 
 from typing import ClassVar, Dict, List, Tuple  # noqa: F401
+from typing import Optional
+from typing_extensions import Annotated
+from pydantic import Field
 
 from pydantic import Field
 from typing import Optional
@@ -27,7 +30,8 @@ class BaseExperimentsApi:
         limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")],
         order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")],
         sort_by: Annotated[Optional[ExperimentSortBy], Field(description="Field used to sort experiments.")],
-        evaluation_id: Annotated[Optional[Annotated[UUID, Field()]], Field(description="Return only experiments of this evaluation.")],
+        evaluation_id: Annotated[Optional[Annotated[UUID, Field()]], Field(description="Return only experiments of this evaluation.")]
+,
     ) -> ExperimentListResponse:
         """Returns a paginated list of experiments, optionally filtered by evaluation."""
         ...
@@ -43,7 +47,8 @@ class BaseExperimentsApi:
 
     async def get_experiment(
         self,
-        experimentId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the experiment.")],
+        experimentId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the experiment.")]
+,
     ) -> Experiment:
         """Returns an experiment with the current status of its variant runs and arena."""
         ...
@@ -51,7 +56,8 @@ class BaseExperimentsApi:
 
     async def get_experiment_leaderboard(
         self,
-        experimentId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the experiment.")],
+        experimentId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the experiment.")]
+,
     ) -> Leaderboard:
         """Ranks the variants with bootstrap confidence intervals, pass@k, cost, latency, Elo, Pareto front, paired significance against the baseline and tool confusion. Returns 409 while the experiment is RUNNING."""
         ...

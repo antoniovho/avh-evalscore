@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -38,6 +39,13 @@ class EvaluationRunSummary(BaseModel):
     failed: Annotated[int, Field(strict=True, ge=0)]
     errored: Annotated[int, Field(strict=True, ge=0)]
     __properties: ClassVar[List[str]] = ["total", "passed", "failed", "errored"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

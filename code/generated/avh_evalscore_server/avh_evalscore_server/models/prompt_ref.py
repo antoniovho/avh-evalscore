@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -38,6 +39,15 @@ class PromptRef(BaseModel):
     prompt_id: Annotated[str, Field(min_length=1, strict=True, max_length=255)] = Field(description="UUID of a LOCAL prompt, or identifier of a LITELLM prompt without version suffix.", alias="promptId", json_schema_extra={"examples": ["3fa85f64-5717-4562-b3fc-2c963f66afa6"]})
     version: Optional[Annotated[int, Field(strict=True, ge=1)]] = Field(default=None, json_schema_extra={"examples": [2]})
     __properties: ClassVar[List[str]] = ["source", "promptId", "version"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        if self.version is None:
+            data.pop("version" if info.by_alias else "version", None)
+        return data
+
 
     @field_validator('prompt_id')
     def prompt_id_validate_regular_expression(cls, value):

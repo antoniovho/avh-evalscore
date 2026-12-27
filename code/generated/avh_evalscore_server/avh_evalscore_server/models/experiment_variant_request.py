@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -37,6 +38,13 @@ class ExperimentVariantRequest(BaseModel):
     name: Annotated[str, Field(min_length=1, strict=True, max_length=100)] = Field(description="Name of an experiment variant, unique within the experiment.", json_schema_extra={"examples": ["gpt-4o-mini"]})
     target: TargetConfiguration
     __properties: ClassVar[List[str]] = ["name", "target"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     @field_validator('name')
     def name_validate_regular_expression(cls, value):

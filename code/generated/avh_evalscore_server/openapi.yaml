@@ -10571,7 +10571,8 @@ components:
     LatencyPercentiles:
       additionalProperties: false
       description: "Percentiles of the per-attempt trace latency in milliseconds,\
-        \ using linear interpolation. Null when no attempt reported a latency."
+        \ using linear interpolation. The containing latencyMs property is omitted\
+        \ when no attempt reported a latency."
       example:
         p50: 1250
         p95: 3100
@@ -11040,7 +11041,7 @@ components:
     RunComparison:
       additionalProperties: false
       description: Comparison of a candidate run against a baseline run of the same
-        evaluation. gate is null when the evaluation has no gate policy.
+        evaluation. gate is omitted when the evaluation has no gate policy.
       example:
         runId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         baselineRunId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91

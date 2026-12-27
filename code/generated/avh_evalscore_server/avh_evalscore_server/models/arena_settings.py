@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -35,6 +36,13 @@ class ArenaSettings(BaseModel):
     """ # noqa: E501
     criteria: Annotated[str, Field(min_length=1, strict=True, max_length=5000)] = Field(json_schema_extra={"examples": ["Choose the answer that solves the customer issue most accurately and concisely."]})
     __properties: ClassVar[List[str]] = ["criteria"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

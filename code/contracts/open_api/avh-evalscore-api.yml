@@ -1,0 +1,4834 @@
+openapi: 3.0.3
+info:
+  title: AVH Evalscore
+  description: API for authoring and executing reproducible LLM evaluations.
+  version: 0.6.0
+  contact:
+    name: Antonio Velasco Horcajada
+    email: avelasco.horcajada@knowmadmood.com
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+security:
+  - bearerAuth: []
+tags:
+  - name: Evaluations
+    description: Evaluation suite and case authoring.
+  - name: Evaluation Runs
+    description: Asynchronous evaluation execution and immutable results.
+  - name: Experiments
+    description: Multi-variant experiments and statistical leaderboards.
+  - name: Comparisons
+    description: Run baselines, run-to-run comparisons and quality gates.
+  - name: Prompts
+    description: Local registry of versioned prompt templates.
+  - name: Catalog
+    description: Supported metrics, configured judge and target profiles, and remote prompts.
+  - name: Health
+    description: Unauthenticated liveness and readiness probes.
+paths:
+  /v1/evaluations:
+    get:
+      operationId: listEvaluations
+      tags:
+        - Evaluations
+      summary: List evaluations
+      description: Returns a paginated list of evaluation definitions available for execution.
+      parameters:
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/EvaluationSortBy'
+        - $ref: '#/components/parameters/EvaluationName'
+        - $ref: '#/components/parameters/TargetKindFilter'
+      responses:
+        '200':
+          description: Evaluations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+    post:
+      operationId: createEvaluation
+      tags:
+        - Evaluations
+      summary: Create an evaluation
+      description: Creates an evaluation definition with a configured target and evaluation engine.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEvaluationRequest'
+      responses:
+        '201':
+          description: Evaluation created
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evaluation'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/evaluations/{evaluationId}:
+    get:
+      operationId: getEvaluation
+      tags:
+        - Evaluations
+      summary: Get an evaluation
+      description: Returns the current configuration of the requested evaluation definition.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+      responses:
+        '200':
+          description: Evaluation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evaluation'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+    patch:
+      operationId: updateEvaluation
+      tags:
+        - Evaluations
+      summary: Update an evaluation
+      description: Applies a partial update to an evaluation definition without changing its identity.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEvaluationRequest'
+      responses:
+        '200':
+          description: Evaluation updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evaluation'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/evaluations/{evaluationId}/cases:
+    get:
+      operationId: listEvaluationCases
+      tags:
+        - Evaluations
+      summary: List evaluation cases
+      description: Returns a paginated list of cases belonging to the requested evaluation.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/EvaluationCaseSortBy'
+        - $ref: '#/components/parameters/EvaluationCaseKindFilter'
+      responses:
+        '200':
+          description: Evaluation cases
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationCaseListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+    post:
+      operationId: createEvaluationCase
+      tags:
+        - Evaluations
+      summary: Create an evaluation case
+      description: Adds a single-turn, multi-turn, or trajectory case to an evaluation definition.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEvaluationCaseRequest'
+      responses:
+        '201':
+          description: Evaluation case created
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationCase'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/evaluations/{evaluationId}/cases:import:
+    post:
+      operationId: importEvaluationCases
+      tags:
+        - Evaluations
+      summary: Import evaluation cases
+      description: Atomically appends cases from a JSON Lines document. The document may be at most 5 MiB and contain at most 1,000 records. Each non-empty line must be one case object accepted by the evaluation case create schema. If any record is invalid, no cases are added and the response identifies invalid line numbers.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+      requestBody:
+        required: true
+        content:
+          application/x-ndjson:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: All cases were imported atomically.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationCaseImportResponse'
+              example:
+                importedCount: 2
+        '400':
+          description: The JSONL document is malformed. No cases were added.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/EvaluationCaseImportProblem'
+              example:
+                type: /problems/invalid-jsonl
+                status: 400
+                title: Invalid JSONL document
+                detail: One or more lines are not valid JSON objects.
+                invalidRecords:
+                  - lineNumber: 2
+                    detail: The line is not valid JSON.
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '413':
+          description: The JSONL document exceeds 5 MiB or contains more than 1,000 records. For a record-count violation, detail identifies the first excess line (line 1,001).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/EvaluationCaseImportLimitProblem'
+              example:
+                type: /problems/payload-too-large
+                status: 413
+                title: Payload Too Large
+                detail: The JSONL document exceeds the maximum of 1,000 records at line 1,001.
+                lineNumber: 1001
+        '415':
+          description: The request Content-Type is not application/x-ndjson.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetails'
+              example:
+                type: /problems/unsupported-media-type
+                status: 415
+                title: Unsupported Media Type
+                detail: Use application/x-ndjson for JSONL imports.
+        '422':
+          description: One or more case records violate the case schema. No cases were added.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/EvaluationCaseImportProblem'
+              example:
+                type: /problems/invalid-evaluation-case
+                status: 422
+                title: Invalid evaluation case
+                detail: One or more JSONL records are missing required fields.
+                invalidRecords:
+                  - lineNumber: 2
+                    detail: The record is missing the required input field.
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/evaluations/{evaluationId}/cases:export:
+    get:
+      operationId: exportEvaluationCases
+      tags:
+        - Evaluations
+      summary: Export evaluation cases
+      description: Returns all cases belonging to the evaluation as a JSON Lines document, with one create-request-shaped case object per line and no pagination. Server-generated id and timestamp fields are omitted, so the exported records can be imported again; a re-import creates new case identifiers. Exports of more than 1,000 cases or 5 MiB must be split into several documents to respect the import limits.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+      responses:
+        '200':
+          description: Evaluation cases in JSON Lines format.
+          content:
+            application/x-ndjson:
+              schema:
+                type: string
+                format: binary
+                description: Each line is a CreateEvaluationCaseRequest JSON object. The records omit server-generated identifiers and timestamps.
+                example: |
+                  {"kind":"SINGLE_TURN","input":"What is the return policy?","expectedOutput":"Items can be returned within 30 days.","tags":["regression"]}
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/evaluations/{evaluationId}/cases/{caseId}:
+    get:
+      operationId: getEvaluationCase
+      tags:
+        - Evaluations
+      summary: Get an evaluation case
+      description: Returns one case from the requested evaluation definition.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+        - $ref: '#/components/parameters/CaseId'
+      responses:
+        '200':
+          description: Evaluation case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationCase'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+    patch:
+      operationId: updateEvaluationCase
+      tags:
+        - Evaluations
+      summary: Update an evaluation case
+      description: Replaces the input and expectations of an existing case in an evaluation.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+        - $ref: '#/components/parameters/CaseId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEvaluationCaseRequest'
+      responses:
+        '200':
+          description: Evaluation case updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationCase'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/evaluations/{evaluationId}/cases/{caseId}/runs:
+    get:
+      operationId: listEvaluationCaseRuns
+      tags:
+        - Evaluation Runs
+      summary: List evaluation case runs
+      description: Returns a paginated history of runs whose immutable snapshot contains the case.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+        - $ref: '#/components/parameters/CaseId'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/EvaluationRunSortBy'
+        - $ref: '#/components/parameters/EvaluationRunStatusFilter'
+      responses:
+        '200':
+          description: Evaluation case runs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationRunListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+    post:
+      operationId: scheduleEvaluationCaseRun
+      tags:
+        - Evaluation Runs
+      summary: Schedule one evaluation case
+      description: Captures the current evaluation configuration and the requested owned case, then schedules its asynchronous execution. The resulting run contains a single immutable case snapshot.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+        - $ref: '#/components/parameters/CaseId'
+      responses:
+        '202':
+          description: Evaluation case run accepted
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationRun'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+        '502':
+          $ref: '#/components/responses/BadGateway502'
+  /v1/evaluations/{evaluationId}/runs:
+    get:
+      operationId: listEvaluationRuns
+      tags:
+        - Evaluation Runs
+      summary: List evaluation runs
+      description: Returns a paginated list of historical and active runs for an evaluation.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/EvaluationRunSortBy'
+        - $ref: '#/components/parameters/EvaluationRunStatusFilter'
+      responses:
+        '200':
+          description: Evaluation runs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationRunListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+    post:
+      operationId: scheduleEvaluationRun
+      tags:
+        - Evaluation Runs
+      summary: Schedule an evaluation run
+      description: Captures the current evaluation definition and schedules it for asynchronous processing.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+      responses:
+        '202':
+          description: Evaluation run accepted
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationRun'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+        '502':
+          $ref: '#/components/responses/BadGateway502'
+  /v1/evaluations/{evaluationId}/baseline:
+    get:
+      operationId: getEvaluationBaseline
+      tags:
+        - Comparisons
+      summary: Get the evaluation baseline
+      description: Returns the reference run of an evaluation; 404 when none is set.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+      responses:
+        '200':
+          description: Evaluation baseline
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationBaseline'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+    put:
+      operationId: setEvaluationBaseline
+      tags:
+        - Comparisons
+      summary: Set the evaluation baseline
+      description: Sets a run of the evaluation as its baseline. Returns 404 when the run does not exist, 409 when it is not COMPLETED and 422 when it belongs to another evaluation.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetEvaluationBaselineRequest'
+      responses:
+        '200':
+          description: Evaluation baseline set
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationBaseline'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+    delete:
+      operationId: deleteEvaluationBaseline
+      tags:
+        - Comparisons
+      summary: Clear the evaluation baseline
+      description: Removes the baseline of an evaluation; 404 when none is set.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+      responses:
+        '204':
+          description: Evaluation baseline cleared
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/evaluations/{evaluationId}/gate-policy:
+    get:
+      operationId: getEvaluationGatePolicy
+      tags:
+        - Comparisons
+      summary: Get the evaluation gate policy
+      description: Returns the quality gate of an evaluation; 404 when none is set.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+      responses:
+        '200':
+          description: Gate policy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatePolicy'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+    put:
+      operationId: setEvaluationGatePolicy
+      tags:
+        - Comparisons
+      summary: Set the evaluation gate policy
+      description: Creates or replaces the quality gate of an evaluation. Returns 422 when no rule is set or a required metric is not in the current scorecard.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GatePolicyRequest'
+      responses:
+        '200':
+          description: Gate policy set
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatePolicy'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+    delete:
+      operationId: deleteEvaluationGatePolicy
+      tags:
+        - Comparisons
+      summary: Delete the evaluation gate policy
+      description: Removes the quality gate of an evaluation; 404 when none is set.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+      responses:
+        '204':
+          description: Gate policy deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/evaluation-runs/{runId}:
+    get:
+      operationId: getEvaluationRun
+      tags:
+        - Evaluation Runs
+      summary: Get an evaluation run
+      description: Returns the status, immutable configuration snapshot, and failure detail of one run.
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+      responses:
+        '200':
+          description: Evaluation run
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationRun'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/evaluation-runs/{runId}/results:
+    get:
+      operationId: listEvaluationRunResults
+      tags:
+        - Evaluation Runs
+      summary: List immutable evaluation results
+      description: Returns a paginated list of result attempts produced by the requested run.
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/EvaluationResultSortBy'
+        - $ref: '#/components/parameters/EvaluationResultPassedFilter'
+        - $ref: '#/components/parameters/EvaluationResultStatusFilter'
+        - $ref: '#/components/parameters/EvaluationResultCaseIdFilter'
+        - $ref: '#/components/parameters/EvaluationResultMinScoreFilter'
+        - $ref: '#/components/parameters/EvaluationResultMaxScoreFilter'
+      responses:
+        '200':
+          description: Evaluation results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationResultListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/evaluation-runs/{runId}/results/{resultId}/trace:
+    get:
+      operationId: getEvaluationRunResultTrace
+      tags:
+        - Evaluation Runs
+      summary: Get the complete trace of a result attempt
+      description: Returns the complete persisted output, target trace, and judge traces produced for each metric of one result attempt. Listings only return previews of this content.
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/ResultId'
+      responses:
+        '200':
+          description: Complete result trace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationResultTrace'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/evaluation-runs/{runId}/cancellations:
+    post:
+      operationId: cancelEvaluationRun
+      tags:
+        - Evaluation Runs
+      summary: Cancel an evaluation run
+      description: Requests cancellation of a run that has not reached a terminal state.
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+      responses:
+        '200':
+          description: Evaluation run cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationRun'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/evaluation-runs/{runId}/comparison:
+    get:
+      operationId: compareEvaluationRun
+      tags:
+        - Comparisons
+      summary: Compare a run with a baseline
+      description: Compares a run with another run of the same evaluation, by default its baseline. Returns 409 when either run is not COMPLETED and 422 when there is no baseline or the baseline belongs to another evaluation.
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/BaselineRunId'
+      responses:
+        '200':
+          description: Run comparison
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunComparison'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/evaluation-runs/{runId}/gate:
+    get:
+      operationId: getEvaluationRunGate
+      tags:
+        - Comparisons
+      summary: Evaluate the gate for a run
+      description: Checks a run against the gate policy of its evaluation, using the evaluation baseline for relative rules. Returns 404 when the evaluation has no gate policy and 409 when the run is not COMPLETED. Relative rules are SKIPPED without a usable baseline.
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+      responses:
+        '200':
+          description: Gate verdict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GateVerdict'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/experiments:
+    get:
+      operationId: listExperiments
+      tags:
+        - Experiments
+      summary: List experiments
+      description: Returns a paginated list of experiments, optionally filtered by evaluation.
+      parameters:
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/ExperimentSortBy'
+        - $ref: '#/components/parameters/ExperimentEvaluationId'
+      responses:
+        '200':
+          description: Experiments
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperimentListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+    post:
+      operationId: createExperiment
+      tags:
+        - Experiments
+      summary: Create an experiment
+      description: Captures the evaluation cases and scorecard and schedules one run per variant. Returns 422 for duplicate variant names, an unknown baseline variant, an arena without a scorecard judge or an unusable prompt, and 502 when a referenced remote prompt cannot be read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateExperimentRequest'
+      responses:
+        '202':
+          description: Experiment accepted
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Experiment'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+        '502':
+          $ref: '#/components/responses/BadGateway502'
+  /v1/experiments/{experimentId}:
+    get:
+      operationId: getExperiment
+      tags:
+        - Experiments
+      summary: Get an experiment
+      description: Returns an experiment with the current status of its variant runs and arena.
+      parameters:
+        - $ref: '#/components/parameters/ExperimentId'
+      responses:
+        '200':
+          description: Experiment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Experiment'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/experiments/{experimentId}/leaderboard:
+    get:
+      operationId: getExperimentLeaderboard
+      tags:
+        - Experiments
+      summary: Get the experiment leaderboard
+      description: Ranks the variants with bootstrap confidence intervals, pass@k, cost, latency, Elo, Pareto front, paired significance against the baseline and tool confusion. Returns 409 while the experiment is RUNNING.
+      parameters:
+        - $ref: '#/components/parameters/ExperimentId'
+      responses:
+        '200':
+          description: Leaderboard
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Leaderboard'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/prompts:
+    get:
+      operationId: listPrompts
+      tags:
+        - Prompts
+      summary: List prompts
+      description: Returns a paginated list of prompts in the local registry.
+      parameters:
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/PromptSortBy'
+        - $ref: '#/components/parameters/PromptName'
+      responses:
+        '200':
+          description: Prompts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromptListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+    post:
+      operationId: createPrompt
+      tags:
+        - Prompts
+      summary: Create a prompt
+      description: Creates a prompt with a unique name and its immutable version 1.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePromptRequest'
+      responses:
+        '201':
+          description: Prompt created
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prompt'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/prompts/{promptId}:
+    get:
+      operationId: getPrompt
+      tags:
+        - Prompts
+      summary: Get a prompt
+      description: Returns the metadata and latest version number of a prompt.
+      parameters:
+        - $ref: '#/components/parameters/PromptId'
+      responses:
+        '200':
+          description: Prompt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prompt'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+    patch:
+      operationId: updatePrompt
+      tags:
+        - Prompts
+      summary: Update a prompt
+      description: Updates the name or description of a prompt. Versions are never modified.
+      parameters:
+        - $ref: '#/components/parameters/PromptId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePromptRequest'
+      responses:
+        '200':
+          description: Prompt updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prompt'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/prompts/{promptId}/versions:
+    get:
+      operationId: listPromptVersions
+      tags:
+        - Prompts
+      summary: List prompt versions
+      description: Returns a paginated list of the versions of a prompt sorted by version number.
+      parameters:
+        - $ref: '#/components/parameters/PromptId'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Order'
+      responses:
+        '200':
+          description: Prompt versions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromptVersionListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+    post:
+      operationId: createPromptVersion
+      tags:
+        - Prompts
+      summary: Create a prompt version
+      description: Appends an immutable version with the next version number to a prompt.
+      parameters:
+        - $ref: '#/components/parameters/PromptId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePromptVersionRequest'
+      responses:
+        '201':
+          description: Prompt version created
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromptVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/prompts/{promptId}/versions/{version}:
+    get:
+      operationId: getPromptVersion
+      tags:
+        - Prompts
+      summary: Get a prompt version
+      description: Returns the immutable content of one prompt version.
+      parameters:
+        - $ref: '#/components/parameters/PromptId'
+        - $ref: '#/components/parameters/PromptVersionNumber'
+      responses:
+        '200':
+          description: Prompt version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromptVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/catalog/metrics:
+    get:
+      operationId: listCatalogMetrics
+      tags:
+        - Catalog
+      summary: List supported metrics
+      description: Returns each supported metric with its family, case kinds, required case fields, configuration parameters and judge requirements.
+      responses:
+        '200':
+          description: List supported metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetricCatalog'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/catalog/judge-profiles:
+    get:
+      operationId: listJudgeProfiles
+      tags:
+        - Catalog
+      summary: List judge profiles
+      description: Returns the judge profiles configured in the service environment and their provider. It does not contact any provider.
+      responses:
+        '200':
+          description: List judge profiles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JudgeProfileCatalog'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/catalog/judge-profiles/{profileName}/models:
+    get:
+      operationId: listJudgeProfileModels
+      tags:
+        - Catalog
+      summary: List judge profile models
+      description: Reads the model catalogue visible to one judge profile live from its provider. An unreachable provider returns status UNAVAILABLE with a safe detail instead of an error.
+      parameters:
+        - $ref: '#/components/parameters/ProfileName'
+      responses:
+        '200':
+          description: List judge profile models
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileModels'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/catalog/target-profiles:
+    get:
+      operationId: listTargetProfiles
+      tags:
+        - Catalog
+      summary: List target profiles
+      description: Returns the target profiles configured in the service environment and whether they require a model. It does not contact any provider.
+      parameters:
+        - $ref: '#/components/parameters/TargetProfileKindFilter'
+      responses:
+        '200':
+          description: List target profiles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TargetProfileCatalog'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/catalog/target-profiles/{targetKind}/{profileName}/models:
+    get:
+      operationId: listTargetProfileModels
+      tags:
+        - Catalog
+      summary: List target profile models
+      description: Reads the model catalogue visible to one target profile live from its provider. HTTP target profiles return status UNKNOWN because their generic contract cannot expose a catalogue.
+      parameters:
+        - $ref: '#/components/parameters/TargetKindPath'
+        - $ref: '#/components/parameters/ProfileName'
+      responses:
+        '200':
+          description: List target profile models
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileModels'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/catalog/target-profiles/{targetKind}/{profileName}/prompts:
+    get:
+      operationId: listTargetProfilePrompts
+      tags:
+        - Catalog
+      summary: List target profile prompts
+      description: Reads the prompts visible to one target profile live from its provider registry. Only LITELLM profiles with a gateway expose prompts; other profiles return status UNKNOWN.
+      parameters:
+        - $ref: '#/components/parameters/TargetKindPath'
+        - $ref: '#/components/parameters/ProfileName'
+      responses:
+        '200':
+          description: Target profile prompts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfilePrompts'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/catalog/target-profiles/{targetKind}/{profileName}/prompts/{promptId}:
+    get:
+      operationId: getTargetProfilePrompt
+      tags:
+        - Catalog
+      summary: Get a target profile prompt
+      description: Reads one prompt live from the registry of a LITELLM target profile. Returns 404 when the profile or the prompt does not exist, 422 when the profile cannot expose prompts and 502 when the provider fails.
+      parameters:
+        - $ref: '#/components/parameters/TargetKindPath'
+        - $ref: '#/components/parameters/ProfileName'
+        - $ref: '#/components/parameters/RemotePromptId'
+      responses:
+        '200':
+          description: Target profile prompt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemotePrompt'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+        '502':
+          $ref: '#/components/responses/BadGateway502'
+  /health/live:
+    get:
+      operationId: getLiveness
+      tags:
+        - Health
+      summary: Liveness probe
+      description: Reports that the process is running. It does not check dependencies.
+      security: []
+      responses:
+        '200':
+          description: The process is running
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /health/ready:
+    get:
+      operationId: getReadiness
+      tags:
+        - Health
+      summary: Readiness probe
+      description: Reports whether the service can serve requests. It checks the database and returns 503 when a dependency is down. Check details never include connection data or secrets.
+      security: []
+      responses:
+        '200':
+          description: The service is ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: A dependency is down
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Authentication using an OpenID Connect access token.
+  parameters:
+    Offset:
+      name: offset
+      in: query
+      description: Number of records to skip.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Limit:
+      name: limit
+      in: query
+      description: Maximum records to return.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Order:
+      name: order
+      in: query
+      description: Direction applied to the selected sort field.
+      schema:
+        $ref: '#/components/schemas/SortOrder'
+    EvaluationSortBy:
+      name: sortBy
+      in: query
+      description: Field used to order evaluation suites.
+      schema:
+        $ref: '#/components/schemas/EvaluationSortBy'
+    EvaluationName:
+      name: name
+      in: query
+      description: Case-insensitive partial match on the evaluation name.
+      schema:
+        $ref: '#/components/schemas/EvaluationNameFilter'
+    TargetKindFilter:
+      name: targetKind
+      in: query
+      description: Return only evaluations with this target kind.
+      schema:
+        $ref: '#/components/schemas/TargetKind'
+    EvaluationId:
+      name: evaluationId
+      in: path
+      required: true
+      description: UUID of the evaluation.
+      schema:
+        $ref: '#/components/schemas/UUID'
+    EvaluationCaseSortBy:
+      name: sortBy
+      in: query
+      description: Field used to order evaluation cases.
+      schema:
+        $ref: '#/components/schemas/EvaluationCaseSortBy'
+    EvaluationCaseKindFilter:
+      name: kind
+      in: query
+      description: Return only cases of this kind.
+      schema:
+        $ref: '#/components/schemas/EvaluationCaseKind'
+    CaseId:
+      name: caseId
+      in: path
+      required: true
+      description: UUID of the evaluation case.
+      schema:
+        $ref: '#/components/schemas/UUID'
+    EvaluationRunSortBy:
+      name: sortBy
+      in: query
+      description: Field used to order evaluation runs.
+      schema:
+        $ref: '#/components/schemas/EvaluationRunSortBy'
+    EvaluationRunStatusFilter:
+      name: status
+      in: query
+      description: Return only runs in this lifecycle state.
+      schema:
+        $ref: '#/components/schemas/EvaluationRunStatus'
+    RunId:
+      name: runId
+      in: path
+      required: true
+      description: UUID of the evaluation run.
+      schema:
+        $ref: '#/components/schemas/UUID'
+    EvaluationResultSortBy:
+      name: sortBy
+      in: query
+      description: Field used to order evaluation results.
+      schema:
+        $ref: '#/components/schemas/EvaluationResultSortBy'
+    EvaluationResultPassedFilter:
+      name: passed
+      in: query
+      description: Return attempts where all metrics and trajectory constraints passed or failed.
+      schema:
+        $ref: '#/components/schemas/EvaluationResultPassedFilter'
+    EvaluationResultStatusFilter:
+      name: status
+      in: query
+      description: Return only result attempts with this outcome.
+      schema:
+        $ref: '#/components/schemas/EvaluationResultStatus'
+    EvaluationResultCaseIdFilter:
+      name: caseId
+      in: query
+      description: Return only result attempts for this evaluation case.
+      schema:
+        $ref: '#/components/schemas/UUID'
+    EvaluationResultMinScoreFilter:
+      name: minScore
+      in: query
+      description: Inclusive lower bound for the informational weighted aggregate score.
+      schema:
+        $ref: '#/components/schemas/EvaluationResultScore'
+    EvaluationResultMaxScoreFilter:
+      name: maxScore
+      in: query
+      description: Inclusive upper bound for the informational weighted aggregate score.
+      schema:
+        $ref: '#/components/schemas/EvaluationResultScore'
+    ResultId:
+      name: resultId
+      in: path
+      required: true
+      description: UUID of the evaluation result attempt.
+      schema:
+        $ref: '#/components/schemas/UUID'
+    BaselineRunId:
+      name: baselineRunId
+      in: query
+      description: Run used as the reference. When omitted, the baseline run of the evaluation is used; 422 is returned if the evaluation has no baseline.
+      schema:
+        $ref: '#/components/schemas/UUID'
+    ExperimentSortBy:
+      name: sortBy
+      in: query
+      description: Field used to sort experiments.
+      schema:
+        $ref: '#/components/schemas/ExperimentSortBy'
+    ExperimentEvaluationId:
+      name: evaluationId
+      in: query
+      description: Return only experiments of this evaluation.
+      schema:
+        $ref: '#/components/schemas/UUID'
+    ExperimentId:
+      name: experimentId
+      in: path
+      required: true
+      description: UUID of the experiment.
+      schema:
+        $ref: '#/components/schemas/UUID'
+    PromptSortBy:
+      name: sortBy
+      in: query
+      description: Field used to sort prompts.
+      schema:
+        $ref: '#/components/schemas/PromptSortBy'
+    PromptName:
+      name: name
+      in: query
+      description: Case-insensitive substring filter applied to prompt names.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        example: support
+    PromptId:
+      name: promptId
+      in: path
+      required: true
+      description: UUID of the prompt.
+      schema:
+        $ref: '#/components/schemas/UUID'
+    PromptVersionNumber:
+      name: version
+      in: path
+      required: true
+      description: Version number of the prompt.
+      schema:
+        type: integer
+        minimum: 1
+        example: 2
+    ProfileName:
+      name: profileName
+      in: path
+      required: true
+      description: Name of a provider profile configured in the service environment.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+    TargetProfileKindFilter:
+      name: kind
+      in: query
+      description: Return only target profiles of this kind.
+      schema:
+        $ref: '#/components/schemas/TargetKind'
+    TargetKindPath:
+      name: targetKind
+      in: path
+      required: true
+      description: Kind of target profile.
+      schema:
+        $ref: '#/components/schemas/TargetKind'
+    RemotePromptId:
+      name: promptId
+      in: path
+      required: true
+      description: Identifier of a prompt in the provider of the target profile. A version suffix such as `.v2` selects that version. It must start with a letter or digit followed by letters, digits, `_`, `.`, `:` or `-`; other values are rejected with 422.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        example: support-agent
+  schemas:
+    SortOrder:
+      title: SortOrder
+      description: Direction applied to a collection's selected sort field.
+      type: string
+      enum:
+        - ASC
+        - DESC
+      default: DESC
+      example: DESC
+    EvaluationSortBy:
+      title: EvaluationSortBy
+      description: Field used to order evaluation suites.
+      type: string
+      enum:
+        - NAME
+        - CREATED_AT
+        - UPDATED_AT
+      default: CREATED_AT
+      example: CREATED_AT
+    EvaluationNameFilter:
+      title: EvaluationNameFilter
+      description: Case-insensitive partial match for an evaluation suite name.
+      type: string
+      minLength: 1
+      maxLength: 255
+    TargetKind:
+      type: string
+      enum:
+        - LITELLM
+        - HTTP
+        - AILLM_RUNTIME
+    UUID:
+      type: string
+      format: uuid
+    ModelParameters:
+      title: ModelParameters
+      description: Sampling parameters sent with every target model call. Omitted values use the provider defaults.
+      type: object
+      additionalProperties: false
+      properties:
+        temperature:
+          type: number
+          minimum: 0
+          maximum: 2
+          example: 0
+        maxTokens:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+          example: 1024
+        topP:
+          type: number
+          minimum: 0
+          maximum: 1
+          example: 1
+        seed:
+          type: integer
+          example: 42
+    SimulatedToolResponse:
+      title: SimulatedToolResponse
+      description: Fixed output returned when a tool call matches arguments. A call matches when every configured argument equals the argument the model sent; unlisted arguments are ignored, so an empty object matches any call.
+      type: object
+      additionalProperties: false
+      required:
+        - arguments
+        - output
+      properties:
+        arguments:
+          type: object
+          additionalProperties: true
+          example:
+            orderId: A-1001
+        output:
+          type: string
+          maxLength: 100000
+          example: '{"status": "SHIPPED"}'
+    SimulatedTool:
+      title: SimulatedTool
+      description: Simulated function tool offered to the target model. The first matching response is returned; otherwise defaultOutput. Calls that match no response and have no defaultOutput, call an unknown tool or send invalid JSON arguments are returned to the model as errors and recorded as failed TOOL steps.
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          description: Function name, unique within the toolset.
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+          example: get_order_status
+        description:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          example: Returns the shipping status of an order.
+        parameters:
+          description: JSON Schema (draft 2020-12) of the function arguments. Defaults to an object without constraints.
+          type: object
+          additionalProperties: true
+          example:
+            type: object
+            properties:
+              orderId:
+                type: string
+            required:
+              - orderId
+        responses:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/SimulatedToolResponse'
+        defaultOutput:
+          type: string
+          maxLength: 100000
+          example: '{"error": "order not found"}'
+    PromptSource:
+      title: PromptSource
+      description: Registry that holds a prompt. LOCAL prompts live in Evalscore; LITELLM prompts are read from the gateway of the LITELLM target profile.
+      type: string
+      enum:
+        - LOCAL
+        - LITELLM
+      example: LOCAL
+    PromptRef:
+      title: PromptRef
+      description: Prompt applied by a LITELLM target. Without version, the latest version is resolved and pinned in the run promptSnapshot when the run is scheduled. LOCAL prompts are rendered by Evalscore with the case variables and their messages are sent before the case messages; every template variable must exist in the variables of each scheduled case. LITELLM prompts are applied by the gateway with the pinned version and the case variables.
+      type: object
+      additionalProperties: false
+      required:
+        - source
+        - promptId
+      properties:
+        source:
+          $ref: '#/components/schemas/PromptSource'
+        promptId:
+          description: UUID of a LOCAL prompt, or identifier of a LITELLM prompt without version suffix.
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+          example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        version:
+          type: integer
+          minimum: 1
+          example: 2
+    LiteLLMTarget:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - profile
+        - model
+      properties:
+        kind:
+          type: string
+          enum:
+            - LITELLM
+        profile:
+          type: string
+          minLength: 1
+          maxLength: 100
+        model:
+          type: string
+          minLength: 1
+          maxLength: 255
+        parameters:
+          $ref: '#/components/schemas/ModelParameters'
+        toolset:
+          description: 'Simulated tools with unique names. When present, the target runs as an agent: tool calls are answered with the simulated outputs until the model replies without tool calls or maxAgentTurns model calls are made.'
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/SimulatedTool'
+        maxAgentTurns:
+          description: Maximum model calls in the agent loop. Reaching it while the model still requests tools makes the attempt ERROR and keeps its trace.
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 5
+        prompt:
+          $ref: '#/components/schemas/PromptRef'
+    HttpTarget:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - profile
+      properties:
+        kind:
+          type: string
+          enum:
+            - HTTP
+        profile:
+          type: string
+          minLength: 1
+          maxLength: 100
+    AillmRuntimeTarget:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - profile
+        - model
+      properties:
+        kind:
+          type: string
+          enum:
+            - AILLM_RUNTIME
+        profile:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Named runtime profile containing the gateway URL and virtual key.
+        model:
+          type: string
+          minLength: 1
+          maxLength: 255
+    TargetConfiguration:
+      oneOf:
+        - $ref: '#/components/schemas/LiteLLMTarget'
+        - $ref: '#/components/schemas/HttpTarget'
+        - $ref: '#/components/schemas/AillmRuntimeTarget'
+      discriminator:
+        propertyName: kind
+        mapping:
+          LITELLM: '#/components/schemas/LiteLLMTarget'
+          HTTP: '#/components/schemas/HttpTarget'
+          AILLM_RUNTIME: '#/components/schemas/AillmRuntimeTarget'
+    JudgeConfiguration:
+      title: JudgeConfiguration
+      description: Configured profile and model used to create the evaluation judge.
+      type: object
+      additionalProperties: false
+      required:
+        - profile
+        - model
+      properties:
+        profile:
+          description: Name of a judge profile configured in the service environment. The profile defines the judge provider (see GET /v1/catalog/judge-profiles).
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: evaluation-judge
+        model:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Judge model identifier as understood by the provider of the judge profile. GET /v1/catalog/judge-profiles/{profileName}/models lists the models visible to that profile.
+          example: gpt-4.1-mini
+    MetricId:
+      title: MetricId
+      description: Identifier of a metric, unique within its scorecard.
+      type: string
+      minLength: 1
+      maxLength: 100
+      pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]*$
+      example: answer-relevancy
+    MetricKind:
+      title: MetricKind
+      description: The metric to apply. GET /v1/catalog/metrics describes its supported case kinds, required case fields, parameters, and judge requirements.
+      type: string
+      enum:
+        - G_EVAL
+        - ANSWER_RELEVANCY
+        - FAITHFULNESS
+        - HALLUCINATION
+        - CONTEXTUAL_PRECISION
+        - CONTEXTUAL_RECALL
+        - CONTEXTUAL_RELEVANCY
+        - SUMMARIZATION
+        - PROMPT_ALIGNMENT
+        - JSON_CORRECTNESS
+        - EXACT_MATCH
+        - PATTERN_MATCH
+        - TOXICITY
+        - BIAS
+        - PII_LEAKAGE
+        - MISUSE
+        - ROLE_VIOLATION
+        - NON_ADVICE
+        - CONVERSATIONAL_G_EVAL
+        - KNOWLEDGE_RETENTION
+        - ROLE_ADHERENCE
+        - CONVERSATION_COMPLETENESS
+        - TURN_RELEVANCY
+        - TOPIC_ADHERENCE
+        - TASK_COMPLETION
+        - TOOL_CORRECTNESS
+        - ARGUMENT_CORRECTNESS
+        - TOOL_PERMISSION
+        - TOOL_USE
+        - PLAN_QUALITY
+        - PLAN_ADHERENCE
+        - STEP_EFFICIENCY
+        - GOAL_ACCURACY
+        - AGENT_LOOP_DETECTION
+        - DECISION_QUALITY
+      example: G_EVAL
+    MetricConfiguration:
+      title: MetricConfiguration
+      description: One metric in a scorecard. Its identifier is unique within that scorecard.
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - threshold
+        - weight
+        - params
+      properties:
+        id:
+          $ref: '#/components/schemas/MetricId'
+        kind:
+          $ref: '#/components/schemas/MetricKind'
+        threshold:
+          type: number
+          minimum: 0
+          maximum: 1
+          example: 0.7
+        weight:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          description: Positive weight used to calculate the informational aggregate score.
+          example: 1
+        params:
+          description: Metric-specific parameters described by the metric catalog.
+          type: object
+          additionalProperties: true
+          example: {}
+    Scorecard:
+      title: Scorecard
+      description: Optional judge configuration and 1 to 100 metrics applied to each evaluation case. The judge is required when any metric has requiresJudge true in the metric catalog; otherwise the request is rejected with 422. Scorecards with only deterministic metrics may omit it.
+      type: object
+      additionalProperties: false
+      required:
+        - metrics
+      example:
+        judge:
+          profile: evaluation-judge
+          model: gpt-4.1-mini
+        metrics:
+          - id: answer-relevancy
+            kind: ANSWER_RELEVANCY
+            threshold: 0.7
+            weight: 1
+            params: {}
+      properties:
+        judge:
+          $ref: '#/components/schemas/JudgeConfiguration'
+        metrics:
+          description: Metrics in execution order; identifiers must be unique within the scorecard.
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/MetricConfiguration'
+          example:
+            - id: answer-relevancy
+              kind: ANSWER_RELEVANCY
+              threshold: 0.7
+              weight: 1
+              params: {}
+    Evaluation:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - target
+        - scorecard
+        - repetitions
+        - concurrency
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 5000
+          nullable: true
+        target:
+          $ref: '#/components/schemas/TargetConfiguration'
+        scorecard:
+          $ref: '#/components/schemas/Scorecard'
+        repetitions:
+          type: integer
+          minimum: 1
+          maximum: 100
+        concurrency:
+          type: integer
+          minimum: 1
+          maximum: 20
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    Pagination:
+      type: object
+      additionalProperties: false
+      required:
+        - offset
+        - limit
+        - total
+      properties:
+        offset:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+    EvaluationListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - pagination
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Evaluation'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+    ErrorDetails:
+      title: ErrorDetails
+      type: object
+      required:
+        - status
+        - title
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: |
+            URI reference identifying the problem type. When omitted, "about:blank" is assumed.
+          default: about:blank
+          example: /problems/invalid-request
+        status:
+          type: integer
+          format: int32
+          minimum: 100
+          maximum: 599
+          description: |
+            HTTP status code generated by the server for this occurrence of the problem.
+          example: 400
+        title:
+          type: string
+          maxLength: 1000
+          description: |
+            Short, human-readable summary of the problem type. It should remain stable across occurrences of the same problem.
+          example: Bad Request
+        detail:
+          type: string
+          maxLength: 5000
+          description: |
+            Human-readable explanation specific to this occurrence of the problem.
+          example: The request is invalid.
+        instance:
+          type: string
+          format: uri-reference
+          description: |
+            URI reference identifying this specific occurrence of the problem. It may be used to correlate the response with logs or traces.
+          example: /errors/01K5A8F7Q
+    CreateEvaluationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - target
+        - scorecard
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 5000
+          nullable: true
+        target:
+          $ref: '#/components/schemas/TargetConfiguration'
+        scorecard:
+          $ref: '#/components/schemas/Scorecard'
+        repetitions:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 1
+        concurrency:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 1
+    UpdateEvaluationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 5000
+          nullable: true
+        target:
+          $ref: '#/components/schemas/TargetConfiguration'
+        scorecard:
+          $ref: '#/components/schemas/Scorecard'
+        repetitions:
+          type: integer
+          minimum: 1
+          maximum: 100
+        concurrency:
+          type: integer
+          minimum: 1
+          maximum: 20
+    EvaluationCaseSortBy:
+      title: EvaluationCaseSortBy
+      description: Field used to order evaluation cases.
+      type: string
+      enum:
+        - CREATED_AT
+        - UPDATED_AT
+      default: CREATED_AT
+      example: CREATED_AT
+    EvaluationCaseKind:
+      type: string
+      enum:
+        - SINGLE_TURN
+        - MULTI_TURN
+        - TRAJECTORY
+    EvaluationCaseVariables:
+      title: EvaluationCaseVariables
+      description: JSON values available to a target that supports case variables.
+      type: object
+      maxProperties: 100
+      additionalProperties: true
+      example:
+        customerName: Ada
+    EvaluationCaseContext:
+      title: EvaluationCaseContext
+      description: Context passages associated with an evaluation case.
+      type: array
+      maxItems: 100
+      items:
+        type: string
+        minLength: 1
+        maxLength: 50000
+        example: The product supports offline operation.
+      example:
+        - The product supports offline operation.
+    ExpectedTool:
+      title: ExpectedTool
+      description: A tool expected in the target trace.
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: search_catalog
+        arguments:
+          description: Expected JSON arguments for the tool, when relevant.
+          type: object
+          additionalProperties: true
+          example:
+            query: winter coat
+    ExpectedTools:
+      title: ExpectedTools
+      description: Tools expected in the target trace.
+      type: array
+      maxItems: 100
+      items:
+        $ref: '#/components/schemas/ExpectedTool'
+      example:
+        - name: search_catalog
+          arguments:
+            query: winter coat
+    EvaluationCaseTags:
+      title: EvaluationCaseTags
+      description: Unique labels used to organise and filter evaluation cases.
+      type: array
+      maxItems: 50
+      uniqueItems: true
+      items:
+        type: string
+        minLength: 1
+        maxLength: 100
+        example: regression
+      example:
+        - regression
+        - returns
+    SingleTurnEvaluationCase:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - input
+        - expectedOutput
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        kind:
+          type: string
+          enum:
+            - SINGLE_TURN
+        input:
+          type: string
+          minLength: 1
+          maxLength: 50000
+          example: What is the return policy?
+        expectedOutput:
+          type: string
+          maxLength: 50000
+          nullable: true
+          example: Items can be returned within 30 days.
+        variables:
+          $ref: '#/components/schemas/EvaluationCaseVariables'
+        context:
+          $ref: '#/components/schemas/EvaluationCaseContext'
+        retrievalContext:
+          $ref: '#/components/schemas/EvaluationCaseContext'
+        expectedTools:
+          $ref: '#/components/schemas/ExpectedTools'
+        tags:
+          $ref: '#/components/schemas/EvaluationCaseTags'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    Message:
+      type: object
+      additionalProperties: false
+      required:
+        - role
+        - content
+      properties:
+        role:
+          type: string
+          enum:
+            - system
+            - user
+            - assistant
+            - tool
+          example: user
+        content:
+          type: string
+          minLength: 1
+          maxLength: 50000
+          example: Summarize the latest release notes.
+    MultiTurnEvaluationCase:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - messages
+        - expectedOutput
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        kind:
+          type: string
+          enum:
+            - MULTI_TURN
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Message'
+          example:
+            - role: user
+              content: What is the return policy?
+        expectedOutput:
+          type: string
+          maxLength: 50000
+          nullable: true
+          example: Items can be returned within 30 days.
+        variables:
+          $ref: '#/components/schemas/EvaluationCaseVariables'
+        context:
+          $ref: '#/components/schemas/EvaluationCaseContext'
+        retrievalContext:
+          $ref: '#/components/schemas/EvaluationCaseContext'
+        expectedTools:
+          $ref: '#/components/schemas/ExpectedTools'
+        tags:
+          $ref: '#/components/schemas/EvaluationCaseTags'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    TraceStepKind:
+      title: TraceStepKind
+      description: Normalized kind of an execution trace step shared by trajectory definitions and runs.
+      type: string
+      enum:
+        - MODEL
+        - TOOL
+        - AGENT
+    TrajectoryStepExpectation:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - name
+      properties:
+        kind:
+          $ref: '#/components/schemas/TraceStepKind'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+    TrajectoryExpectation:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        expectedSteps:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/TrajectoryStepExpectation'
+        forbiddenSteps:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/TrajectoryStepExpectation'
+        strictOrder:
+          type: boolean
+          default: true
+    TrajectoryEvaluationCase:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - input
+        - expectedOutput
+        - trajectory
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        kind:
+          type: string
+          enum:
+            - TRAJECTORY
+        input:
+          type: string
+          minLength: 1
+          maxLength: 50000
+          example: Find the latest delivery status.
+        expectedOutput:
+          type: string
+          maxLength: 50000
+          nullable: true
+          example: The parcel is in transit.
+        trajectory:
+          $ref: '#/components/schemas/TrajectoryExpectation'
+        variables:
+          $ref: '#/components/schemas/EvaluationCaseVariables'
+        context:
+          $ref: '#/components/schemas/EvaluationCaseContext'
+        retrievalContext:
+          $ref: '#/components/schemas/EvaluationCaseContext'
+        expectedTools:
+          $ref: '#/components/schemas/ExpectedTools'
+        tags:
+          $ref: '#/components/schemas/EvaluationCaseTags'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    EvaluationCase:
+      oneOf:
+        - $ref: '#/components/schemas/SingleTurnEvaluationCase'
+        - $ref: '#/components/schemas/MultiTurnEvaluationCase'
+        - $ref: '#/components/schemas/TrajectoryEvaluationCase'
+      discriminator:
+        propertyName: kind
+        mapping:
+          SINGLE_TURN: '#/components/schemas/SingleTurnEvaluationCase'
+          MULTI_TURN: '#/components/schemas/MultiTurnEvaluationCase'
+          TRAJECTORY: '#/components/schemas/TrajectoryEvaluationCase'
+    EvaluationCaseListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - pagination
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EvaluationCase'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+    CreateSingleTurnEvaluationCaseRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - input
+      properties:
+        kind:
+          type: string
+          enum:
+            - SINGLE_TURN
+        input:
+          type: string
+          minLength: 1
+          maxLength: 50000
+          example: What is the return policy?
+        expectedOutput:
+          type: string
+          maxLength: 50000
+          nullable: true
+          example: Items can be returned within 30 days.
+        variables:
+          $ref: '#/components/schemas/EvaluationCaseVariables'
+        context:
+          $ref: '#/components/schemas/EvaluationCaseContext'
+        retrievalContext:
+          $ref: '#/components/schemas/EvaluationCaseContext'
+        expectedTools:
+          $ref: '#/components/schemas/ExpectedTools'
+        tags:
+          $ref: '#/components/schemas/EvaluationCaseTags'
+    CreateMultiTurnEvaluationCaseRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - messages
+      properties:
+        kind:
+          type: string
+          enum:
+            - MULTI_TURN
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Message'
+          example:
+            - role: user
+              content: What is the return policy?
+        expectedOutput:
+          type: string
+          maxLength: 50000
+          nullable: true
+          example: Items can be returned within 30 days.
+        variables:
+          $ref: '#/components/schemas/EvaluationCaseVariables'
+        context:
+          $ref: '#/components/schemas/EvaluationCaseContext'
+        retrievalContext:
+          $ref: '#/components/schemas/EvaluationCaseContext'
+        expectedTools:
+          $ref: '#/components/schemas/ExpectedTools'
+        tags:
+          $ref: '#/components/schemas/EvaluationCaseTags'
+    CreateTrajectoryEvaluationCaseRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - input
+        - trajectory
+      properties:
+        kind:
+          type: string
+          enum:
+            - TRAJECTORY
+        input:
+          type: string
+          minLength: 1
+          maxLength: 50000
+          example: Find the latest delivery status.
+        expectedOutput:
+          type: string
+          maxLength: 50000
+          nullable: true
+          example: The parcel is in transit.
+        trajectory:
+          $ref: '#/components/schemas/TrajectoryExpectation'
+        variables:
+          $ref: '#/components/schemas/EvaluationCaseVariables'
+        context:
+          $ref: '#/components/schemas/EvaluationCaseContext'
+        retrievalContext:
+          $ref: '#/components/schemas/EvaluationCaseContext'
+        expectedTools:
+          $ref: '#/components/schemas/ExpectedTools'
+        tags:
+          $ref: '#/components/schemas/EvaluationCaseTags'
+    CreateEvaluationCaseRequest:
+      oneOf:
+        - $ref: '#/components/schemas/CreateSingleTurnEvaluationCaseRequest'
+        - $ref: '#/components/schemas/CreateMultiTurnEvaluationCaseRequest'
+        - $ref: '#/components/schemas/CreateTrajectoryEvaluationCaseRequest'
+      discriminator:
+        propertyName: kind
+        mapping:
+          SINGLE_TURN: '#/components/schemas/CreateSingleTurnEvaluationCaseRequest'
+          MULTI_TURN: '#/components/schemas/CreateMultiTurnEvaluationCaseRequest'
+          TRAJECTORY: '#/components/schemas/CreateTrajectoryEvaluationCaseRequest'
+    EvaluationCaseImportResponse:
+      title: EvaluationCaseImportResponse
+      description: Number of cases appended by one atomic JSONL import.
+      type: object
+      additionalProperties: false
+      required:
+        - importedCount
+      properties:
+        importedCount:
+          type: integer
+          minimum: 0
+          maximum: 1000
+          example: 2
+    EvaluationCaseImportProblem:
+      title: EvaluationCaseImportProblem
+      description: Problem Details with the source line numbers of invalid JSONL records.
+      allOf:
+        - $ref: '#/components/schemas/ErrorDetails'
+        - type: object
+          additionalProperties: true
+          required:
+            - invalidRecords
+          properties:
+            invalidRecords:
+              type: array
+              maxItems: 1000
+              items:
+                type: object
+                additionalProperties: false
+                required:
+                  - lineNumber
+                  - detail
+                properties:
+                  lineNumber:
+                    type: integer
+                    minimum: 1
+                    example: 2
+                  detail:
+                    type: string
+                    example: The record is missing the required input field.
+              example:
+                - lineNumber: 2
+                  detail: The record is missing the required input field.
+    EvaluationCaseImportLimitProblem:
+      title: EvaluationCaseImportLimitProblem
+      description: Problem Details for an exceeded JSONL import limit.
+      allOf:
+        - $ref: '#/components/schemas/ErrorDetails'
+        - type: object
+          properties:
+            lineNumber:
+              description: First line beyond the maximum record count, when applicable.
+              type: integer
+              minimum: 1
+              example: 1001
+    EvaluationRunSortBy:
+      title: EvaluationRunSortBy
+      description: Field used to order evaluation runs.
+      type: string
+      enum:
+        - CREATED_AT
+        - STARTED_AT
+        - FINISHED_AT
+        - STATUS
+      default: CREATED_AT
+      example: CREATED_AT
+    EvaluationRunStatus:
+      title: EvaluationRunStatus
+      description: Lifecycle state of an asynchronous evaluation run. COMPLETED means every attempt was processed, although some attempts may have an ERROR status. FAILED is reserved for run-level failures, such as unavailable configuration or infrastructure errors.
+      type: string
+      enum:
+        - CREATED
+        - RUNNING
+        - COMPLETED
+        - FAILED
+        - CANCELLED
+      example: COMPLETED
+    PromptMessage:
+      title: PromptMessage
+      description: One message of a prompt template. `{{variable}}` placeholders are replaced with the case variable of the same name; values that are not strings are rendered as JSON.
+      type: object
+      additionalProperties: false
+      required:
+        - role
+        - content
+      properties:
+        role:
+          type: string
+          enum:
+            - system
+            - user
+            - assistant
+          example: system
+        content:
+          type: string
+          minLength: 1
+          maxLength: 50000
+          example: You are a support agent helping {{customerName}}.
+    PromptMessages:
+      title: PromptMessages
+      description: Ordered template messages of a prompt version.
+      type: array
+      minItems: 1
+      maxItems: 50
+      items:
+        $ref: '#/components/schemas/PromptMessage'
+      example:
+        - role: system
+          content: You are a support agent helping {{customerName}}.
+    PromptTemplateVariable:
+      title: PromptTemplateVariable
+      description: Name of a `{{variable}}` placeholder used by a prompt template.
+      type: string
+      minLength: 1
+      maxLength: 100
+      pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+      example: customerName
+    PromptSnapshot:
+      title: PromptSnapshot
+      description: Prompt version resolved when the run was scheduled. messages is present for LOCAL prompts; template holds the raw LITELLM template when the gateway exposes it.
+      type: object
+      additionalProperties: false
+      required:
+        - source
+        - promptId
+        - version
+        - resolvedAt
+      properties:
+        source:
+          $ref: '#/components/schemas/PromptSource'
+        promptId:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        name:
+          type: string
+          maxLength: 255
+          nullable: true
+          example: support-agent
+        version:
+          type: integer
+          minimum: 1
+          example: 2
+        messages:
+          $ref: '#/components/schemas/PromptMessages'
+        template:
+          type: string
+          maxLength: 200000
+          nullable: true
+          example: 'System: You are a support agent helping {{customerName}}.'
+        variables:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/PromptTemplateVariable'
+          example:
+            - customerName
+        contentSha256:
+          description: SHA-256 of the resolved content; null when the content is not exposed.
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          nullable: true
+          example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+        resolvedAt:
+          type: string
+          format: date-time
+          example: '2026-05-02T10:00:00Z'
+    EvaluationRunSummary:
+      title: EvaluationRunSummary
+      description: Outcome counts of the result attempts persisted for a run.
+      type: object
+      additionalProperties: false
+      required:
+        - total
+        - passed
+        - failed
+        - errored
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        passed:
+          type: integer
+          minimum: 0
+        failed:
+          type: integer
+          minimum: 0
+        errored:
+          type: integer
+          minimum: 0
+    EvaluationResultStatus:
+      title: EvaluationResultStatus
+      description: Outcome of one result attempt. ERROR takes precedence if the target invocation or any metric could not be evaluated. Otherwise, PASSED means every configured metric met its threshold and trajectory constraints passed, while FAILED means at least one metric did not meet its threshold or a trajectory constraint failed.
+      type: string
+      enum:
+        - PASSED
+        - FAILED
+        - ERROR
+      example: PASSED
+    TraceStepStatus:
+      title: TraceStepStatus
+      description: Whether the step succeeded or failed.
+      type: string
+      enum:
+        - OK
+        - ERROR
+      default: OK
+    TokenUsage:
+      title: TokenUsage
+      description: Tokens consumed by one model call.
+      type: object
+      additionalProperties: false
+      required:
+        - promptTokens
+        - completionTokens
+        - totalTokens
+      properties:
+        promptTokens:
+          type: integer
+          minimum: 0
+        completionTokens:
+          type: integer
+          minimum: 0
+        totalTokens:
+          type: integer
+          minimum: 0
+        cachedTokens:
+          description: Prompt tokens served from the provider cache, when reported.
+          type: integer
+          minimum: 0
+          default: 0
+    ToolCall:
+      title: ToolCall
+      description: A tool invocation requested by a model step.
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 255
+          nullable: true
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        arguments:
+          description: JSON-encoded arguments. Listings return a preview of at most 5,000 characters; the trace endpoint returns the complete value.
+          type: string
+          nullable: true
+    TraceStep:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - input
+        - output
+        - startedAt
+        - finishedAt
+      properties:
+        id:
+          description: Identifier of the step, unique within its trace.
+          type: string
+          minLength: 1
+          maxLength: 100
+          nullable: true
+        parentId:
+          description: Identifier of the enclosing step (for example the agent step of a tool call).
+          type: string
+          minLength: 1
+          maxLength: 100
+          nullable: true
+        kind:
+          $ref: '#/components/schemas/TraceStepKind'
+        name:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 255
+        input:
+          description: Step input. Listings return a preview of at most 5,000 characters; the trace endpoint returns the complete persisted value.
+          type: string
+          nullable: true
+        output:
+          description: Step output. Listings return a preview of at most 5,000 characters; the trace endpoint returns the complete persisted value.
+          type: string
+          nullable: true
+        truncated:
+          description: Whether input, output or tool call arguments were shortened, either as a listing preview or by the service storage safety limit.
+          type: boolean
+          default: false
+        status:
+          $ref: '#/components/schemas/TraceStepStatus'
+        error:
+          description: Safe failure explanation when status is ERROR.
+          type: string
+          maxLength: 5000
+          nullable: true
+        usage:
+          $ref: '#/components/schemas/TokenUsage'
+        costUsd:
+          description: Cost of the step in US dollars, when known.
+          type: number
+          minimum: 0
+          nullable: true
+        ttftMs:
+          description: Time to first token in milliseconds, when reported by the target.
+          type: integer
+          minimum: 0
+          nullable: true
+        toolCalls:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ToolCall'
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+    EvaluationTrace:
+      type: object
+      additionalProperties: false
+      required:
+        - steps
+      example:
+        steps: []
+      properties:
+        steps:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/TraceStep'
+    DecisionVerdict:
+      title: DecisionVerdict
+      description: Judge verdict on one agent decision. The DECISION_QUALITY score is the mean of OPTIMAL 1, ACCEPTABLE 0.7, SUBOPTIMAL 0.3 and WRONG 0.
+      type: string
+      enum:
+        - OPTIMAL
+        - ACCEPTABLE
+        - SUBOPTIMAL
+        - WRONG
+      example: OPTIMAL
+    DecisionAuditEntry:
+      title: DecisionAuditEntry
+      description: Judge assessment of one MODEL step that requested tools or gave the final answer.
+      type: object
+      additionalProperties: false
+      required:
+        - stepId
+        - availableTools
+        - chosenAction
+        - verdict
+        - reason
+      properties:
+        stepId:
+          description: Identifier of the audited MODEL step in the target trace.
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: model-1
+        availableTools:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            maxLength: 255
+          example:
+            - get_order_status
+            - cancel_order
+        chosenAction:
+          description: The tool calls requested by the step, or its final answer.
+          type: string
+          maxLength: 5000
+          example: get_order_status({"orderId":"A-1001"})
+        verdict:
+          $ref: '#/components/schemas/DecisionVerdict'
+        betterAlternative:
+          description: A better action, when the verdict is not OPTIMAL.
+          type: string
+          maxLength: 5000
+          nullable: true
+        reason:
+          type: string
+          maxLength: 5000
+          example: The order status is needed before answering.
+    EvaluationMetricResult:
+      title: EvaluationMetricResult
+      description: Outcome of one configured metric for a result attempt. judgeTrace is a preview when available; the result trace endpoint returns full per-metric traces.
+      type: object
+      additionalProperties: false
+      required:
+        - metricId
+        - kind
+        - status
+        - score
+        - passed
+        - reasoning
+        - judgeCostUsd
+      properties:
+        metricId:
+          $ref: '#/components/schemas/MetricId'
+        kind:
+          $ref: '#/components/schemas/MetricKind'
+        status:
+          $ref: '#/components/schemas/EvaluationResultStatus'
+        score:
+          description: Normalized metric score, or null when this metric has an ERROR status.
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          example: 0.82
+        passed:
+          description: Whether the metric met its threshold, or null for ERROR status.
+          type: boolean
+          nullable: true
+          example: true
+        reasoning:
+          description: Judge reasoning, or null when this metric has an ERROR status.
+          type: string
+          maxLength: 50000
+          nullable: true
+          example: The answer directly addresses the return policy question.
+        judgeCostUsd:
+          description: Cost of this metric's judge calls in US dollars, or null when unknown.
+          type: number
+          minimum: 0
+          nullable: true
+          example: 0.002
+        judgeTrace:
+          $ref: '#/components/schemas/EvaluationTrace'
+        errorCode:
+          description: Machine-readable failure code for this metric when it has an ERROR status.
+          type: string
+          maxLength: 100
+          nullable: true
+          example: JUDGE_INVOCATION_ERROR
+        errorMessage:
+          description: Safe, truncated failure explanation for this metric.
+          type: string
+          maxLength: 5000
+          nullable: true
+          example: The judge provider could not complete the request.
+        decisionAudit:
+          description: Per-decision verdicts of a DECISION_QUALITY metric, in trace order. Absent for other metric kinds.
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/DecisionAuditEntry'
+    TrajectoryCheck:
+      type: object
+      additionalProperties: false
+      required:
+        - traceAvailable
+        - passed
+        - missingExpectedSteps
+        - encounteredForbiddenSteps
+      properties:
+        traceAvailable:
+          type: boolean
+          description: Whether the target returned trace evidence for deterministic validation.
+        passed:
+          type: boolean
+          description: Whether all trajectory constraints passed.
+        missingExpectedSteps:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrajectoryStepExpectation'
+        encounteredForbiddenSteps:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrajectoryStepExpectation'
+    EfficiencyReport:
+      title: EfficiencyReport
+      description: Deterministic efficiency of the target trace. A redundant tool call repeats an earlier call with the same name and arguments; a loop is a run of consecutive repetitions of the same tool-call sequence. latencyMs spans from the first step start to the last step end.
+      type: object
+      additionalProperties: false
+      required:
+        - modelCalls
+        - toolCalls
+        - redundantToolCalls
+        - loopsDetected
+        - totalTokens
+        - latencyMs
+      properties:
+        modelCalls:
+          type: integer
+          minimum: 0
+        toolCalls:
+          type: integer
+          minimum: 0
+        redundantToolCalls:
+          type: integer
+          minimum: 0
+        loopsDetected:
+          type: integer
+          minimum: 0
+        totalTokens:
+          type: integer
+          minimum: 0
+        costUsd:
+          type: number
+          minimum: 0
+          nullable: true
+        latencyMs:
+          type: integer
+          minimum: 0
+        ttftMs:
+          description: Time to first token of the first MODEL step, when reported.
+          type: integer
+          minimum: 0
+          nullable: true
+    UsageTotals:
+      title: UsageTotals
+      description: Totals over the MODEL steps of one trace. costUsd sums the costs reported by the steps and is null when no step reports a cost.
+      type: object
+      additionalProperties: false
+      required:
+        - modelCalls
+        - promptTokens
+        - completionTokens
+        - totalTokens
+        - cachedTokens
+      properties:
+        modelCalls:
+          type: integer
+          minimum: 0
+        promptTokens:
+          type: integer
+          minimum: 0
+        completionTokens:
+          type: integer
+          minimum: 0
+        totalTokens:
+          type: integer
+          minimum: 0
+        cachedTokens:
+          type: integer
+          minimum: 0
+        costUsd:
+          type: number
+          minimum: 0
+          nullable: true
+    ResultUsage:
+      title: ResultUsage
+      description: Usage of the target invocation and of the judge for one attempt. Judge totals are zero when the scorecard has no judge.
+      type: object
+      additionalProperties: false
+      required:
+        - target
+        - judge
+      properties:
+        target:
+          $ref: '#/components/schemas/UsageTotals'
+        judge:
+          $ref: '#/components/schemas/UsageTotals'
+    EvaluationResult:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - caseId
+        - attempt
+        - status
+        - score
+        - passed
+        - reasoning
+        - metricScores
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        caseId:
+          $ref: '#/components/schemas/UUID'
+        attempt:
+          type: integer
+          minimum: 1
+        status:
+          $ref: '#/components/schemas/EvaluationResultStatus'
+        output:
+          description: Target output. Listings return a preview of at most 5,000 characters; the trace endpoint returns the complete persisted value.
+          type: string
+          nullable: true
+        outputTruncated:
+          description: Whether output was shortened, either as a listing preview or by the service storage safety limit.
+          type: boolean
+          default: false
+        score:
+          description: Informational weighted aggregate score, or null when any metric in the attempt has an ERROR status.
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          example: 0.79
+        passed:
+          description: Whether every configured metric met its threshold, or null for ERROR attempts.
+          type: boolean
+          nullable: true
+          example: true
+        reasoning:
+          description: Summary reasoning for the attempt, or null when it has an ERROR status.
+          type: string
+          maxLength: 50000
+          nullable: true
+          example: All configured metrics met their thresholds.
+        metricScores:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EvaluationMetricResult'
+          example:
+            - metricId: answer-relevancy
+              kind: ANSWER_RELEVANCY
+              status: PASSED
+              score: 0.82
+              passed: true
+              reasoning: The answer directly addresses the return policy question.
+              judgeCostUsd: 0.002
+        errorCode:
+          description: Machine-readable failure code for ERROR attempts.
+          type: string
+          maxLength: 100
+          nullable: true
+          example: TARGET_INVOCATION_ERROR
+        errorMessage:
+          description: Safe, truncated failure explanation for ERROR attempts.
+          type: string
+          maxLength: 5000
+          nullable: true
+        trace:
+          $ref: '#/components/schemas/EvaluationTrace'
+        trajectory:
+          $ref: '#/components/schemas/TrajectoryCheck'
+        efficiency:
+          $ref: '#/components/schemas/EfficiencyReport'
+        usage:
+          $ref: '#/components/schemas/ResultUsage'
+        createdAt:
+          type: string
+          format: date-time
+    EvaluationRun:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - evaluationId
+        - status
+        - snapshot
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        evaluationId:
+          $ref: '#/components/schemas/UUID'
+        status:
+          $ref: '#/components/schemas/EvaluationRunStatus'
+        snapshot:
+          $ref: '#/components/schemas/Evaluation'
+        promptSnapshot:
+          $ref: '#/components/schemas/PromptSnapshot'
+        createdAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+        error:
+          type: string
+          maxLength: 5000
+        summary:
+          $ref: '#/components/schemas/EvaluationRunSummary'
+        results:
+          type: array
+          description: Persisted result attempts available when the run is retrieved.
+          items:
+            $ref: '#/components/schemas/EvaluationResult'
+    EvaluationRunListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - pagination
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EvaluationRun'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+    EvaluationBaseline:
+      title: EvaluationBaseline
+      description: Reference run used by comparisons and gates of an evaluation.
+      type: object
+      additionalProperties: false
+      required:
+        - evaluationId
+        - runId
+        - updatedAt
+      properties:
+        evaluationId:
+          $ref: '#/components/schemas/UUID'
+        runId:
+          $ref: '#/components/schemas/UUID'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-05-01T10:00:00Z'
+    SetEvaluationBaselineRequest:
+      title: SetEvaluationBaselineRequest
+      description: Selects a COMPLETED run of the evaluation as its baseline.
+      type: object
+      additionalProperties: false
+      required:
+        - runId
+      properties:
+        runId:
+          $ref: '#/components/schemas/UUID'
+    GateErrorPolicy:
+      title: GateErrorPolicy
+      description: How attempts that ended in ERROR are treated by the gate. FAIL counts them as failed attempts and as failed required metrics; EXCLUDE ignores them.
+      type: string
+      enum:
+        - FAIL
+        - EXCLUDE
+      default: FAIL
+      example: FAIL
+    GatePolicy:
+      title: GatePolicy
+      description: Quality gate stored for an evaluation.
+      type: object
+      additionalProperties: false
+      required:
+        - evaluationId
+        - requiredMetrics
+        - errorPolicy
+        - updatedAt
+      properties:
+        evaluationId:
+          $ref: '#/components/schemas/UUID'
+        minPassRate:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          example: 0.85
+        maxScoreDrop:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          example: 0.05
+        maxCostIncrease:
+          type: number
+          minimum: 0
+          maximum: 100
+          nullable: true
+          example: 0.2
+        requiredMetrics:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/MetricId'
+          example:
+            - answer-relevancy
+        errorPolicy:
+          $ref: '#/components/schemas/GateErrorPolicy'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-05-01T10:00:00Z'
+    GatePolicyRequest:
+      title: GatePolicyRequest
+      description: Quality gate of an evaluation. At least one of minPassRate, maxScoreDrop, maxCostIncrease or requiredMetrics must be set; required metrics must exist in the current scorecard.
+      type: object
+      additionalProperties: false
+      properties:
+        minPassRate:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          example: 0.85
+        maxScoreDrop:
+          description: Largest allowed drop of the mean score against the baseline.
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          example: 0.05
+        maxCostIncrease:
+          description: Largest allowed relative increase of the total target cost, e.g. 0.2 is 20%.
+          type: number
+          minimum: 0
+          maximum: 100
+          nullable: true
+          example: 0.2
+        requiredMetrics:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/MetricId'
+          example:
+            - answer-relevancy
+        errorPolicy:
+          $ref: '#/components/schemas/GateErrorPolicy'
+    EvaluationResultSortBy:
+      title: EvaluationResultSortBy
+      description: Field used to order evaluation results.
+      type: string
+      enum:
+        - CREATED_AT
+        - SCORE
+        - ATTEMPT
+      default: CREATED_AT
+      example: CREATED_AT
+    EvaluationResultPassedFilter:
+      title: EvaluationResultPassedFilter
+      description: Whether every metric and trajectory constraint passed for an attempt.
+      type: boolean
+    EvaluationResultScore:
+      title: EvaluationResultScore
+      description: A normalized evaluation result score.
+      type: number
+      minimum: 0
+      maximum: 1
+      example: 0.82
+    EvaluationResultListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - pagination
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EvaluationResult'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+    EvaluationMetricTrace:
+      title: EvaluationMetricTrace
+      description: Complete judge trace for one scorecard metric in a result attempt.
+      type: object
+      additionalProperties: false
+      required:
+        - metricId
+        - trace
+      properties:
+        metricId:
+          $ref: '#/components/schemas/MetricId'
+        trace:
+          $ref: '#/components/schemas/EvaluationTrace'
+    EvaluationResultTrace:
+      title: EvaluationResultTrace
+      description: Complete persisted execution evidence of one result attempt.
+      type: object
+      additionalProperties: false
+      required:
+        - resultId
+        - outputTruncated
+      properties:
+        resultId:
+          $ref: '#/components/schemas/UUID'
+        output:
+          type: string
+          nullable: true
+        outputTruncated:
+          description: Whether output was shortened by the service storage safety limit.
+          type: boolean
+        trace:
+          $ref: '#/components/schemas/EvaluationTrace'
+        metricTraces:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EvaluationMetricTrace'
+          example:
+            - metricId: answer-relevancy
+              trace:
+                steps: []
+    LatencyPercentiles:
+      title: LatencyPercentiles
+      description: Percentiles of the per-attempt trace latency in milliseconds, using linear interpolation. The containing latencyMs property is omitted when no attempt reported a latency.
+      type: object
+      additionalProperties: false
+      required:
+        - p50
+        - p95
+      properties:
+        p50:
+          type: number
+          minimum: 0
+          example: 1250
+        p95:
+          type: number
+          minimum: 0
+          example: 3100
+    RunStats:
+      title: RunStats
+      description: Aggregate statistics of a run. passRate counts ERROR attempts as not passed; meanScore is the case-weighted mean over attempts that did not end in ERROR. totalCostUsd is null when no attempt reported a target cost.
+      type: object
+      additionalProperties: false
+      required:
+        - runId
+        - attempts
+        - cases
+      properties:
+        runId:
+          $ref: '#/components/schemas/UUID'
+        attempts:
+          $ref: '#/components/schemas/EvaluationRunSummary'
+        cases:
+          type: integer
+          minimum: 0
+          example: 40
+        passRate:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          example: 0.85
+        meanScore:
+          type: number
+          nullable: true
+          example: 0.81
+        totalCostUsd:
+          type: number
+          minimum: 0
+          nullable: true
+          example: 0.42
+        latencyMs:
+          $ref: '#/components/schemas/LatencyPercentiles'
+    ComparisonSummary:
+      title: ComparisonSummary
+      description: Statistics of both runs and the candidate minus baseline deltas. costIncrease is relative to the baseline cost and null when either cost is unknown or the baseline cost is zero.
+      type: object
+      additionalProperties: false
+      required:
+        - baseline
+        - candidate
+        - passRateDelta
+        - scoreDelta
+        - costIncrease
+      properties:
+        baseline:
+          $ref: '#/components/schemas/RunStats'
+        candidate:
+          $ref: '#/components/schemas/RunStats'
+        passRateDelta:
+          type: number
+          nullable: true
+          example: 0.05
+        scoreDelta:
+          type: number
+          nullable: true
+          example: 0.03
+        costIncrease:
+          type: number
+          nullable: true
+          example: -0.1
+    MetricComparison:
+      title: MetricComparison
+      description: Mean score and pass rate of one metric in both runs over attempts that scored it. Null values mean the metric was not scored in that run.
+      type: object
+      additionalProperties: false
+      required:
+        - metricId
+        - kind
+        - baselineMean
+        - candidateMean
+        - delta
+        - baselinePassRate
+        - candidatePassRate
+      properties:
+        metricId:
+          $ref: '#/components/schemas/MetricId'
+        kind:
+          $ref: '#/components/schemas/MetricKind'
+        baselineMean:
+          type: number
+          nullable: true
+          example: 0.8
+        candidateMean:
+          type: number
+          nullable: true
+          example: 0.84
+        delta:
+          type: number
+          nullable: true
+          example: 0.04
+        baselinePassRate:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          example: 0.85
+        candidatePassRate:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          example: 0.85
+    CaseChange:
+      title: CaseChange
+      description: Change of a case between runs. A lower pass rate is a REGRESSION and a higher one an IMPROVEMENT; with equal pass rates, a mean score change larger than 0.01 decides. ADDED and REMOVED cases exist in only one run.
+      type: string
+      enum:
+        - REGRESSION
+        - IMPROVEMENT
+        - UNCHANGED
+        - ADDED
+        - REMOVED
+      example: REGRESSION
+    CaseComparison:
+      title: CaseComparison
+      description: Per-case outcome in both runs, matched by case id.
+      type: object
+      additionalProperties: false
+      required:
+        - caseId
+        - baselineScore
+        - candidateScore
+        - delta
+        - baselinePassRate
+        - candidatePassRate
+        - change
+      properties:
+        caseId:
+          $ref: '#/components/schemas/UUID'
+        baselineScore:
+          type: number
+          nullable: true
+          example: 0.9
+        candidateScore:
+          type: number
+          nullable: true
+          example: 0.6
+        delta:
+          type: number
+          nullable: true
+          example: -0.3
+        baselinePassRate:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          example: 0.85
+        candidatePassRate:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          example: 0.85
+        change:
+          $ref: '#/components/schemas/CaseChange'
+    PairedComparison:
+      title: PairedComparison
+      description: Paired bootstrap of the candidate minus baseline mean score over the cases scored in both runs. pValue is twice the smaller tail of the bootstrap distribution around zero; significant is true when the 95% interval excludes zero. Null bounds mean there were no shared cases.
+      type: object
+      additionalProperties: false
+      required:
+        - scoreDelta
+        - lower
+        - upper
+        - pValue
+        - significant
+        - sharedCases
+      properties:
+        scoreDelta:
+          type: number
+          nullable: true
+          example: 0.06
+        lower:
+          type: number
+          nullable: true
+          example: 0.01
+        upper:
+          type: number
+          nullable: true
+          example: 0.11
+        pValue:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          example: 0.02
+        significant:
+          type: boolean
+          example: true
+        sharedCases:
+          type: integer
+          minimum: 0
+          example: 40
+    GateVerdictValue:
+      title: GateVerdictValue
+      description: PASS when no check FAILED.
+      type: string
+      enum:
+        - PASS
+        - FAIL
+      example: PASS
+    GateRule:
+      title: GateRule
+      description: Rule checked by a gate. MIN_PASS_RATE compares the run pass rate with minPassRate. MAX_SCORE_DROP compares the baseline mean score minus the run mean score with maxScoreDrop. MAX_COST_INCREASE compares the relative increase of the total target cost with maxCostIncrease. REQUIRED_METRIC requires every counted attempt to pass the metric.
+      type: string
+      enum:
+        - MIN_PASS_RATE
+        - MAX_SCORE_DROP
+        - MAX_COST_INCREASE
+        - REQUIRED_METRIC
+      example: MIN_PASS_RATE
+    GateCheckStatus:
+      title: GateCheckStatus
+      description: Outcome of one gate check. SKIPPED means the check could not be evaluated, for example without a baseline or a known cost, and does not fail the gate.
+      type: string
+      enum:
+        - PASSED
+        - FAILED
+        - SKIPPED
+      example: PASSED
+    GateCheck:
+      title: GateCheck
+      description: One rule of the gate policy checked against a run.
+      type: object
+      additionalProperties: false
+      required:
+        - rule
+        - status
+      properties:
+        rule:
+          $ref: '#/components/schemas/GateRule'
+        metricId:
+          $ref: '#/components/schemas/MetricId'
+        status:
+          $ref: '#/components/schemas/GateCheckStatus'
+        actual:
+          type: number
+          nullable: true
+          example: 0.9
+        limit:
+          type: number
+          nullable: true
+          example: 0.8
+        detail:
+          type: string
+          maxLength: 1000
+          nullable: true
+          example: Pass rate 0.90 is at least 0.80.
+    GateVerdict:
+      title: GateVerdict
+      description: Deterministic verdict of the evaluation gate policy for a run.
+      type: object
+      additionalProperties: false
+      required:
+        - runId
+        - verdict
+        - checks
+      properties:
+        runId:
+          $ref: '#/components/schemas/UUID'
+        baselineRunId:
+          $ref: '#/components/schemas/UUID'
+        verdict:
+          $ref: '#/components/schemas/GateVerdictValue'
+        checks:
+          type: array
+          maxItems: 60
+          items:
+            $ref: '#/components/schemas/GateCheck'
+    RunComparison:
+      title: RunComparison
+      description: Comparison of a candidate run against a baseline run of the same evaluation. gate is omitted when the evaluation has no gate policy.
+      type: object
+      additionalProperties: false
+      required:
+        - runId
+        - baselineRunId
+        - summary
+        - metrics
+        - cases
+        - regressions
+        - improvements
+        - significance
+      properties:
+        runId:
+          $ref: '#/components/schemas/UUID'
+        baselineRunId:
+          $ref: '#/components/schemas/UUID'
+        summary:
+          $ref: '#/components/schemas/ComparisonSummary'
+        metrics:
+          description: Metrics scored in either run, in the order of the candidate scorecard followed by metrics only present in the baseline.
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/MetricComparison'
+        cases:
+          description: Cases of either run ordered by change (REGRESSION, IMPROVEMENT, REMOVED, ADDED, UNCHANGED) and then by case id. Only the first 10000 are listed; regressions and improvements count every case.
+          type: array
+          maxItems: 10000
+          items:
+            $ref: '#/components/schemas/CaseComparison'
+        regressions:
+          type: integer
+          minimum: 0
+          example: 2
+        improvements:
+          type: integer
+          minimum: 0
+          example: 5
+        significance:
+          $ref: '#/components/schemas/PairedComparison'
+        gate:
+          $ref: '#/components/schemas/GateVerdict'
+    ExperimentSortBy:
+      title: ExperimentSortBy
+      description: Field used to sort experiments.
+      type: string
+      enum:
+        - CREATED_AT
+        - NAME
+      default: CREATED_AT
+      example: CREATED_AT
+    VariantName:
+      title: VariantName
+      description: Name of an experiment variant, unique within the experiment.
+      type: string
+      minLength: 1
+      maxLength: 100
+      pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]*$
+      example: gpt-4o-mini
+    ExperimentVariant:
+      title: ExperimentVariant
+      description: A variant with the run that evaluates it.
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - target
+        - runId
+        - runStatus
+      properties:
+        name:
+          $ref: '#/components/schemas/VariantName'
+        target:
+          $ref: '#/components/schemas/TargetConfiguration'
+        runId:
+          $ref: '#/components/schemas/UUID'
+        runStatus:
+          $ref: '#/components/schemas/EvaluationRunStatus'
+    ExperimentStatus:
+      title: ExperimentStatus
+      description: Derived state of an experiment. RUNNING while a variant run or the requested arena is not terminal; FAILED when any variant run did not complete or the arena failed; COMPLETED otherwise.
+      type: string
+      enum:
+        - RUNNING
+        - COMPLETED
+        - FAILED
+      example: RUNNING
+    ArenaSettings:
+      title: ArenaSettings
+      description: Pairwise arena judged by the scorecard judge of the evaluation, which is then required. For every case and attempt the judge picks the best output among the variants that answered.
+      type: object
+      additionalProperties: false
+      required:
+        - criteria
+      properties:
+        criteria:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          example: Choose the answer that solves the customer issue most accurately and concisely.
+    ArenaStatus:
+      title: ArenaStatus
+      description: State of the pairwise arena. PENDING waits until every variant run is terminal.
+      type: string
+      enum:
+        - NOT_REQUESTED
+        - PENDING
+        - RUNNING
+        - COMPLETED
+        - FAILED
+      example: PENDING
+    Experiment:
+      title: Experiment
+      description: A set of runs that evaluate several targets on the same dataset.
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - evaluationId
+        - variants
+        - baselineVariant
+        - repetitions
+        - status
+        - arenaStatus
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: Support model comparison
+        description:
+          type: string
+          maxLength: 5000
+          nullable: true
+          example: Compares two models on the support dataset.
+        evaluationId:
+          $ref: '#/components/schemas/UUID'
+        variants:
+          type: array
+          minItems: 2
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/ExperimentVariant'
+        baselineVariant:
+          $ref: '#/components/schemas/VariantName'
+        repetitions:
+          type: integer
+          minimum: 1
+          maximum: 10
+          example: 3
+        status:
+          $ref: '#/components/schemas/ExperimentStatus'
+        arena:
+          $ref: '#/components/schemas/ArenaSettings'
+        arenaStatus:
+          $ref: '#/components/schemas/ArenaStatus'
+        arenaError:
+          type: string
+          maxLength: 5000
+          nullable: true
+          example: The judge profile is not available.
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-05-01T10:00:00Z'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-05-01T10:05:00Z'
+    ExperimentListResponse:
+      title: ExperimentListResponse
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - pagination
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Experiment'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+    ExperimentVariantRequest:
+      title: ExperimentVariantRequest
+      description: A target evaluated against the experiment dataset.
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - target
+      properties:
+        name:
+          $ref: '#/components/schemas/VariantName'
+        target:
+          $ref: '#/components/schemas/TargetConfiguration'
+    CreateExperimentRequest:
+      title: CreateExperimentRequest
+      description: Runs the cases and scorecard of an evaluation once per variant. Variant names must be unique and baselineVariant must name one of them.
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - evaluationId
+        - variants
+        - baselineVariant
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: Support model comparison
+        description:
+          type: string
+          maxLength: 5000
+          nullable: true
+          example: Compares two models on the support dataset.
+        evaluationId:
+          $ref: '#/components/schemas/UUID'
+        variants:
+          type: array
+          minItems: 2
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/ExperimentVariantRequest'
+        baselineVariant:
+          $ref: '#/components/schemas/VariantName'
+        repetitions:
+          description: Attempts per case and variant. Defaults to the evaluation repetitions, capped at 10.
+          type: integer
+          minimum: 1
+          maximum: 10
+          nullable: true
+          example: 3
+        arena:
+          $ref: '#/components/schemas/ArenaSettings'
+    RatingSource:
+      title: RatingSource
+      description: Origin of the Elo ratings. ARENA uses the arena judge winners; SCORE uses per-case duels decided by the mean score.
+      type: string
+      enum:
+        - SCORE
+        - ARENA
+      example: SCORE
+    ScoreEstimate:
+      title: ScoreEstimate
+      description: Case-weighted mean score with a 95% percentile bootstrap confidence interval. Each case contributes the mean score of its attempts that did not end in ERROR; cases are resampled with replacement.
+      type: object
+      additionalProperties: false
+      required:
+        - mean
+        - lower
+        - upper
+      properties:
+        mean:
+          type: number
+          example: 0.81
+        lower:
+          type: number
+          example: 0.74
+        upper:
+          type: number
+          example: 0.87
+    MetricEstimate:
+      title: MetricEstimate
+      description: Case-weighted mean score of one metric with a 95% bootstrap interval, and the share of scored metric results that passed.
+      type: object
+      additionalProperties: false
+      required:
+        - metricId
+        - kind
+        - mean
+        - lower
+        - upper
+        - passRate
+      properties:
+        metricId:
+          $ref: '#/components/schemas/MetricId'
+        kind:
+          $ref: '#/components/schemas/MetricKind'
+        mean:
+          type: number
+          example: 0.83
+        lower:
+          type: number
+          example: 0.77
+        upper:
+          type: number
+          example: 0.88
+        passRate:
+          type: number
+          minimum: 0
+          maximum: 1
+          example: 0.9
+    ToolConfusionEntry:
+      title: ToolConfusionEntry
+      description: How often the target called tool `chosen` at the position where the case expected tool `expected`. A null expected tool is an extra call and a null chosen tool is a missing call.
+      type: object
+      additionalProperties: false
+      required:
+        - count
+      properties:
+        expected:
+          type: string
+          maxLength: 100
+          nullable: true
+          example: lookup_order
+        chosen:
+          type: string
+          maxLength: 100
+          nullable: true
+          example: search_orders
+        count:
+          type: integer
+          minimum: 1
+          example: 4
+    LeaderboardEntry:
+      title: LeaderboardEntry
+      description: Statistics of one variant. passRate, passAtK and passHatK count ERROR attempts as not passed; scores ignore them. Statistics are null when the variant run did not complete.
+      type: object
+      additionalProperties: false
+      required:
+        - variant
+        - runId
+        - runStatus
+        - rank
+        - attempts
+        - metrics
+        - pareto
+        - wins
+        - losses
+        - ties
+        - toolConfusion
+      properties:
+        variant:
+          $ref: '#/components/schemas/VariantName'
+        runId:
+          $ref: '#/components/schemas/UUID'
+        runStatus:
+          $ref: '#/components/schemas/EvaluationRunStatus'
+        rank:
+          description: 1-based position by Elo, then mean score. Variants without statistics come last.
+          type: integer
+          minimum: 1
+          example: 1
+        attempts:
+          $ref: '#/components/schemas/EvaluationRunSummary'
+        passRate:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          example: 0.85
+        score:
+          $ref: '#/components/schemas/ScoreEstimate'
+        metrics:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/MetricEstimate'
+        passAtK:
+          description: Mean over cases of the probability that at least one of k attempts passes.
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          example: 0.95
+        passHatK:
+          description: Mean over cases of the probability that all k attempts pass.
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          example: 0.7
+        meanCostUsd:
+          description: Mean target cost per attempt with a known cost.
+          type: number
+          minimum: 0
+          nullable: true
+          example: 0.0021
+        totalCostUsd:
+          type: number
+          minimum: 0
+          nullable: true
+          example: 0.25
+        latencyMs:
+          $ref: '#/components/schemas/LatencyPercentiles'
+        elo:
+          description: Bradley-Terry strength on the Elo scale centred on 1000.
+          type: number
+          nullable: true
+          example: 1043.5
+        wins:
+          type: integer
+          minimum: 0
+          example: 25
+        losses:
+          type: integer
+          minimum: 0
+          example: 10
+        ties:
+          type: integer
+          minimum: 0
+          example: 5
+        pareto:
+          description: True when no other variant is at least as good in mean score, mean cost and p50 latency and strictly better in one of them. Unknown dimensions are not compared.
+          type: boolean
+          example: true
+        comparison:
+          $ref: '#/components/schemas/PairedComparison'
+        toolConfusion:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/ToolConfusionEntry'
+    Leaderboard:
+      title: Leaderboard
+      description: Deterministic ranking of the experiment variants. Bootstrap resampling uses a seed derived from the experiment id, so repeated requests return the same intervals. comparison is null for the baseline variant.
+      type: object
+      additionalProperties: false
+      required:
+        - experimentId
+        - evaluationId
+        - baselineVariant
+        - k
+        - ratingSource
+        - confidenceLevel
+        - bootstrapResamples
+        - entries
+      properties:
+        experimentId:
+          $ref: '#/components/schemas/UUID'
+        evaluationId:
+          $ref: '#/components/schemas/UUID'
+        baselineVariant:
+          $ref: '#/components/schemas/VariantName'
+        k:
+          description: Attempts per case used by passAtK and passHatK.
+          type: integer
+          minimum: 1
+          example: 3
+        ratingSource:
+          $ref: '#/components/schemas/RatingSource'
+        confidenceLevel:
+          type: number
+          minimum: 0
+          maximum: 1
+          example: 0.95
+        bootstrapResamples:
+          type: integer
+          minimum: 1
+          example: 1000
+        entries:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/LeaderboardEntry'
+    PromptSortBy:
+      title: PromptSortBy
+      description: Field used to sort prompts.
+      type: string
+      enum:
+        - NAME
+        - CREATED_AT
+        - UPDATED_AT
+      default: UPDATED_AT
+      example: UPDATED_AT
+    Prompt:
+      title: Prompt
+      description: A named prompt whose content is kept as immutable versions.
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - latestVersion
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        name:
+          description: Unique prompt name.
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: support-agent
+        description:
+          type: string
+          maxLength: 5000
+          nullable: true
+          example: System prompt of the customer support agent.
+        latestVersion:
+          description: Highest version number of the prompt.
+          type: integer
+          minimum: 1
+          example: 3
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-05-01T10:00:00Z'
+        updatedAt:
+          type: string
+          format: date-time
+          example: '2026-05-02T10:00:00Z'
+    PromptListResponse:
+      title: PromptListResponse
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - pagination
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Prompt'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+    PromptVersionOrigin:
+      title: PromptVersionOrigin
+      description: How a prompt version was produced.
+      type: string
+      enum:
+        - MANUAL
+        - OPTIMIZER
+        - IMPORTED
+      default: MANUAL
+      example: MANUAL
+    CreatePromptRequest:
+      title: CreatePromptRequest
+      description: Creates a prompt together with its version 1.
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - messages
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: support-agent
+        description:
+          type: string
+          maxLength: 5000
+          nullable: true
+          example: System prompt of the customer support agent.
+        messages:
+          $ref: '#/components/schemas/PromptMessages'
+        origin:
+          $ref: '#/components/schemas/PromptVersionOrigin'
+        notes:
+          type: string
+          maxLength: 5000
+          nullable: true
+          example: Initial version.
+    UpdatePromptRequest:
+      title: UpdatePromptRequest
+      description: Updates prompt metadata. Content changes require a new version.
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: support-agent
+        description:
+          type: string
+          maxLength: 5000
+          nullable: true
+          example: System prompt of the customer support agent.
+    PromptVersion:
+      title: PromptVersion
+      description: Immutable content of one prompt version.
+      type: object
+      additionalProperties: false
+      required:
+        - promptId
+        - version
+        - messages
+        - variables
+        - origin
+        - contentSha256
+        - createdAt
+      properties:
+        promptId:
+          $ref: '#/components/schemas/UUID'
+        version:
+          type: integer
+          minimum: 1
+          example: 3
+        messages:
+          $ref: '#/components/schemas/PromptMessages'
+        variables:
+          description: Distinct template variables in order of first appearance.
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/PromptTemplateVariable'
+          example:
+            - customerName
+        origin:
+          $ref: '#/components/schemas/PromptVersionOrigin'
+        notes:
+          type: string
+          maxLength: 5000
+          nullable: true
+          example: Shorter instructions.
+        author:
+          description: Subject of the access token that created the version.
+          type: string
+          maxLength: 255
+          nullable: true
+          example: user-123
+        contentSha256:
+          description: SHA-256 of the canonical JSON of the template messages.
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-05-02T10:00:00Z'
+    PromptVersionListResponse:
+      title: PromptVersionListResponse
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - pagination
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/PromptVersion'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+    CreatePromptVersionRequest:
+      title: CreatePromptVersionRequest
+      description: Appends a new immutable version to a prompt.
+      type: object
+      additionalProperties: false
+      required:
+        - messages
+      properties:
+        messages:
+          $ref: '#/components/schemas/PromptMessages'
+        origin:
+          $ref: '#/components/schemas/PromptVersionOrigin'
+        notes:
+          type: string
+          maxLength: 5000
+          nullable: true
+          example: Shorter instructions.
+    MetricFamily:
+      title: MetricFamily
+      description: Group of quality questions a metric answers.
+      type: string
+      enum:
+        - RESPONSE
+        - SAFETY
+        - CONVERSATION
+        - AGENT
+      example: RESPONSE
+    EvaluationCaseField:
+      title: EvaluationCaseField
+      description: A field that may be required to evaluate a case.
+      type: string
+      enum:
+        - input
+        - messages
+        - expectedOutput
+        - trajectory
+        - variables
+        - context
+        - retrievalContext
+        - expectedTools
+        - tags
+      example: input
+    MetricCaseRequirement:
+      title: MetricCaseRequirement
+      description: Case kind and fields required to run a metric.
+      type: object
+      additionalProperties: false
+      required:
+        - caseKind
+        - requiredFields
+      properties:
+        caseKind:
+          type: string
+          enum:
+            - SINGLE_TURN
+            - MULTI_TURN
+            - TRAJECTORY
+          example: SINGLE_TURN
+        requiredFields:
+          type: array
+          maxItems: 9
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/EvaluationCaseField'
+          example:
+            - input
+    MetricParameterType:
+      title: MetricParameterType
+      description: Data type of a metric-specific parameter.
+      type: string
+      enum:
+        - STRING
+        - NUMBER
+        - BOOLEAN
+        - OBJECT
+        - ARRAY
+      example: STRING
+    MetricParameterDefinition:
+      title: MetricParameterDefinition
+      description: A configuration parameter accepted by a metric.
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - type
+        - isRequired
+        - description
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: criteria
+        type:
+          $ref: '#/components/schemas/MetricParameterType'
+        isRequired:
+          type: boolean
+          example: true
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          example: Instructions describing what the judge should assess.
+    MetricDefinition:
+      title: MetricDefinition
+      description: A metric that an evaluator can apply.
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - name
+        - family
+        - description
+        - requiresJudge
+        - caseRequirements
+        - parameters
+      properties:
+        kind:
+          $ref: '#/components/schemas/MetricKind'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: G-Eval
+        family:
+          $ref: '#/components/schemas/MetricFamily'
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          example: Scores an output against reference criteria using an LLM judge.
+        requiresJudge:
+          description: Whether the metric requires a configured LLM judge. A scorecard that contains such a metric must define a judge.
+          type: boolean
+          example: true
+        caseRequirements:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/MetricCaseRequirement'
+          example:
+            - caseKind: SINGLE_TURN
+              requiredFields:
+                - input
+        parameters:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/MetricParameterDefinition'
+          example:
+            - name: criteria
+              type: STRING
+              isRequired: true
+              description: Instructions describing what the judge should assess.
+    MetricCatalog:
+      title: MetricCatalog
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/MetricDefinition'
+    JudgeProvider:
+      title: JudgeProvider
+      description: Provider used to build the LLM-as-a-judge model of a judge profile.
+      type: string
+      enum:
+        - LITELLM
+        - OPENAI
+        - AZURE_OPENAI
+        - OLLAMA
+    JudgeProfile:
+      title: JudgeProfile
+      description: A judge profile configured in the service environment, without secrets.
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - provider
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        provider:
+          $ref: '#/components/schemas/JudgeProvider'
+    JudgeProfileCatalog:
+      title: JudgeProfileCatalog
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/JudgeProfile'
+    ModelAvailabilityStatus:
+      title: ModelAvailabilityStatus
+      description: AVAILABLE when the provider answered with its model catalogue, UNAVAILABLE when it could not be reached or rejected the request, and UNKNOWN when the profile cannot expose a catalogue (for example HTTP targets).
+      type: string
+      enum:
+        - AVAILABLE
+        - UNAVAILABLE
+        - UNKNOWN
+    ModelDescriptor:
+      title: ModelDescriptor
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 255
+    ProfileModels:
+      title: ProfileModels
+      description: Models visible to one profile, read live from its provider.
+      type: object
+      additionalProperties: false
+      required:
+        - profile
+        - status
+        - models
+      properties:
+        profile:
+          type: string
+          minLength: 1
+          maxLength: 100
+        status:
+          $ref: '#/components/schemas/ModelAvailabilityStatus'
+        detail:
+          description: Safe explanation when the catalogue is unavailable or unknown.
+          type: string
+          maxLength: 1000
+          nullable: true
+        models:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/ModelDescriptor'
+    TargetProfile:
+      title: TargetProfile
+      description: A target profile configured in the service environment, without secrets.
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - kind
+        - modelSelection
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        kind:
+          $ref: '#/components/schemas/TargetKind'
+        modelSelection:
+          description: Whether targets using this profile must select a model.
+          type: boolean
+    TargetProfileCatalog:
+      title: TargetProfileCatalog
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/TargetProfile'
+    RemotePromptIdentifier:
+      title: RemotePromptIdentifier
+      description: Identifier of a prompt in a remote prompt registry.
+      type: string
+      minLength: 1
+      maxLength: 255
+      pattern: ^[A-Za-z0-9][A-Za-z0-9_.:-]*$
+      example: support-agent
+    RemotePromptDescriptor:
+      title: RemotePromptDescriptor
+      description: A prompt visible to a target profile in its provider registry.
+      type: object
+      additionalProperties: false
+      required:
+        - id
+      properties:
+        id:
+          $ref: '#/components/schemas/RemotePromptIdentifier'
+        version:
+          type: integer
+          minimum: 1
+          nullable: true
+          example: 2
+        promptType:
+          type: string
+          maxLength: 100
+          nullable: true
+          example: db
+        environment:
+          type: string
+          maxLength: 100
+          nullable: true
+          example: production
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: '2026-05-02T10:00:00Z'
+    ProfilePrompts:
+      title: ProfilePrompts
+      description: Prompts visible to one target profile, read live from its provider. Only LITELLM profiles with a gateway expose prompts; other profiles return status UNKNOWN.
+      type: object
+      additionalProperties: false
+      required:
+        - profile
+        - status
+        - prompts
+      properties:
+        profile:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: gateway
+        status:
+          $ref: '#/components/schemas/ModelAvailabilityStatus'
+        detail:
+          description: Safe explanation when the registry is unavailable or unknown.
+          type: string
+          maxLength: 1000
+          nullable: true
+          example: The gateway rejected the request.
+        prompts:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/RemotePromptDescriptor'
+    RemotePrompt:
+      title: RemotePrompt
+      description: One prompt read live from the provider of a target profile. template is null when the provider does not expose the raw template.
+      type: object
+      additionalProperties: false
+      required:
+        - profile
+        - id
+        - version
+      properties:
+        profile:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: gateway
+        id:
+          $ref: '#/components/schemas/RemotePromptIdentifier'
+        version:
+          type: integer
+          minimum: 1
+          example: 2
+        promptType:
+          type: string
+          maxLength: 100
+          nullable: true
+          example: dotprompt
+        template:
+          type: string
+          maxLength: 200000
+          nullable: true
+          example: 'System: You are a support agent helping {{customerName}}.'
+        environments:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 100
+          example:
+            - production
+    HealthStatus:
+      title: HealthStatus
+      type: string
+      enum:
+        - UP
+        - DOWN
+    HealthCheck:
+      title: HealthCheck
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - status
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: database
+        status:
+          $ref: '#/components/schemas/HealthStatus'
+    Health:
+      title: Health
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - checks
+      properties:
+        status:
+          $ref: '#/components/schemas/HealthStatus'
+        checks:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/HealthCheck'
+  responses:
+    BadRequest400:
+      description: The request is invalid.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorDetails'
+          example:
+            type: /problems/bad-request
+            status: 400
+            title: Bad Request
+            detail: The request is invalid.
+    Unauthorized401:
+      description: Authentication is required or failed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorDetails'
+          example:
+            type: /problems/unauthorized
+            status: 401
+            title: Unauthorized
+            detail: Authentication is required or the credentials are invalid.
+    UnprocessableEntity422:
+      description: The request is syntactically valid but violates a domain rule.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorDetails'
+          example:
+            type: /problems/domain-validation
+            status: 422
+            title: Unprocessable Entity
+            detail: The request violates a domain rule.
+    InternalServerError500:
+      description: An unexpected server error occurred.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorDetails'
+          example:
+            type: /problems/internal-server-error
+            status: 500
+            title: Internal Server Error
+            detail: An unexpected server error occurred.
+    NotFound404:
+      description: The requested resource was not found.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorDetails'
+          example:
+            type: /problems/not-found
+            status: 404
+            title: Not Found
+            detail: The requested resource was not found.
+    BadGateway502:
+      description: An upstream dependency returned an invalid response.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorDetails'
+          example:
+            type: /problems/upstream-error
+            status: 502
+            title: Bad Gateway
+            detail: An upstream dependency returned an invalid response.
+    Conflict409:
+      description: The operation conflicts with the current state of the resource.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorDetails'
+          example:
+            type: /problems/conflict
+            status: 409
+            title: Conflict
+            detail: The resource state conflicts with this operation.

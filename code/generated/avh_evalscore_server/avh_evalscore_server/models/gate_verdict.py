@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -41,6 +42,15 @@ class GateVerdict(BaseModel):
     verdict: GateVerdictValue
     checks: Annotated[List[GateCheck], Field(max_length=60)]
     __properties: ClassVar[List[str]] = ["runId", "baselineRunId", "verdict", "checks"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        if self.baseline_run_id is None:
+            data.pop("baselineRunId" if info.by_alias else "baseline_run_id", None)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

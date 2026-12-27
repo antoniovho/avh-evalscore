@@ -35,7 +35,8 @@ jobs:
         with:
           node-version: "22"
       - run: uv sync --extra dev --locked
-      - run: uv run contract-sync avh-evalscore
+      # Generate from the reviewed, checked-in contract. generate-source verifies
+      # its pinned SHA-256 before invoking the generator; no release is required.
       - id: openapi-generator
         name: Resolve OpenAPI Generator version
         run: |

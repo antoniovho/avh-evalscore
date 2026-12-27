@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -55,6 +56,23 @@ class TraceStep(BaseModel):
     finished_at: datetime = Field(alias="finishedAt")
     metadata: Optional[Dict[str, StrictStr]] = None
     __properties: ClassVar[List[str]] = ["id", "parentId", "kind", "name", "input", "output", "truncated", "status", "error", "usage", "costUsd", "ttftMs", "toolCalls", "startedAt", "finishedAt", "metadata"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        if self.truncated is None:
+            data.pop("truncated" if info.by_alias else "truncated", None)
+        if self.status is None:
+            data.pop("status" if info.by_alias else "status", None)
+        if self.usage is None:
+            data.pop("usage" if info.by_alias else "usage", None)
+        if self.tool_calls is None:
+            data.pop("toolCalls" if info.by_alias else "tool_calls", None)
+        if self.metadata is None:
+            data.pop("metadata" if info.by_alias else "metadata", None)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

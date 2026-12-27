@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -47,6 +48,13 @@ class PromptVersion(BaseModel):
     content_sha256: Annotated[str, Field(strict=True)] = Field(description="SHA-256 of the canonical JSON of the template messages.", alias="contentSha256", json_schema_extra={"examples": ["9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"]})
     created_at: datetime = Field(alias="createdAt", json_schema_extra={"examples": ["2026-05-02T10:00:00Z"]})
     __properties: ClassVar[List[str]] = ["promptId", "version", "messages", "variables", "origin", "notes", "author", "contentSha256", "createdAt"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     @field_validator('variables')
     def variables_items_validate_regular_expression(cls, value):
