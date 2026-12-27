@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from evalscore.application.queries.prompts import ListPromptsQuery, ListPromptVersionsQuery
 from evalscore.config import TraceSettings
 from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResult
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
@@ -17,6 +18,9 @@ from evalscore.domain.model.evaluations.evaluation_case import (
     EvaluationCaseKind,
     TrajectoryStepExpectation,
 )
+from evalscore.domain.model.exceptions.prompt_name_conflict_error import PromptNameConflictError
+from evalscore.domain.model.prompts.prompt import Prompt, PromptVersionOrigin
+from evalscore.domain.model.prompts.prompt_template import PromptMessage, PromptRole
 from evalscore.domain.model.traces.evaluation_trace import EvaluationTrace, TraceStep, TraceStepKind
 from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_database_configuration import (  # noqa: E501
     PostgresDatabaseConfiguration,
@@ -36,6 +40,12 @@ from evalscore.infrastructure.adapters.output.evaluations.persistence.evaluation
 from evalscore.infrastructure.adapters.output.evaluations.persistence.repositories.evaluation_repository import (  # noqa: E501
     EvaluationRepository,
 )
+from evalscore.infrastructure.adapters.output.prompts.persistence.prompt_persistence_adapter import (  # noqa: E501
+    PromptPersistenceAdapter,
+)
+from evalscore.infrastructure.adapters.output.prompts.persistence.repositories.prompt_repository import (  # noqa: E501
+    PromptRepository,
+)
 from tests.mothers.evaluations import (
     RUN_ID,
     a_case_details,
@@ -46,6 +56,7 @@ from tests.mothers.evaluations import (
     a_trajectory_case,
     an_evaluation,
 )
+from tests.mothers.prompts import SUPPORT_MESSAGES
 
 NOW = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
 
@@ -216,3 +227,44 @@ async def test_postgres_save_cases_persists_details_in_creation_order(
     await repository.save_cases(cases)
 
     assert await repository.list_cases(evaluation.identifier) == cases
+
+
+@pytest.mark.integration
+async def test_postgres_prompts_keep_versions_and_reject_duplicate_names(
+    integration_database: PostgresDatabaseConfiguration,
+) -> None:
+    repository = PromptPersistenceAdapter(
+        PromptRepository(PostgresSessionProvider(integration_database))
+    )
+    name = f"support-agent-{uuid4()}"
+    prompt = Prompt(
+        identifier=uuid4(),
+        name=name,
+        description="Support",
+        latest_version=0,
+        created_at=NOW,
+        updated_at=NOW,
+    )
+    first = prompt.add_version(SUPPORT_MESSAGES, PromptVersionOrigin.MANUAL, NOW, author="ana")
+    await repository.save(prompt, first)
+    second = prompt.add_version(
+        (PromptMessage(role=PromptRole.SYSTEM, content="Be brief with {{customerName}}."),),
+        PromptVersionOrigin.MANUAL,
+        NOW + timedelta(seconds=1),
+        notes="Shorter",
+    )
+    await repository.save(prompt, second)
+    duplicate = replace(prompt, identifier=uuid4(), latest_version=0)
+    duplicate_version = duplicate.add_version(SUPPORT_MESSAGES, PromptVersionOrigin.MANUAL, NOW)
+
+    with pytest.raises(PromptNameConflictError):
+        await repository.save(duplicate, duplicate_version)
+
+    assert await repository.find_by_id(prompt.identifier) == prompt
+    assert await repository.find_version(prompt.identifier, 1) == first
+    page = await repository.find_page(ListPromptsQuery(offset=0, limit=10, name=name.upper()))
+    assert (page.data, page.total) == ((prompt,), 1)
+    versions = await repository.find_versions_page(
+        ListPromptVersionsQuery(prompt_id=prompt.identifier, offset=0, limit=10)
+    )
+    assert (versions.data, versions.total) == ((second, first), 2)

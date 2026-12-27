@@ -333,6 +333,23 @@ integraciones dotprompt/Langfuse).
   el paquete) que lanza el run, espera y sale con código ≠0 si el gate falla. Se acompaña de un
   ejemplo de GitHub Action.
 
+Estado de cierre de la fase 5 (2026-12-27): la comparación de runs, baseline y GatePolicy están
+conectados en DI y REST. Los endpoints cubren `PUT`/`DELETE` de baseline y policy, comparación
+pareada bootstrap y veredicto determinista (`PASS`/`FAIL`) con checks `PASSED`/`FAILED`/`SKIPPED`.
+Los intentos `ERROR` respetan `FAIL` o `EXCLUDE`; los runs no completados responden 409. La
+persistencia añade la migración `0006` y pruebas de ORM/migración, rollback y reclamación
+concurrente de arenas. La revisión posterior corrigió la recuperación de arenas abandonadas
+(lease de 15 minutos, ejecución limitada a 14 minutos y escrituras condicionadas al claim),
+la cancelación del worker y las llamadas a tools cuando no se esperaba ninguna.
+Las respuestas HTTP se validan contra el contrato OpenAPI original, incluyendo omisión de
+campos no-nullable y conservación de los nulls permitidos. El toolkit incorpora pruebas HTTP
+reales para UUID y patrones, y CI en Python 3.12 y 3.14 (`openapi-contract-toolkit#22`, issues
+#21 y #23). El backend fija su commit en el lockfile y versiona el bundle 0.6.0 con SHA-256;
+la generación es reproducible sin publicar releases ni editar archivos generados a mano.
+PRs de revisión: backend #61/#62, contrato app-devtools#94 y toolkit #22. El contrato
+`avh-evalscore-api-v0.6.0` ya está publicado y el backend lo sincroniza desde el artifact
+inmutable con SHA-256; la generación sigue siendo reproducible sin editar archivos generados.
+
 ## 5. Fases y todos (seguimiento en SQL)
 
 | Fase | Todo id | Resumen | Estado |
@@ -353,9 +370,9 @@ integraciones dotprompt/Langfuse).
 | 3 | `back-agent-loop-mocks` | Bucle agente en el target LITELLM con tools simuladas | 🔎 #55 |
 | 3 | `back-efficiency` | Informe de eficiencia determinista + loops y redundancias | 🔎 #55 |
 | 3 | `back-orchestration` | Métricas agénticas DeepEval (trace dict) + `DecisionQualityMetric` | 🔎 #56 |
-| 4 | `contract-v050` + `back-prompts` | Registro de prompts LOCAL + adaptador LiteLLM solo lectura + snapshot en el run | ⏳ |
-| 5 | `contract-v060` + `back-experiments` | Experimentos, leaderboard (IC, pass@k, Pareto, Elo con ArenaGEval, significancia), confusión de tools | ⏳ |
-| 5 | `back-comparison-gate` | Baseline, comparación de runs, GatePolicy (incluida la política para intentos `ERROR`) | ⏳ |
+| 4 | `contract-v050` + `back-prompts` | Registro de prompts LOCAL + adaptador LiteLLM solo lectura + snapshot en el run | ✅ contrato app-devtools#92 + backend #58 |
+| 5 | `contract-v060` + `back-experiments` | Experimentos, leaderboard (IC, pass@k, Pareto, Elo con ArenaGEval, significancia), confusión de tools | ✅ contrato app-devtools#94 publicado + backend #61 |
+| 5 | `back-comparison-gate` | Baseline, comparación de runs, GatePolicy (incluida la política para intentos `ERROR`) | ✅ implementación y regresiones completas en backend #62 |
 | 6 | `contract-v070` + `back-reliability` | pass@k/pass^k, anotaciones, calibración y umbral sugerido | ⏳ |
 | 7 | `ci-gating-cli` | CLI `evalscore gate` + ejemplo de GitHub Action | ⏳ |
 | 8 | `contract-v080` + `back-optimizer` | Jobs de PromptOptimizer (GEPA) → candidatos → experimento | ⏳ |

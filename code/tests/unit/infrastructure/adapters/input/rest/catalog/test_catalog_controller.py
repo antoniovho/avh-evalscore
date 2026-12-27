@@ -1,5 +1,10 @@
+from datetime import UTC, datetime
+
 import pytest
 
+from evalscore.application.ports.input.catalog.get_target_profile_prompt_port import (
+    GetTargetProfilePromptPort,
+)
 from evalscore.application.ports.input.catalog.list_judge_profile_models_port import (
     ListJudgeProfileModelsPort,
 )
@@ -10,6 +15,9 @@ from evalscore.application.ports.input.catalog.list_metrics_port import ListMetr
 from evalscore.application.ports.input.catalog.list_target_profile_models_port import (
     ListTargetProfileModelsPort,
 )
+from evalscore.application.ports.input.catalog.list_target_profile_prompts_port import (
+    ListTargetProfilePromptsPort,
+)
 from evalscore.application.ports.input.catalog.list_target_profiles_port import (
     ListTargetProfilesPort,
 )
@@ -19,6 +27,11 @@ from evalscore.application.services.catalog import (
     JudgeProvider,
     ProfileModels,
     TargetProfileDescriptor,
+)
+from evalscore.application.services.prompts import (
+    ProfilePrompts,
+    RemotePrompt,
+    RemotePromptDescriptor,
 )
 from evalscore.domain.model.evaluations.evaluation import TargetKind
 from evalscore.domain.model.evaluations.metric_catalog import METRIC_CATALOG
@@ -50,6 +63,34 @@ class TestCatalogController:
             ListTargetProfileModelsPort: mocker.Mock(
                 execute=mocker.AsyncMock(
                     return_value=ProfileModels("gw", AvailabilityStatus.AVAILABLE, ("a", "b"))
+                )
+            ),
+            ListTargetProfilePromptsPort: mocker.Mock(
+                execute=mocker.AsyncMock(
+                    return_value=ProfilePrompts(
+                        "gw",
+                        AvailabilityStatus.AVAILABLE,
+                        (
+                            RemotePromptDescriptor(
+                                "support-agent",
+                                version=2,
+                                prompt_type="db",
+                                environment="production",
+                                updated_at=datetime(2026, 5, 2, tzinfo=UTC),
+                            ),
+                        ),
+                    )
+                )
+            ),
+            GetTargetProfilePromptPort: mocker.Mock(
+                execute=mocker.AsyncMock(
+                    return_value=RemotePrompt(
+                        "gw",
+                        "support-agent",
+                        2,
+                        template="Help {{customerName}}.",
+                        environments=("production",),
+                    )
                 )
             ),
         }
@@ -110,3 +151,40 @@ class TestCatalogController:
             TargetKind.LITELLM, "gw"
         )
         assert response.to_dict()["models"] == [{"id": "a"}, {"id": "b"}]
+
+    async def test_when_target_prompts_are_listed_expect_descriptors(self, ports) -> None:
+        response = await catalog_controller.CatalogController().list_target_profile_prompts(
+            "LITELLM", "gw"
+        )
+
+        ports[ListTargetProfilePromptsPort].execute.assert_awaited_once_with(
+            TargetKind.LITELLM, "gw"
+        )
+        payload = response.to_dict()
+        assert payload["status"] == "AVAILABLE"
+        assert payload["prompts"] == [
+            {
+                "id": "support-agent",
+                "version": 2,
+                "promptType": "db",
+                "environment": "production",
+                "updatedAt": datetime(2026, 5, 2, tzinfo=UTC),
+            }
+        ]
+
+    async def test_when_target_prompt_is_read_expect_template_and_environments(self, ports) -> None:
+        response = await catalog_controller.CatalogController().get_target_profile_prompt(
+            "LITELLM", "gw", "support-agent.v2"
+        )
+
+        ports[GetTargetProfilePromptPort].execute.assert_awaited_once_with(
+            TargetKind.LITELLM, "gw", "support-agent.v2"
+        )
+        assert response.to_dict() == {
+            "profile": "gw",
+            "id": "support-agent",
+            "version": 2,
+            "promptType": None,
+            "template": "Help {{customerName}}.",
+            "environments": ["production"],
+        }

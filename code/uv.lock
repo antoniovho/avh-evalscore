@@ -298,7 +298,7 @@ wheels = [
 
 [[package]]
 name = "avh-evalscore"
-version = "0.3.0"
+version = "0.6.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
@@ -322,6 +322,7 @@ dependencies = [
 dev = [
     { name = "mutmut" },
     { name = "openapi-contract-toolkit" },
+    { name = "openapi-schema-validator" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
@@ -341,7 +342,8 @@ requires-dist = [
     { name = "litellm", specifier = ">=1.63,<2.0" },
     { name = "mutmut", marker = "extra == 'dev'", specifier = ">=3.3,<4.0" },
     { name = "ollama", specifier = ">=0.4,<1.0" },
-    { name = "openapi-contract-toolkit", marker = "extra == 'dev'", url = "https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.3.1/openapi_contract_toolkit-0.3.1-py3-none-any.whl" },
+    { name = "openapi-contract-toolkit", marker = "extra == 'dev'", url = "https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.4.0/openapi_contract_toolkit-0.4.0-py3-none-any.whl" },
+    { name = "openapi-schema-validator", marker = "extra == 'dev'", specifier = ">=0.6,<0.7" },
     { name = "opyoid", specifier = ">=4.0.0" },
     { name = "pydantic-settings", specifier = ">=2.7,<3.0" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.0" },
@@ -2199,13 +2201,13 @@ wheels = [
 
 [[package]]
 name = "openapi-contract-toolkit"
-version = "0.3.1"
-source = { url = "https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.3.1/openapi_contract_toolkit-0.3.1-py3-none-any.whl" }
+version = "0.4.0"
+source = { url = "https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.4.0/openapi_contract_toolkit-0.4.0-py3-none-any.whl" }
 dependencies = [
     { name = "tomlkit" },
 ]
 wheels = [
-    { url = "https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.3.1/openapi_contract_toolkit-0.3.1-py3-none-any.whl", hash = "sha256:06153cde1d058290af27490acb0b443c60d11c7eb6ced13f32598c1d4023ba18" },
+    { url = "https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.4.0/openapi_contract_toolkit-0.4.0-py3-none-any.whl", hash = "sha256:7c2453147e64b04c4595a13f43a378611f2f4700ab64ca1fa0badde107230d2b" },
 ]
 
 [package.metadata]
@@ -2216,6 +2218,20 @@ requires-dist = [
     { name = "tomlkit", specifier = ">=0.13,<1.0" },
 ]
 provides-extras = ["test"]
+
+[[package]]
+name = "openapi-schema-validator"
+version = "0.6.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "jsonschema" },
+    { name = "jsonschema-specifications" },
+    { name = "rfc3339-validator" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/8b/f3/5507ad3325169347cd8ced61c232ff3df70e2b250c49f0fe140edb4973c6/openapi_schema_validator-0.6.3.tar.gz", hash = "sha256:f37bace4fc2a5d96692f4f8b31dc0f8d7400fd04f3a937798eaf880d425de6ee", size = 11550, upload-time = "2025-01-10T18:08:22.268Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/21/c6/ad0fba32775ae749016829dace42ed80f4407b171da41313d1a3a5f102e4/openapi_schema_validator-0.6.3-py3-none-any.whl", hash = "sha256:f3b9870f4e556b5a62a1c39da72a6b4b16f3ad9c73dc80084b1b11e74ba148a3", size = 8755, upload-time = "2025-01-10T18:08:19.758Z" },
+]
 
 [[package]]
 name = "opentelemetry-api"
@@ -2973,6 +2989,18 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ac/c3/e2a2b89f2d3e2179abd6d00ebd70bff6273f37fb3e0cc209f48b39d00cbf/requests-2.34.2.tar.gz", hash = "sha256:f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed", size = 142856, upload-time = "2026-05-14T19:25:27.735Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl", hash = "sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0", size = 73075, upload-time = "2026-05-14T19:25:26.443Z" },
+]
+
+[[package]]
+name = "rfc3339-validator"
+version = "0.1.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "six" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/28/ea/a9387748e2d111c3c2b275ba970b735e04e15cdb1eb30693b6b5708c4dbd/rfc3339_validator-0.1.4.tar.gz", hash = "sha256:138a2abdf93304ad60530167e51d2dfb9549521a836871b88d7f4695d0022f6b", size = 5513, upload-time = "2021-05-12T16:37:54.178Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7b/44/4e421b96b67b2daff264473f7465db72fbdf36a07e05494f50300cc7b0c6/rfc3339_validator-0.1.4-py2.py3-none-any.whl", hash = "sha256:24f6ec1eda14ef823da9e36ec7113124b39c04d50a4d3d3a3c2859577e7791fa", size = 3490, upload-time = "2021-05-12T16:37:52.536Z" },
 ]
 
 [[package]]

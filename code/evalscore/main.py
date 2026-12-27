@@ -7,15 +7,21 @@ from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 from avh_evalscore_server.apis.catalog_api import router as catalog_api_router
+from avh_evalscore_server.apis.comparisons_api import router as comparisons_api_router
 from avh_evalscore_server.apis.evaluation_runs_api import router as evaluation_runs_api_router
 from avh_evalscore_server.apis.evaluations_api import router as evaluations_api_router
+from avh_evalscore_server.apis.experiments_api import router as experiments_api_router
 from avh_evalscore_server.apis.health_api import router as health_api_router
+from avh_evalscore_server.apis.prompts_api import router as prompts_api_router
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from evalscore.application.ports.input.evaluation_runs.process_next_evaluation_run_port import (
     ProcessNextEvaluationRunPort,
+)
+from evalscore.application.ports.input.experiments.process_next_experiment_arena_port import (
+    ProcessNextExperimentArenaPort,
 )
 from evalscore.bootstrap.container import get_injector
 from evalscore.config import AuthSettings, CorsSettings, WorkerSettings
@@ -29,12 +35,15 @@ from evalscore.infrastructure.adapters.input.http.security import (
 # Importing these classes registers their generated-API base subclasses.  The
 # generated routers instantiate the registered controller at request time.
 from evalscore.infrastructure.adapters.input.rest.catalog import catalog_controller  # noqa: F401, E402
+from evalscore.infrastructure.adapters.input.rest.comparisons import comparisons_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.input.rest.evaluation_runs import evaluation_runs_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.input.rest.evaluations import evaluations_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.input.rest.exceptions.exception_handler import (
     register_exception_handlers,
 )
+from evalscore.infrastructure.adapters.input.rest.experiments import experiments_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.input.rest.health import health_controller  # noqa: F401, E402
+from evalscore.infrastructure.adapters.input.rest.prompts import prompts_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_database_configuration import (  # noqa: E501
     PostgresDatabaseConfiguration,
 )
@@ -92,22 +101,38 @@ async def _process_evaluation_runs(
     await _supervise("evaluation-runs", processor.execute, idle_poll_seconds)
 
 
+async def _process_experiment_arenas(
+    processor: ProcessNextExperimentArenaPort, idle_poll_seconds: float
+) -> None:
+    """Judge pending experiment arenas once all their variant runs have finished."""
+    await _supervise("experiment-arenas", processor.execute, idle_poll_seconds)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     """Start durable work processing and release infrastructure on shutdown."""
     injector = get_injector()
     worker_settings = WorkerSettings()
     processor = injector.inject(ProcessNextEvaluationRunPort)
-    worker_task = asyncio.create_task(
-        _process_evaluation_runs(processor, worker_settings.idle_poll_seconds),
-        name="evaluation-run-worker",
+    arena_processor = injector.inject(ProcessNextExperimentArenaPort)
+    worker_tasks = (
+        asyncio.create_task(
+            _process_evaluation_runs(processor, worker_settings.idle_poll_seconds),
+            name="evaluation-run-worker",
+        ),
+        asyncio.create_task(
+            _process_experiment_arenas(arena_processor, worker_settings.idle_poll_seconds),
+            name="experiment-arena-worker",
+        ),
     )
     try:
         yield
     finally:
-        worker_task.cancel()
-        with suppress(asyncio.CancelledError):
-            await worker_task
+        for worker_task in worker_tasks:
+            worker_task.cancel()
+        for worker_task in worker_tasks:
+            with suppress(asyncio.CancelledError):
+                await worker_task
         database_configuration = injector.inject(PostgresDatabaseConfiguration)
         await database_configuration.dispose()
 
@@ -116,7 +141,7 @@ def create_application() -> FastAPI:
     """Create the configured ASGI application without exposing secret configuration."""
     application = FastAPI(
         title="Evalscore",
-        version="0.3.0",
+        version="0.6.0",
         docs_url="/docs",
         redoc_url="/redoc",
         lifespan=lifespan,
@@ -134,12 +159,15 @@ def create_application() -> FastAPI:
         application.add_middleware(
             CORSMiddleware,
             allow_origins=cors.allowed_origins,
-            allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
             allow_headers=["Authorization", "Content-Type"],
         )
     register_exception_handlers(application)
     application.include_router(evaluations_api_router)
     application.include_router(evaluation_runs_api_router)
+    application.include_router(prompts_api_router)
+    application.include_router(experiments_api_router)
+    application.include_router(comparisons_api_router)
     application.include_router(catalog_api_router)
     application.include_router(health_api_router)
     return application

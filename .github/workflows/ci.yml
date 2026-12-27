@@ -28,6 +28,18 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: evalscore
+          POSTGRES_PASSWORD: integration
+          POSTGRES_DB: evalscore_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U evalscore -d evalscore_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: code
@@ -45,3 +57,11 @@ jobs:
       - run: uv run ruff check . ../deploy/seed/seed_demo.py
       - run: uv run ruff format --check . ../deploy/seed/seed_demo.py
       - run: uv run pytest
+      - name: Verify HTTP contract, persistence and migrations
+        env:
+          EVALSCORE_RUN_DB_INTEGRATION: "1"
+          EVALSCORE_INTEGRATION_DATABASE_URL: postgresql+asyncpg://evalscore:integration@127.0.0.1:5432/evalscore_test
+        run: >-
+          uv run pytest tests/integration/test_http_lifecycle.py
+          tests/integration/test_postgres_comparisons_and_experiments.py
+          tests/integration/test_migrations.py --tb=short

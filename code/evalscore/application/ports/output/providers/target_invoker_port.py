@@ -5,6 +5,7 @@ from evalscore.domain.model.evaluations.evaluation import Evaluation
 from evalscore.domain.model.evaluations.evaluation_case import (
     EvaluationCase,
 )
+from evalscore.domain.model.prompts.prompt_reference import PromptSnapshot
 from evalscore.domain.model.traces.evaluation_trace import TargetInvocationResult
 
 
@@ -16,6 +17,12 @@ class TargetInvokerPort(Protocol):
         evaluation: Evaluation,
         evaluation_case: EvaluationCase,
         cancellation: asyncio.Event,
+        *,
+        prompt: PromptSnapshot | None = None,
     ) -> TargetInvocationResult:
-        """Return output unless cancellation stops the in-flight invocation."""
+        """Return output unless cancellation stops the in-flight invocation.
+
+        ``prompt`` is the version pinned when the run was scheduled; only targets that can
+        reference a prompt receive one.
+        """
         ...

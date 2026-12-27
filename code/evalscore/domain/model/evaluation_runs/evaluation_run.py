@@ -13,6 +13,7 @@ from evalscore.domain.model.evaluation_runs.evaluation_result import (
 from evalscore.domain.model.evaluations.evaluation import Evaluation
 from evalscore.domain.model.evaluations.evaluation_case import EvaluationCase
 from evalscore.domain.model.exceptions.invalid_run_transition_error import InvalidRunTransitionError
+from evalscore.domain.model.prompts.prompt_reference import PromptSnapshot
 
 
 class EvaluationRunStatus(StrEnum):
@@ -66,6 +67,7 @@ class EvaluationRun:
     case_snapshot: tuple[EvaluationCase, ...] = ()
     results: list["EvaluationResult"] = field(default_factory=list)
     summary: EvaluationRunSummary | None = None
+    prompt_snapshot: PromptSnapshot | None = None
 
     def start(self, started_at: datetime) -> None:
         """Claim a newly created run for processing."""

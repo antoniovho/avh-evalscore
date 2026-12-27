@@ -41,6 +41,7 @@ from evalscore.infrastructure.adapters.input.rest.evaluation_runs.evaluation_run
     LISTING_PREVIEW_CHARS,
     EvaluationRunRestMapper,
 )
+from tests.mothers.application import FIXED_TIME
 from tests.mothers.evaluations import (
     RUN_ID,
     a_decision_audit_entry,
@@ -50,6 +51,7 @@ from tests.mothers.evaluations import (
     an_enriched_trace,
     an_errored_result,
 )
+from tests.mothers.prompts import PROMPT_ID, a_local_prompt_snapshot
 
 EVALUATION_ID = UUID("00000000-0000-0000-0000-000000000001")
 CASE_ID = UUID("00000000-0000-0000-0000-000000000002")
@@ -277,6 +279,30 @@ class TestEvaluationRunRestMapper:
         response = EvaluationRunRestMapper.to_evaluation_run(run).to_dict()
 
         assert response.get("summary") == expected
+
+    def test_when_run_has_prompt_snapshot_expect_pinned_prompt_exposed(self) -> None:
+        run = replace(a_run(), prompt_snapshot=a_local_prompt_snapshot())
+
+        response = EvaluationRunRestMapper.to_evaluation_run(run).to_dict()
+
+        assert response["promptSnapshot"] == {
+            "source": "LOCAL",
+            "promptId": str(PROMPT_ID),
+            "name": "support-agent",
+            "version": 1,
+            "template": None,
+            "messages": [
+                {"role": "system", "content": "You help {{customerName}} with {{topic}}."}
+            ],
+            "variables": ["customerName", "topic"],
+            "contentSha256": None,
+            "resolvedAt": FIXED_TIME,
+        }
+
+    def test_when_run_has_no_prompt_snapshot_expect_field_absent(self) -> None:
+        response = EvaluationRunRestMapper.to_evaluation_run(a_run()).to_dict()
+
+        assert "promptSnapshot" not in response
 
     def test_when_listed_result_has_long_output_and_step_expect_flagged_previews(self) -> None:
         long_step = TraceStep(

@@ -34,6 +34,7 @@ from evalscore.infrastructure.adapters.input.rest.common.request_validation impo
 from evalscore.infrastructure.adapters.input.rest.evaluations.evaluation_mapper import (
     EvaluationRestMapper,
 )
+from evalscore.infrastructure.adapters.input.rest.prompts.prompt_mapper import PromptRestMapper
 from evalscore.infrastructure.adapters.input.rest.traces.trace_mapper import TraceRestMapper
 
 # Listings return bounded previews; the trace endpoint returns the complete content.
@@ -129,6 +130,8 @@ class EvaluationRunRestMapper:
         }
         if run.summary is not None:
             payload["summary"] = _summary(run.summary)
+        if run.prompt_snapshot is not None:
+            payload["promptSnapshot"] = PromptRestMapper.prompt_snapshot_to_api(run.prompt_snapshot)
         return ApiEvaluationRun.from_dict(payload)
 
     @staticmethod

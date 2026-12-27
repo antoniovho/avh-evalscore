@@ -14,6 +14,7 @@ from evalscore.application.ports.output.system.clock_port import ClockPort
 from evalscore.application.ports.output.system.identifier_generator_port import (
     IdentifierGeneratorPort,
 )
+from evalscore.application.services.prompt_resolution import PromptResolver
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
 from evalscore.domain.model.exceptions.entity_not_found_error import EntityNotFoundError
 
@@ -27,11 +28,13 @@ class ScheduleEvaluationCaseRunUseCase(ScheduleEvaluationCaseRunPort):
         evaluation_run_repository: run_repository_port.EvaluationRunRepositoryPort,
         clock: ClockPort,
         identifier_generator: IdentifierGeneratorPort,
+        prompt_resolver: PromptResolver,
     ) -> None:
         self._evaluation_repository = evaluation_repository
         self._evaluation_run_repository = evaluation_run_repository
         self._clock = clock
         self._identifier_generator = identifier_generator
+        self._prompt_resolver = prompt_resolver
 
     async def execute(self, evaluation_id: UUID, case_id: UUID) -> EvaluationRun:
         """Persist an asynchronous run restricted to the requested owned case."""
@@ -45,13 +48,15 @@ class ScheduleEvaluationCaseRunUseCase(ScheduleEvaluationCaseRunPort):
             raise EntityNotFoundError(
                 "evaluation case", str(case_id), scope=f"evaluation '{evaluation_id}'"
             )
+        pinned = await self._prompt_resolver.pin(evaluation, (evaluation_case,))
         return await self._evaluation_run_repository.save(
             EvaluationRun(
                 identifier=self._identifier_generator.new(),
                 evaluation_id=evaluation.identifier,
-                snapshot=deepcopy(evaluation),
+                snapshot=pinned.evaluation,
                 status=EvaluationRunStatus.CREATED,
                 created_at=self._clock.now(),
                 case_snapshot=(deepcopy(evaluation_case),),
+                prompt_snapshot=pinned.prompt_snapshot,
             )
         )

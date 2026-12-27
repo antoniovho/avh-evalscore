@@ -1,6 +1,9 @@
 # coding: utf-8
 
 from typing import ClassVar, Dict, List, Tuple  # noqa: F401
+from typing import Optional
+from typing_extensions import Annotated
+from pydantic import Field
 
 from pydantic import Field, StrictBytes, StrictStr
 from typing import Optional, Tuple, Union
@@ -36,7 +39,8 @@ class BaseEvaluationsApi:
         limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")],
         order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")],
         sort_by: Annotated[Optional[EvaluationSortBy], Field(description="Field used to order evaluation suites.")],
-        name: Annotated[Optional[Annotated[str, Field(strict=True, min_length=1, max_length=255)]], Field(description="Case-insensitive partial match on the evaluation name.")],
+        name: Annotated[Optional[Annotated[str, Field(strict=True, min_length=1, max_length=255)]], Field(description="Case-insensitive partial match on the evaluation name.")]
+,
         target_kind: Annotated[Optional[TargetKind], Field(description="Return only evaluations with this target kind.")],
     ) -> EvaluationListResponse:
         """Returns a paginated list of evaluation definitions available for execution."""
@@ -53,7 +57,8 @@ class BaseEvaluationsApi:
 
     async def get_evaluation(
         self,
-        evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")],
+        evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+,
     ) -> Evaluation:
         """Returns the current configuration of the requested evaluation definition."""
         ...
@@ -61,7 +66,8 @@ class BaseEvaluationsApi:
 
     async def update_evaluation(
         self,
-        evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")],
+        evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+,
         update_evaluation_request: UpdateEvaluationRequest,
     ) -> Evaluation:
         """Applies a partial update to an evaluation definition without changing its identity."""
@@ -70,7 +76,8 @@ class BaseEvaluationsApi:
 
     async def list_evaluation_cases(
         self,
-        evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")],
+        evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+,
         offset: Annotated[Optional[Annotated[int, Field(ge=0)]], Field(description="Number of records to skip.")],
         limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")],
         order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")],
@@ -83,7 +90,8 @@ class BaseEvaluationsApi:
 
     async def create_evaluation_case(
         self,
-        evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")],
+        evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+,
         create_evaluation_case_request: CreateEvaluationCaseRequest,
     ) -> EvaluationCase:
         """Adds a single-turn, multi-turn, or trajectory case to an evaluation definition."""
@@ -92,7 +100,8 @@ class BaseEvaluationsApi:
 
     async def import_evaluation_cases(
         self,
-        evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")],
+        evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+,
         body: bytes,
     ) -> EvaluationCaseImportResponse:
         """Atomically appends cases from a JSON Lines document. The document may be at most 5 MiB and contain at most 1,000 records. Each non-empty line must be one case object accepted by the evaluation case create schema. If any record is invalid, no cases are added and the response identifies invalid line numbers."""
@@ -101,7 +110,8 @@ class BaseEvaluationsApi:
 
     async def export_evaluation_cases(
         self,
-        evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")],
+        evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+,
     ) -> bytes:
         """Returns all cases belonging to the evaluation as a JSON Lines document, with one create-request-shaped case object per line and no pagination. Server-generated id and timestamp fields are omitted, so the exported records can be imported again; a re-import creates new case identifiers. Exports of more than 1,000 cases or 5 MiB must be split into several documents to respect the import limits."""
         ...
@@ -109,8 +119,10 @@ class BaseEvaluationsApi:
 
     async def get_evaluation_case(
         self,
-        evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")],
-        caseId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation case.")],
+        evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+,
+        caseId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation case.")]
+,
     ) -> EvaluationCase:
         """Returns one case from the requested evaluation definition."""
         ...
@@ -118,8 +130,10 @@ class BaseEvaluationsApi:
 
     async def update_evaluation_case(
         self,
-        evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")],
-        caseId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation case.")],
+        evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+,
+        caseId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation case.")]
+,
         create_evaluation_case_request: CreateEvaluationCaseRequest,
     ) -> EvaluationCase:
         """Replaces the input and expectations of an existing case in an evaluation."""

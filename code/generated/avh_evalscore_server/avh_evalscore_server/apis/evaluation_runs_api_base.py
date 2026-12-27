@@ -1,6 +1,9 @@
 # coding: utf-8
 
 from typing import ClassVar, Dict, List, Tuple  # noqa: F401
+from typing import Optional
+from typing_extensions import Annotated
+from pydantic import Field
 
 from pydantic import Field
 from typing import Optional, Union
@@ -26,8 +29,10 @@ class BaseEvaluationRunsApi:
         BaseEvaluationRunsApi.subclasses = BaseEvaluationRunsApi.subclasses + (cls,)
     async def list_evaluation_case_runs(
         self,
-        evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")],
-        caseId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation case.")],
+        evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+,
+        caseId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation case.")]
+,
         offset: Annotated[Optional[Annotated[int, Field(ge=0)]], Field(description="Number of records to skip.")],
         limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")],
         order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")],
@@ -40,8 +45,10 @@ class BaseEvaluationRunsApi:
 
     async def schedule_evaluation_case_run(
         self,
-        evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")],
-        caseId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation case.")],
+        evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+,
+        caseId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation case.")]
+,
     ) -> EvaluationRun:
         """Captures the current evaluation configuration and the requested owned case, then schedules its asynchronous execution. The resulting run contains a single immutable case snapshot."""
         ...
@@ -49,7 +56,8 @@ class BaseEvaluationRunsApi:
 
     async def list_evaluation_runs(
         self,
-        evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")],
+        evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+,
         offset: Annotated[Optional[Annotated[int, Field(ge=0)]], Field(description="Number of records to skip.")],
         limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")],
         order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")],
@@ -62,7 +70,8 @@ class BaseEvaluationRunsApi:
 
     async def schedule_evaluation_run(
         self,
-        evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")],
+        evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+,
     ) -> EvaluationRun:
         """Captures the current evaluation definition and schedules it for asynchronous processing."""
         ...
@@ -70,7 +79,8 @@ class BaseEvaluationRunsApi:
 
     async def get_evaluation_run(
         self,
-        runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")],
+        runId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation run.")]
+,
     ) -> EvaluationRun:
         """Returns the status, immutable configuration snapshot, and failure detail of one run."""
         ...
@@ -78,14 +88,16 @@ class BaseEvaluationRunsApi:
 
     async def list_evaluation_run_results(
         self,
-        runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")],
+        runId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation run.")]
+,
         offset: Annotated[Optional[Annotated[int, Field(ge=0)]], Field(description="Number of records to skip.")],
         limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")],
         order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")],
         sort_by: Annotated[Optional[EvaluationResultSortBy], Field(description="Field used to order evaluation results.")],
         passed: Annotated[Optional[bool], Field(description="Return attempts where all metrics and trajectory constraints passed or failed.")],
         status: Annotated[Optional[EvaluationResultStatus], Field(description="Return only result attempts with this outcome.")],
-        case_id: Annotated[Optional[Annotated[UUID, Field(strict=True)]], Field(description="Return only result attempts for this evaluation case.")],
+        case_id: Annotated[Optional[Annotated[UUID, Field()]], Field(description="Return only result attempts for this evaluation case.")]
+,
         min_score: Annotated[Optional[Annotated[float, Field(le=1, ge=0)]], Field(description="Inclusive lower bound for the informational weighted aggregate score.")],
         max_score: Annotated[Optional[Annotated[float, Field(le=1, ge=0)]], Field(description="Inclusive upper bound for the informational weighted aggregate score.")],
     ) -> EvaluationResultListResponse:
@@ -95,8 +107,10 @@ class BaseEvaluationRunsApi:
 
     async def get_evaluation_run_result_trace(
         self,
-        runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")],
-        resultId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation result attempt.")],
+        runId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation run.")]
+,
+        resultId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation result attempt.")]
+,
     ) -> EvaluationResultTrace:
         """Returns the complete persisted output, target trace, and judge traces produced for each metric of one result attempt. Listings only return previews of this content."""
         ...
@@ -104,7 +118,8 @@ class BaseEvaluationRunsApi:
 
     async def cancel_evaluation_run(
         self,
-        runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")],
+        runId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation run.")]
+,
     ) -> EvaluationRun:
         """Requests cancellation of a run that has not reached a terminal state."""
         ...

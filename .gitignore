@@ -13,4 +13,9 @@ nosetests.xml
 htmlcov/
 mutants/
 contracts/
+!code/contracts/
+code/contracts/*
+!code/contracts/open_api/
+code/contracts/open_api/*
+!code/contracts/open_api/avh-evalscore-api.yml
 .vscode/

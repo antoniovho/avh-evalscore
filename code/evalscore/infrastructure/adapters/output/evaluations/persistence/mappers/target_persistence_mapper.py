@@ -16,6 +16,10 @@ from evalscore.infrastructure.adapters.output.commons.persistence.values import 
     _as_optional_string,
     _as_string,
 )
+from evalscore.infrastructure.adapters.output.prompts.persistence.mappers.prompt_reference_mapper import (  # noqa: E501
+    prompt_ref_from_payload,
+    prompt_ref_to_payload,
+)
 
 
 def target_to_payload(target: TargetConfiguration) -> dict[str, object]:
@@ -44,12 +48,14 @@ def target_to_payload(target: TargetConfiguration) -> dict[str, object]:
         else None
     )
     payload["max_agent_turns"] = target.max_agent_turns
+    payload["prompt"] = prompt_ref_to_payload(target.prompt) if target.prompt is not None else None
     return payload
 
 
 def target_from_payload(payload: Mapping[str, object]) -> TargetConfiguration:
     """Deserialize target configuration, treating keys absent from older rows as unset."""
     parameters = _as_optional_mapping(payload, "parameters")
+    prompt = _as_optional_mapping(payload, "prompt")
     toolset = payload.get("toolset")
     max_agent_turns = payload.get("max_agent_turns", DEFAULT_MAX_AGENT_TURNS)
     if isinstance(max_agent_turns, bool) or not isinstance(max_agent_turns, int):
@@ -70,6 +76,7 @@ def target_from_payload(payload: Mapping[str, object]) -> TargetConfiguration:
             else None
         ),
         max_agent_turns=max_agent_turns,
+        prompt=prompt_ref_from_payload(prompt) if prompt is not None else None,
     )
 
 

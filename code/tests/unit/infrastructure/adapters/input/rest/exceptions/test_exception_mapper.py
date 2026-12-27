@@ -15,11 +15,18 @@ from evalscore.domain.model.exceptions.entity_not_found_error import EntityNotFo
 from evalscore.domain.model.exceptions.evaluation_configuration_unavailable_error import (
     EvaluationConfigurationUnavailableError,
 )
+from evalscore.domain.model.exceptions.evaluation_run_not_completed_error import (
+    EvaluationRunNotCompletedError,
+)
+from evalscore.domain.model.exceptions.experiment_not_finished_error import (
+    ExperimentNotFinishedError,
+)
 from evalscore.domain.model.exceptions.invalid_evaluation_trace_error import (
     InvalidEvaluationTraceError,
 )
 from evalscore.domain.model.exceptions.invalid_run_transition_error import InvalidRunTransitionError
 from evalscore.domain.model.exceptions.judge_required_error import JudgeRequiredError
+from evalscore.domain.model.exceptions.prompt_name_conflict_error import PromptNameConflictError
 from evalscore.domain.model.exceptions.validation_error import ValidationError
 from evalscore.infrastructure.adapters.input.rest.exceptions.exception_mapper import ExceptionMapper
 
@@ -30,20 +37,26 @@ class TestExceptionMapper:
     @pytest.mark.parametrize(
         ("error", "status"),
         [
+            (EvaluationRunNotCompletedError("run", "RUNNING"), 409),
+            (ExperimentNotFinishedError("experiment"), 409),
             (ValidationError("invalid configuration"), 422),
             (EntityNotFoundError("evaluation", "missing"), 404),
             (InvalidRunTransitionError("COMPLETED", "RUNNING"), 409),
             (EvaluationConfigurationUnavailableError("model is not available"), 502),
             (JudgeRequiredError(("accuracy",)), 422),
             (InvalidEvaluationTraceError("trace step cost cannot be negative"), 500),
+            (PromptNameConflictError("support-agent"), 409),
         ],
         ids=[
+            "run-not-completed",
+            "experiment-not-finished",
             "invalid-domain-value",
             "missing-resource",
             "invalid-run-transition",
             "availability",
             "judge-required",
             "internal-invariant",
+            "prompt-name-conflict",
         ],
     )
     def test_when_domain_error_is_mapped_expect_safe_problem_details(

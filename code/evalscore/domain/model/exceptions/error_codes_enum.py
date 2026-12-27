@@ -32,6 +32,15 @@ class DomainError(Enum):
         "TARGET_INVOCATION_FAILED",
         "The target failed after producing part of its trace",
     )
+    PROMPT_NAME_CONFLICT = ("PROMPT_NAME_CONFLICT", "A prompt with that name already exists")
+    EXPERIMENT_NOT_FINISHED = (
+        "EXPERIMENT_NOT_FINISHED",
+        "The experiment is still running",
+    )
+    EVALUATION_RUN_NOT_COMPLETED = (
+        "EVALUATION_RUN_NOT_COMPLETED",
+        "The evaluation run has not completed",
+    )
 
     @property
     def code(self) -> str:

@@ -182,7 +182,12 @@ class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
         """Evaluate one attempt, recording provider failures as an errored result."""
         try:
             invocation = await _await_cancellable(
-                target_invoker.invoke(evaluation_run.snapshot, evaluation_case, cancellation),
+                target_invoker.invoke(
+                    evaluation_run.snapshot,
+                    evaluation_case,
+                    cancellation,
+                    prompt=evaluation_run.prompt_snapshot,
+                ),
                 cancellation,
             )
         except Exception as error:

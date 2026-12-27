@@ -6,6 +6,9 @@ reference project's composition layout without moving that public boundary.
 
 from opyoid import Module
 
+from evalscore.application.ports.input.catalog.get_target_profile_prompt_port import (
+    GetTargetProfilePromptPort,
+)
 from evalscore.application.ports.input.catalog.list_judge_profile_models_port import (
     ListJudgeProfileModelsPort,
 )
@@ -14,8 +17,35 @@ from evalscore.application.ports.input.catalog.list_metrics_port import ListMetr
 from evalscore.application.ports.input.catalog.list_target_profile_models_port import (
     ListTargetProfileModelsPort,
 )
+from evalscore.application.ports.input.catalog.list_target_profile_prompts_port import (
+    ListTargetProfilePromptsPort,
+)
 from evalscore.application.ports.input.catalog.list_target_profiles_port import (
     ListTargetProfilesPort,
+)
+from evalscore.application.ports.input.comparisons.compare_evaluation_run_port import (
+    CompareEvaluationRunPort,
+)
+from evalscore.application.ports.input.comparisons.delete_evaluation_baseline_port import (
+    DeleteEvaluationBaselinePort,
+)
+from evalscore.application.ports.input.comparisons.delete_gate_policy_port import (
+    DeleteGatePolicyPort,
+)
+from evalscore.application.ports.input.comparisons.get_evaluation_baseline_port import (
+    GetEvaluationBaselinePort,
+)
+from evalscore.application.ports.input.comparisons.get_evaluation_run_gate_port import (
+    GetEvaluationRunGatePort,
+)
+from evalscore.application.ports.input.comparisons.get_gate_policy_port import (
+    GetGatePolicyPort,
+)
+from evalscore.application.ports.input.comparisons.set_evaluation_baseline_port import (
+    SetEvaluationBaselinePort,
+)
+from evalscore.application.ports.input.comparisons.set_gate_policy_port import (
+    SetGatePolicyPort,
 )
 from evalscore.application.ports.input.evaluation_runs.cancel_evaluation_run_port import (
     CancelEvaluationRunPort,
@@ -70,7 +100,37 @@ from evalscore.application.ports.input.evaluations.update_evaluation_case_port i
 from evalscore.application.ports.input.evaluations.update_evaluation_port import (
     UpdateEvaluationPort,
 )
+from evalscore.application.ports.input.experiments.create_experiment_port import (
+    CreateExperimentPort,
+)
+from evalscore.application.ports.input.experiments.get_experiment_leaderboard_port import (
+    GetExperimentLeaderboardPort,
+)
+from evalscore.application.ports.input.experiments.get_experiment_port import GetExperimentPort
+from evalscore.application.ports.input.experiments.list_experiments_port import (
+    ListExperimentsPort,
+)
+from evalscore.application.ports.input.experiments.process_next_experiment_arena_port import (
+    ProcessNextExperimentArenaPort,
+)
 from evalscore.application.ports.input.health.get_readiness_port import GetReadinessPort
+from evalscore.application.ports.input.prompts.create_prompt_port import CreatePromptPort
+from evalscore.application.ports.input.prompts.create_prompt_version_port import (
+    CreatePromptVersionPort,
+)
+from evalscore.application.ports.input.prompts.get_prompt_port import GetPromptPort
+from evalscore.application.ports.input.prompts.get_prompt_version_port import (
+    GetPromptVersionPort,
+)
+from evalscore.application.ports.input.prompts.list_prompt_versions_port import (
+    ListPromptVersionsPort,
+)
+from evalscore.application.ports.input.prompts.list_prompts_port import ListPromptsPort
+from evalscore.application.ports.input.prompts.update_prompt_port import UpdatePromptPort
+from evalscore.application.services.prompt_resolution import PromptResolver
+from evalscore.application.use_cases.catalog.get_target_profile_prompt_use_case import (
+    GetTargetProfilePromptUseCase,
+)
 from evalscore.application.use_cases.catalog.list_judge_profile_models_use_case import (
     ListJudgeProfileModelsUseCase,
 )
@@ -81,8 +141,35 @@ from evalscore.application.use_cases.catalog.list_metrics_use_case import ListMe
 from evalscore.application.use_cases.catalog.list_target_profile_models_use_case import (
     ListTargetProfileModelsUseCase,
 )
+from evalscore.application.use_cases.catalog.list_target_profile_prompts_use_case import (
+    ListTargetProfilePromptsUseCase,
+)
 from evalscore.application.use_cases.catalog.list_target_profiles_use_case import (
     ListTargetProfilesUseCase,
+)
+from evalscore.application.use_cases.comparisons.compare_evaluation_run_use_case import (
+    CompareEvaluationRunUseCase,
+)
+from evalscore.application.use_cases.comparisons.delete_evaluation_baseline_use_case import (
+    DeleteEvaluationBaselineUseCase,
+)
+from evalscore.application.use_cases.comparisons.delete_gate_policy_use_case import (
+    DeleteGatePolicyUseCase,
+)
+from evalscore.application.use_cases.comparisons.get_evaluation_baseline_use_case import (
+    GetEvaluationBaselineUseCase,
+)
+from evalscore.application.use_cases.comparisons.get_evaluation_run_gate_use_case import (
+    GetEvaluationRunGateUseCase,
+)
+from evalscore.application.use_cases.comparisons.get_gate_policy_use_case import (
+    GetGatePolicyUseCase,
+)
+from evalscore.application.use_cases.comparisons.set_evaluation_baseline_use_case import (
+    SetEvaluationBaselineUseCase,
+)
+from evalscore.application.use_cases.comparisons.set_gate_policy_use_case import (
+    SetGatePolicyUseCase,
 )
 from evalscore.application.use_cases.evaluation_runs.cancel_evaluation_run_use_case import (
     CancelEvaluationRunUseCase,
@@ -139,7 +226,35 @@ from evalscore.application.use_cases.evaluations.update_evaluation_case_use_case
 from evalscore.application.use_cases.evaluations.update_evaluation_use_case import (
     UpdateEvaluationUseCase,
 )
+from evalscore.application.use_cases.experiments.create_experiment_use_case import (
+    CreateExperimentUseCase,
+)
+from evalscore.application.use_cases.experiments.get_experiment_leaderboard_use_case import (
+    GetExperimentLeaderboardUseCase,
+)
+from evalscore.application.use_cases.experiments.get_experiment_use_case import (
+    GetExperimentUseCase,
+)
+from evalscore.application.use_cases.experiments.list_experiments_use_case import (
+    ListExperimentsUseCase,
+)
+from evalscore.application.use_cases.experiments.process_next_experiment_arena_use_case import (
+    ProcessNextExperimentArenaUseCase,
+)
 from evalscore.application.use_cases.health.get_readiness_use_case import GetReadinessUseCase
+from evalscore.application.use_cases.prompts.create_prompt_use_case import CreatePromptUseCase
+from evalscore.application.use_cases.prompts.create_prompt_version_use_case import (
+    CreatePromptVersionUseCase,
+)
+from evalscore.application.use_cases.prompts.get_prompt_use_case import GetPromptUseCase
+from evalscore.application.use_cases.prompts.get_prompt_version_use_case import (
+    GetPromptVersionUseCase,
+)
+from evalscore.application.use_cases.prompts.list_prompt_versions_use_case import (
+    ListPromptVersionsUseCase,
+)
+from evalscore.application.use_cases.prompts.list_prompts_use_case import ListPromptsUseCase
+from evalscore.application.use_cases.prompts.update_prompt_use_case import UpdatePromptUseCase
 
 
 class EvaluationModule(Module):
@@ -176,6 +291,47 @@ class CatalogModule(Module):
         self.bind(ListJudgeProfileModelsPort, to_class=ListJudgeProfileModelsUseCase)
         self.bind(ListTargetProfilesPort, to_class=ListTargetProfilesUseCase)
         self.bind(ListTargetProfileModelsPort, to_class=ListTargetProfileModelsUseCase)
+        self.bind(ListTargetProfilePromptsPort, to_class=ListTargetProfilePromptsUseCase)
+        self.bind(GetTargetProfilePromptPort, to_class=GetTargetProfilePromptUseCase)
+
+
+class PromptModule(Module):
+    """Bind prompt registry ports to their use cases and the prompt resolver."""
+
+    def configure(self) -> None:
+        self.bind(PromptResolver)
+        self.bind(CreatePromptPort, to_class=CreatePromptUseCase)
+        self.bind(GetPromptPort, to_class=GetPromptUseCase)
+        self.bind(ListPromptsPort, to_class=ListPromptsUseCase)
+        self.bind(UpdatePromptPort, to_class=UpdatePromptUseCase)
+        self.bind(CreatePromptVersionPort, to_class=CreatePromptVersionUseCase)
+        self.bind(GetPromptVersionPort, to_class=GetPromptVersionUseCase)
+        self.bind(ListPromptVersionsPort, to_class=ListPromptVersionsUseCase)
+
+
+class ExperimentModule(Module):
+    """Bind experiment input ports to their use cases."""
+
+    def configure(self) -> None:
+        self.bind(CreateExperimentPort, to_class=CreateExperimentUseCase)
+        self.bind(GetExperimentPort, to_class=GetExperimentUseCase)
+        self.bind(ListExperimentsPort, to_class=ListExperimentsUseCase)
+        self.bind(GetExperimentLeaderboardPort, to_class=GetExperimentLeaderboardUseCase)
+        self.bind(ProcessNextExperimentArenaPort, to_class=ProcessNextExperimentArenaUseCase)
+
+
+class ComparisonModule(Module):
+    """Bind comparison, baseline and gate input ports to their use cases."""
+
+    def configure(self) -> None:
+        self.bind(CompareEvaluationRunPort, to_class=CompareEvaluationRunUseCase)
+        self.bind(DeleteEvaluationBaselinePort, to_class=DeleteEvaluationBaselineUseCase)
+        self.bind(DeleteGatePolicyPort, to_class=DeleteGatePolicyUseCase)
+        self.bind(GetEvaluationBaselinePort, to_class=GetEvaluationBaselineUseCase)
+        self.bind(GetEvaluationRunGatePort, to_class=GetEvaluationRunGateUseCase)
+        self.bind(GetGatePolicyPort, to_class=GetGatePolicyUseCase)
+        self.bind(SetEvaluationBaselinePort, to_class=SetEvaluationBaselineUseCase)
+        self.bind(SetGatePolicyPort, to_class=SetGatePolicyUseCase)
 
 
 class DomainModule(Module):
@@ -184,4 +340,7 @@ class DomainModule(Module):
     def configure(self) -> None:
         self.install(EvaluationModule)
         self.install(CatalogModule)
+        self.install(PromptModule)
+        self.install(ExperimentModule)
+        self.install(ComparisonModule)
         self.bind(GetReadinessPort, to_class=GetReadinessUseCase)

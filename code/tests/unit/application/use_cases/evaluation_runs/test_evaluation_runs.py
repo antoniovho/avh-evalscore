@@ -32,11 +32,13 @@ from evalscore.domain.model.evaluation_runs.evaluation_run import (
 )
 from evalscore.domain.model.evaluations.evaluation_case import (
     EvaluationCase,
+    EvaluationCaseDetails,
     EvaluationCaseKind,
     TrajectoryStepExpectation,
 )
 from evalscore.domain.model.exceptions.entity_not_found_error import EntityNotFoundError
 from evalscore.domain.model.exceptions.target_invocation_error import TargetInvocationError
+from evalscore.domain.model.prompts.prompt_reference import PromptRef, PromptSource
 from evalscore.domain.model.traces.evaluation_trace import (
     TargetInvocationResult,
     TraceStepKind,
@@ -63,6 +65,13 @@ from tests.mothers.application import (
     _an_evaluation_case,
 )
 from tests.mothers.evaluations import an_enriched_trace
+from tests.mothers.prompts import (
+    PROMPT_ID,
+    InMemoryPromptRepository,
+    a_local_prompt_snapshot,
+    a_prompt_resolver,
+    a_stored_prompt,
+)
 
 OTHER_CASE_ID = UUID("00000000-0000-0000-0000-000000000005")
 
@@ -78,6 +87,7 @@ class TestScheduleEvaluationRunUseCase:
             run_repository,
             FixedClock(),
             SequenceIdentifiers([RUN_ID]),
+            a_prompt_resolver(),
         )
 
         evaluation_run = await use_case.execute(EVALUATION_ID)
@@ -86,6 +96,35 @@ class TestScheduleEvaluationRunUseCase:
         assert evaluation_run.identifier == RUN_ID
         assert evaluation_run.snapshot.name == "Customer support response quality"
         assert run_repository.runs[RUN_ID] == evaluation_run
+
+    async def test_when_target_uses_local_prompt_expect_version_pinned_in_snapshot(self) -> None:
+        repository = InMemoryEvaluationRepository()
+        evaluation = _an_evaluation(repetitions=1)
+        evaluation.target = replace(
+            evaluation.target, prompt=PromptRef(PromptSource.LOCAL, str(PROMPT_ID))
+        )
+        await repository.save(evaluation)
+        await repository.save_case(
+            replace(
+                _an_evaluation_case(),
+                details=EvaluationCaseDetails(variables={"customerName": "Ana", "topic": "x"}),
+            )
+        )
+        prompts = InMemoryPromptRepository()
+        await a_stored_prompt(prompts, versions=2)
+        use_case = ScheduleEvaluationRunUseCase(
+            repository,
+            InMemoryEvaluationRunRepository(),
+            FixedClock(),
+            SequenceIdentifiers([RUN_ID]),
+            a_prompt_resolver(prompts),
+        )
+
+        evaluation_run = await use_case.execute(EVALUATION_ID)
+
+        assert evaluation_run.snapshot.target.prompt.version == 2
+        assert evaluation_run.prompt_snapshot.version == 2
+        assert evaluation.target.prompt.version is None
 
 
 class TestScheduleEvaluationCaseRunUseCase:
@@ -101,6 +140,7 @@ class TestScheduleEvaluationCaseRunUseCase:
             run_repository,
             FixedClock(),
             SequenceIdentifiers([RUN_ID]),
+            a_prompt_resolver(),
         )
 
         evaluation_run = await use_case.execute(EVALUATION_ID, CASE_ID)
@@ -116,6 +156,7 @@ class TestScheduleEvaluationCaseRunUseCase:
             InMemoryEvaluationRunRepository(),
             FixedClock(),
             SequenceIdentifiers([RUN_ID]),
+            a_prompt_resolver(),
         )
 
         with pytest.raises(EntityNotFoundError) as raised:
@@ -157,6 +198,30 @@ class TestProcessNextEvaluationRunUseCase:
         assert target_invoker.invocations == 2
         assert len(run_repository.results) == 2
         assert [result.attempt for result in run_repository.results] == [1, 2]
+        assert target_invoker.prompts == [None, None]
+
+    async def test_when_run_has_prompt_snapshot_expect_it_passed_to_target(self) -> None:
+        evaluation = _an_evaluation(repetitions=1)
+        evaluation_repository = InMemoryEvaluationRepository()
+        await evaluation_repository.save(evaluation)
+        await evaluation_repository.save_case(_an_evaluation_case())
+        snapshot = a_local_prompt_snapshot()
+        evaluation_run = replace(_a_created_evaluation_run(evaluation), prompt_snapshot=snapshot)
+        target_invoker = StubTargetInvoker()
+        use_case = ProcessNextEvaluationRunUseCase(
+            evaluation_repository,
+            InMemoryEvaluationRunRepository([evaluation_run]),
+            StaticTargetInvokerResolver(target_invoker),
+            StubEvaluationEngine(),
+            AvailableEvaluationChecker(),
+            FixedClock(),
+            InMemoryEvaluationRunCancellationRegistry(),
+            CountingIdentifiers(),
+        )
+
+        await use_case.execute()
+
+        assert target_invoker.prompts == [snapshot]
 
     async def test_when_trajectory_contains_forbidden_agent_expect_run_result_fails(self) -> None:
         evaluation = _an_evaluation(repetitions=1)
@@ -231,7 +296,7 @@ class TestProcessNextEvaluationRunUseCase:
             def __init__(self) -> None:
                 self.started = asyncio.Event()
 
-            async def invoke(self, *_: object) -> None:
+            async def invoke(self, *_: object, **__: object) -> None:
                 self.started.set()
                 await asyncio.Event().wait()
 
@@ -271,7 +336,7 @@ class TestProcessNextEvaluationRunUseCase:
             def __init__(self) -> None:
                 self.started = asyncio.Event()
 
-            async def invoke(self, *_: object) -> None:
+            async def invoke(self, *_: object, **__: object) -> None:
                 self.started.set()
                 await asyncio.Event().wait()
 
@@ -309,7 +374,7 @@ class TestProcessNextEvaluationRunUseCase:
         self,
     ) -> None:
         class FailingCaseTargetInvoker(StubTargetInvoker):
-            async def invoke(self, evaluation, evaluation_case, cancellation):
+            async def invoke(self, evaluation, evaluation_case, cancellation, *, prompt=None):
                 if evaluation_case.identifier == CASE_ID:
                     raise RuntimeError("target returned 503")
                 return await super().invoke(evaluation, evaluation_case, cancellation)
@@ -341,7 +406,7 @@ class TestProcessNextEvaluationRunUseCase:
         partial_trace = an_enriched_trace()
 
         class TurnLimitTargetInvoker(StubTargetInvoker):
-            async def invoke(self, evaluation, evaluation_case, cancellation):
+            async def invoke(self, evaluation, evaluation_case, cancellation, *, prompt=None):
                 raise TargetInvocationError("agent reached 3 turns", partial_trace)
 
         evaluation_run = replace(
@@ -420,7 +485,7 @@ class TestProcessNextEvaluationRunUseCase:
                 self.other_case_started = asyncio.Event()
                 self.other_case_cancelled = False
 
-            async def invoke(self, evaluation, evaluation_case, cancellation):
+            async def invoke(self, evaluation, evaluation_case, cancellation, *, prompt=None):
                 if evaluation_case.identifier == CASE_ID:
                     await self.other_case_started.wait()
                     return await super().invoke(evaluation, evaluation_case, cancellation)
