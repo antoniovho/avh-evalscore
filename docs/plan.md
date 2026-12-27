@@ -346,8 +346,9 @@ campos no-nullable y conservación de los nulls permitidos. El toolkit incorpora
 reales para UUID y patrones, y CI en Python 3.12 y 3.14 (`openapi-contract-toolkit#22`, issues
 #21 y #23). El backend fija su commit en el lockfile y versiona el bundle 0.6.0 con SHA-256;
 la generación es reproducible sin publicar releases ni editar archivos generados a mano.
-PRs de revisión: backend #61/#62, contrato app-devtools#94 y toolkit #22. La revisión y el merge
-quedan en manos del propietario; la release del contrato se publicará por separado.
+PRs de revisión: backend #61/#62, contrato app-devtools#94 y toolkit #22. El contrato
+`avh-evalscore-api-v0.6.0` ya está publicado y el backend lo sincroniza desde el artifact
+inmutable con SHA-256; la generación sigue siendo reproducible sin editar archivos generados.
 
 ## 5. Fases y todos (seguimiento en SQL)
 
@@ -369,9 +370,9 @@ quedan en manos del propietario; la release del contrato se publicará por separ
 | 3 | `back-agent-loop-mocks` | Bucle agente en el target LITELLM con tools simuladas | 🔎 #55 |
 | 3 | `back-efficiency` | Informe de eficiencia determinista + loops y redundancias | 🔎 #55 |
 | 3 | `back-orchestration` | Métricas agénticas DeepEval (trace dict) + `DecisionQualityMetric` | 🔎 #56 |
-| 4 | `contract-v050` + `back-prompts` | Registro de prompts LOCAL + adaptador LiteLLM solo lectura + snapshot en el run | ⏳ |
-| 5 | `contract-v060` + `back-experiments` | Experimentos, leaderboard (IC, pass@k, Pareto, Elo con ArenaGEval, significancia), confusión de tools | 🔎 PR #61 y correcciones en #62; contrato app-devtools#94 revisable sin release |
-| 5 | `back-comparison-gate` | Baseline, comparación de runs, GatePolicy (incluida la política para intentos `ERROR`) | 🔎 implementación y regresiones completas en PR #62; pendiente de revisión/merge |
+| 4 | `contract-v050` + `back-prompts` | Registro de prompts LOCAL + adaptador LiteLLM solo lectura + snapshot en el run | ✅ contrato app-devtools#92 + backend #58 |
+| 5 | `contract-v060` + `back-experiments` | Experimentos, leaderboard (IC, pass@k, Pareto, Elo con ArenaGEval, significancia), confusión de tools | ✅ contrato app-devtools#94 publicado + backend #61 |
+| 5 | `back-comparison-gate` | Baseline, comparación de runs, GatePolicy (incluida la política para intentos `ERROR`) | ✅ implementación y regresiones completas en backend #62 |
 | 6 | `contract-v070` + `back-reliability` | pass@k/pass^k, anotaciones, calibración y umbral sugerido | ⏳ |
 | 7 | `ci-gating-cli` | CLI `evalscore gate` + ejemplo de GitHub Action | ⏳ |
 | 8 | `contract-v080` + `back-optimizer` | Jobs de PromptOptimizer (GEPA) → candidatos → experimento | ⏳ |
