@@ -1,13 +1,19 @@
 import asyncio
 import json
+import re
 from collections.abc import AsyncIterator
 from dataclasses import replace
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import httpx
 import pytest
 import pytest_asyncio
+import yaml
+from openapi_schema_validator import OAS30Validator, oas30_format_checker
 from opyoid import Injector, Module
+from referencing import Registry, Resource
+from referencing.jsonschema import DRAFT4
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evalscore.application.ports.output.providers.arena_judge_port import ArenaJudgePort
@@ -50,6 +56,40 @@ from tests.mothers.prompts import StubRemotePromptRegistry
 pytestmark = pytest.mark.integration
 
 LONG_OUTPUT = "Order ORD-123 is dispatched. " + "x" * 60_000
+
+_CONTRACT = yaml.safe_load(
+    (Path(__file__).parents[2] / "contracts/open_api/avh-evalscore-api.yml").read_text()
+)
+_CONTRACT_URI = "urn:evalscore:contract"
+_REGISTRY = Registry().with_resource(
+    _CONTRACT_URI, Resource.from_contents(_CONTRACT, default_specification=DRAFT4)
+)
+
+
+async def _validate_contract_response(response: httpx.Response) -> None:
+    """Validate successful JSON responses against the source OpenAPI, not generated models."""
+    if (
+        response.status_code == 204
+        or response.status_code >= 300
+        or response.headers.get("content-type") != "application/json"
+    ):
+        return
+    await response.aread()
+    for path, operations in _CONTRACT["paths"].items():
+        if not re.fullmatch(re.sub(r"\{[^}]+\}", "[^/]+", path), response.request.url.path):
+            continue
+        method = response.request.method.lower()
+        status = str(response.status_code)
+        # Resolve the original schema within the complete contract document.
+        pointer = path.replace("~", "~0").replace("/", "~1")
+        assert status in operations[method]["responses"]
+        location = f"{_CONTRACT_URI}#/paths/{pointer}/{method}/responses/{status}"
+        schema = {"$ref": f"{location}/content/application~1json/schema"}
+        OAS30Validator(schema, registry=_REGISTRY, format_checker=oas30_format_checker).validate(
+            response.json()
+        )
+        return
+    pytest.fail(f"Response has no contract operation: {response.request.url.path}")
 
 
 class ControlledTarget:
@@ -158,6 +198,7 @@ async def http_client(
                 transport=httpx.ASGITransport(app=application),
                 base_url="https://evalscore.test",
                 headers={"Authorization": "Bearer integration-test"},
+                event_hooks={"response": [_validate_contract_response]},
             ) as client,
         ):
             try:
@@ -194,11 +235,6 @@ def _metric(identifier: str, kind: str, params: dict | None = None, weight: floa
     }
 
 
-def _wire(scorecard: dict) -> dict:
-    # Optional non-nullable fields are serialized as null, as in the rest of the API.
-    return {"judge": None, **scorecard}
-
-
 G_EVAL = _metric("accuracy", "G_EVAL", {"criteria": "The answer must be accurate."})
 
 
@@ -218,12 +254,6 @@ AGENT_TARGET = {
     ],
     "maxAgentTurns": 3,
 }
-
-
-def _wire_target(target_payload: dict) -> dict:
-    if target_payload["kind"] != "LITELLM":
-        return target_payload
-    return {"prompt": None, **target_payload}
 
 
 @pytest.mark.parametrize(
@@ -269,13 +299,13 @@ async def test_http_authoring_execution_results_and_cancellation(
     assert response.status_code == 201, response.text
     evaluation = response.json()
     assert evaluation["name"] == "Order support"
-    assert evaluation["target"] == _wire_target(target_payload)
-    assert evaluation["scorecard"] == _wire(scorecard)
+    assert evaluation["target"] == target_payload
+    assert evaluation["scorecard"] == scorecard
     evaluation_id = evaluation["id"]
     response = await client.get(f"/v1/evaluations/{evaluation_id}")
     assert response.status_code == 200, response.text
-    assert response.json()["target"] == _wire_target(target_payload)
-    assert response.json()["scorecard"] == _wire(scorecard)
+    assert response.json()["target"] == target_payload
+    assert response.json()["scorecard"] == scorecard
     response = await client.post(
         f"/v1/evaluations/{evaluation_id}/cases",
         json={
@@ -300,8 +330,8 @@ async def test_http_authoring_execution_results_and_cancellation(
     completed = await _wait_for_status(client, run_id, "COMPLETED")
 
     assert completed["snapshot"]["name"] == "Order support"
-    assert completed["snapshot"]["target"] == _wire_target(target_payload)
-    assert completed["snapshot"]["scorecard"] == _wire(scorecard)
+    assert completed["snapshot"]["target"] == target_payload
+    assert completed["snapshot"]["scorecard"] == scorecard
     assert len(completed["results"]) == 1
     metric_score = completed["results"][0]["metricScores"][0]
     assert metric_score["judgeTrace"]["steps"][0]["kind"] == "MODEL"
@@ -360,8 +390,8 @@ async def test_http_authoring_execution_results_and_cancellation(
     assert response.status_code == 200, response.text
     assert response.json()["description"] == "Updated description"
     assert response.json()["name"] == "Order support"
-    assert response.json()["target"] == _wire_target(target_payload)
-    assert response.json()["scorecard"] == _wire(scorecard)
+    assert response.json()["target"] == target_payload
+    assert response.json()["scorecard"] == scorecard
     response = await client.post(f"/v1/evaluation-runs/{run_id}/cancellations")
     assert response.status_code == 409, response.text
     assert response.headers["content-type"] == "application/problem+json"
@@ -715,7 +745,7 @@ async def test_http_baseline_comparison_and_gate_lifecycle(http_client) -> None:
     response = await client.get(f"{run_path}/comparison")
     assert response.status_code == 200, response.text
     comparison = response.json()
-    assert comparison["gate"] is None
+    assert "gate" not in comparison
     assert comparison["baselineRunId"] == baseline_id
     assert comparison["summary"]["scoreDelta"] == 0
     assert comparison["summary"]["candidate"]["attempts"] == {
@@ -753,6 +783,9 @@ async def test_http_baseline_comparison_and_gate_lifecycle(http_client) -> None:
     verdict = (await client.get(f"{run_path}/gate")).json()
     assert verdict["verdict"] == "PASS"
     assert verdict["checks"][0]["status"] == "SKIPPED"
+    assert "baselineRunId" not in verdict
+    assert "metricId" not in verdict["checks"][0]
+    assert verdict["checks"][0]["actual"] is None
     assert (await client.delete(f"{settings}/gate-policy")).status_code == 204
     for suffix in ("baseline", "gate-policy"):
         assert (await client.delete(f"{settings}/{suffix}")).status_code == 404
