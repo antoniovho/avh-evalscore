@@ -1,6 +1,9 @@
 # coding: utf-8
 
 from typing import ClassVar, Dict, List, Tuple  # noqa: F401
+from typing import Optional
+from typing_extensions import Annotated
+from pydantic import Field
 
 from pydantic import Field
 from typing import Optional
@@ -30,7 +33,8 @@ class BasePromptsApi:
         limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")],
         order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")],
         sort_by: Annotated[Optional[PromptSortBy], Field(description="Field used to sort prompts.")],
-        name: Annotated[Optional[Annotated[str, Field(strict=True, min_length=1, max_length=255)]], Field(description="Case-insensitive substring filter applied to prompt names.")],
+        name: Annotated[Optional[Annotated[str, Field(strict=True, min_length=1, max_length=255)]], Field(description="Case-insensitive substring filter applied to prompt names.")]
+,
     ) -> PromptListResponse:
         """Returns a paginated list of prompts in the local registry."""
         ...
@@ -46,7 +50,8 @@ class BasePromptsApi:
 
     async def get_prompt(
         self,
-        promptId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the prompt.")],
+        promptId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the prompt.")]
+,
     ) -> Prompt:
         """Returns the metadata and latest version number of a prompt."""
         ...
@@ -54,7 +59,8 @@ class BasePromptsApi:
 
     async def update_prompt(
         self,
-        promptId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the prompt.")],
+        promptId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the prompt.")]
+,
         update_prompt_request: UpdatePromptRequest,
     ) -> Prompt:
         """Updates the name or description of a prompt. Versions are never modified."""
@@ -63,7 +69,8 @@ class BasePromptsApi:
 
     async def list_prompt_versions(
         self,
-        promptId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the prompt.")],
+        promptId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the prompt.")]
+,
         offset: Annotated[Optional[Annotated[int, Field(ge=0)]], Field(description="Number of records to skip.")],
         limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")],
         order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")],
@@ -74,7 +81,8 @@ class BasePromptsApi:
 
     async def create_prompt_version(
         self,
-        promptId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the prompt.")],
+        promptId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the prompt.")]
+,
         create_prompt_version_request: CreatePromptVersionRequest,
     ) -> PromptVersion:
         """Appends an immutable version with the next version number to a prompt."""
@@ -83,7 +91,8 @@ class BasePromptsApi:
 
     async def get_prompt_version(
         self,
-        promptId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the prompt.")],
+        promptId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the prompt.")]
+,
         version: Annotated[Annotated[int, Field(ge=1)], Field(description="Version number of the prompt.")],
     ) -> PromptVersion:
         """Returns the immutable content of one prompt version."""

@@ -15,6 +15,12 @@ from evalscore.domain.model.exceptions.entity_not_found_error import EntityNotFo
 from evalscore.domain.model.exceptions.evaluation_configuration_unavailable_error import (
     EvaluationConfigurationUnavailableError,
 )
+from evalscore.domain.model.exceptions.evaluation_run_not_completed_error import (
+    EvaluationRunNotCompletedError,
+)
+from evalscore.domain.model.exceptions.experiment_not_finished_error import (
+    ExperimentNotFinishedError,
+)
 from evalscore.domain.model.exceptions.invalid_evaluation_trace_error import (
     InvalidEvaluationTraceError,
 )
@@ -31,6 +37,8 @@ class TestExceptionMapper:
     @pytest.mark.parametrize(
         ("error", "status"),
         [
+            (EvaluationRunNotCompletedError("run", "RUNNING"), 409),
+            (ExperimentNotFinishedError("experiment"), 409),
             (ValidationError("invalid configuration"), 422),
             (EntityNotFoundError("evaluation", "missing"), 404),
             (InvalidRunTransitionError("COMPLETED", "RUNNING"), 409),
@@ -40,6 +48,8 @@ class TestExceptionMapper:
             (PromptNameConflictError("support-agent"), 409),
         ],
         ids=[
+            "run-not-completed",
+            "experiment-not-finished",
             "invalid-domain-value",
             "missing-resource",
             "invalid-run-transition",

@@ -354,7 +354,7 @@ secret store.
 ## Contract and generated server
 
 The generated package in `generated/avh_evalscore_server/` is an implementation
-detail of the published OpenAPI contract. Do not edit its generated router or
+detail of the versioned OpenAPI contract. Do not edit its generated router or
 model files manually. When a new `avh-evalscore` contract release is available,
 update the version, tag, artifact checksum in `pyproject.toml`, then run:
 
@@ -369,9 +369,17 @@ The handwritten REST controllers and transport/domain mappers belong under
 `evalscore/infrastructure/adapters/input/rest/`; they consume the regenerated
 API base interfaces.
 
-The pinned toolkit `0.2.0` includes native Pydantic v2 `RootModel` support
-for `oneOf` in its `python-fastapi-http` profile. No local toolkit override
-or request/response compatibility router is needed. After changing the toolkit
+Phase 5 can be reviewed before publishing a contract release. The checked-in
+bundle and its SHA-256 in `pyproject.toml` are the generation input. Run
+`uv run generate-source --rest-server --api avh-evalscore-server` directly;
+the toolkit verifies the checksum before generating. CI uses the same flow.
+The contract source is in app-devtools PR #94; bundle it with Redocly 2.53.3
+and update the checksum when changing that source.
+
+The toolkit is pinned to the immutable `v0.4.0` release in `pyproject.toml`
+and `uv.lock`, covering UUID HTTP parsing and OpenAPI nullability in responses.
+No manual edits to generated files or local toolkit override are required.
+After changing the toolkit
 dependency, run `uv sync --locked --extra dev` before generating so the installed
 version matches the lockfile.
 
@@ -384,7 +392,7 @@ Verify the generated package's source distribution and wheel with:
 uv build generated/avh_evalscore_server
 ```
 
-The pinned contract and generated server are `0.5.0`. Evaluations carry a
+The pinned contract and generated server are `0.6.0`. Evaluations carry a
 `scorecard` instead of the former single `evaluator`; migration `0002` turns
 existing evaluations, run snapshots and results into single-metric scorecards
 (downgrade is refused once a scorecard has no judge or other than one Phase 1
@@ -393,6 +401,13 @@ and the trace endpoint returns the complete `metricTraces`. Results also expose 
 `errorCode` and `errorMessage` (filterable by `status`), and runs expose a
 `summary` of attempt outcomes. Listings return 5,000-character previews of
 outputs and trace steps; the trace endpoint returns their complete content.
+
+Experiment arenas have a 14-minute execution deadline. On graceful worker
+cancellation they become `FAILED`; work abandoned by a terminated process can
+be reclaimed after a 15-minute lease. A superseded worker cannot overwrite the
+new claim's state. A recovered arena is judged again, so a process crash can
+repeat judge calls. These limits are defined in
+`evalscore/domain/model/experiments/arena_execution.py`.
 
 ## Verification
 

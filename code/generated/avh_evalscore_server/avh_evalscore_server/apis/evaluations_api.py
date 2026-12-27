@@ -23,6 +23,9 @@ from fastapi import (  # noqa: F401
     status,
 )
 from avh_evalscore_server.models.extra_models import TokenModel  # noqa: F401
+from pydantic import Field
+from typing import Optional
+from typing_extensions import Annotated
 from pydantic import Field, StrictBytes, StrictStr
 from typing import Optional, Tuple, Union
 from typing_extensions import Annotated
@@ -85,7 +88,8 @@ async def list_evaluations(
     limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")] = Query(20, description="Maximum records to return.", alias="limit", ge=1, le=100),
     order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")] = Query('DESC', description="Direction applied to the selected sort field.", alias="order"),
     sort_by: Annotated[Optional[EvaluationSortBy], Field(description="Field used to order evaluation suites.")] = Query('CREATED_AT', description="Field used to order evaluation suites.", alias="sortBy"),
-    name: Annotated[Optional[Annotated[str, Field(strict=True, min_length=1, max_length=255)]], Field(description="Case-insensitive partial match on the evaluation name.")] = Query(None, description="Case-insensitive partial match on the evaluation name.", alias="name", min_length=1, max_length=255),
+    name: Annotated[Optional[Annotated[str, Field(strict=True, min_length=1, max_length=255)]], Field(description="Case-insensitive partial match on the evaluation name.")]
+ = Query(None, description="Case-insensitive partial match on the evaluation name.", alias="name", min_length=1, max_length=255),
     target_kind: Annotated[Optional[TargetKind], Field(description="Return only evaluations with this target kind.")] = Query(None, description="Return only evaluations with this target kind.", alias="targetKind"),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
@@ -168,7 +172,8 @@ async def create_evaluation(
     summary="Get an evaluation",
 )
 async def get_evaluation(
-    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
+    evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+ = Path(..., description="UUID of the evaluation."),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -213,7 +218,8 @@ async def get_evaluation(
     summary="Update an evaluation",
 )
 async def update_evaluation(
-    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
+    evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+ = Path(..., description="UUID of the evaluation."),
     update_evaluation_request: UpdateEvaluationRequest = Body(..., description=""),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
@@ -255,7 +261,8 @@ async def update_evaluation(
     summary="List evaluation cases",
 )
 async def list_evaluation_cases(
-    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
+    evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+ = Path(..., description="UUID of the evaluation."),
     offset: Annotated[Optional[Annotated[int, Field(ge=0)]], Field(description="Number of records to skip.")] = Query(0, description="Number of records to skip.", alias="offset", ge=0),
     limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")] = Query(20, description="Maximum records to return.", alias="limit", ge=1, le=100),
     order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")] = Query('DESC', description="Direction applied to the selected sort field.", alias="order"),
@@ -305,7 +312,8 @@ async def list_evaluation_cases(
     summary="Create an evaluation case",
 )
 async def create_evaluation_case(
-    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
+    evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+ = Path(..., description="UUID of the evaluation."),
     create_evaluation_case_request: CreateEvaluationCaseRequest = Body(..., description=""),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
@@ -368,7 +376,8 @@ async def create_evaluation_case(
 )
 async def import_evaluation_cases(
     _request: Request,
-    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
+    evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+ = Path(..., description="UUID of the evaluation."),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -416,7 +425,8 @@ async def import_evaluation_cases(
     summary="Export evaluation cases",
 )
 async def export_evaluation_cases(
-    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
+    evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+ = Path(..., description="UUID of the evaluation."),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -460,8 +470,10 @@ async def export_evaluation_cases(
     summary="Get an evaluation case",
 )
 async def get_evaluation_case(
-    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
-    caseId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation case.")] = Path(..., description="UUID of the evaluation case."),
+    evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+ = Path(..., description="UUID of the evaluation."),
+    caseId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation case.")]
+ = Path(..., description="UUID of the evaluation case."),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -506,8 +518,10 @@ async def get_evaluation_case(
     summary="Update an evaluation case",
 )
 async def update_evaluation_case(
-    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
-    caseId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation case.")] = Path(..., description="UUID of the evaluation case."),
+    evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+ = Path(..., description="UUID of the evaluation."),
+    caseId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation case.")]
+ = Path(..., description="UUID of the evaluation case."),
     create_evaluation_case_request: CreateEvaluationCaseRequest = Body(..., description=""),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
