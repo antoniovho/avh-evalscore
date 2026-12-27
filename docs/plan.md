@@ -253,7 +253,8 @@ integraciones dotprompt/Langfuse).
   - `/v1/experiments`, `/v1/experiments/{id}/leaderboard`.
   - `/v1/evaluation-runs/{id}/comparison?baseline=`, `PUT /v1/evaluations/{id}/baseline`,
     `/v1/evaluations/{id}/gate-policy`.
-  - `/v1/evaluation-runs/{id}/results/{resultId}/annotations`,
+  - `/v1/evaluation-runs/{id}/results/{resultId}/annotations/{metricId}`,
+    `/v1/evaluation-runs/{id}/reliability?k=`, `/v1/evaluation-runs/{id}/calibration`,
     `/v1/evaluations/{id}/calibration`.
   - `/v1/prompt-optimizations`.
   - `/v1/traces`, `/v1/evaluations/{id}/trace-runs`.
@@ -373,7 +374,7 @@ inmutable con SHA-256; la generación sigue siendo reproducible sin editar archi
 | 4 | `contract-v050` + `back-prompts` | Registro de prompts LOCAL + adaptador LiteLLM solo lectura + snapshot en el run | ✅ contrato app-devtools#92 + backend #58 |
 | 5 | `contract-v060` + `back-experiments` | Experimentos, leaderboard (IC, pass@k, Pareto, Elo con ArenaGEval, significancia), confusión de tools | ✅ contrato app-devtools#94 publicado + backend #61 |
 | 5 | `back-comparison-gate` | Baseline, comparación de runs, GatePolicy (incluida la política para intentos `ERROR`) | ✅ implementación y regresiones completas en backend #62 |
-| 6 | `contract-v070` + `back-reliability` | pass@k/pass^k, anotaciones, calibración y umbral sugerido | ⏳ |
+| 6 | `contract-v070` + `back-reliability` | pass@k/pass^k, anotaciones, calibración y umbral sugerido | ✅ implementada y validada; contrato app-devtools#96, backend GH-65, pendientes de revisión/merge |
 | 7 | `ci-gating-cli` | CLI `evalscore gate` + ejemplo de GitHub Action | ⏳ |
 | 8 | `contract-v080` + `back-optimizer` | Jobs de PromptOptimizer (GEPA) → candidatos → experimento | ⏳ |
 | 9 | `contract-v090` + `back-trace-import` | `POST /v1/traces` (StandardLoggingPayload) + trace-runs | ⏳ |
@@ -412,3 +413,25 @@ El frontend avanza en paralelo a cada fase backend una vez publicada su release 
 - Futuro (fuera de alcance): evaluación online con muestreo, explorador de producción,
   Synthesizer/simulador de conversaciones, adaptador Langfuse (prompts y trazas), red teaming
   con deepteam.
+
+
+### Verificación de fase 6 (2026-12-27)
+
+- Contrato 0.7.0 local validado y generado con el toolkit, sin publicar release.
+  La selección de release del TOML se mantiene en 0.6.0; el hash identifica el bundle local
+  de app-devtools#96. Tras el merge, publicar 0.7.0 y actualizar selección/hash de release.
+- Fiabilidad por run COMPLETED, con errores como fallos, media por caso y rechazo de k
+  superior a los intentos disponibles. Anotaciones reemplazables por resultado/métrica
+  mediante PUT/GET/DELETE; no alteran resultados ni scorecards.
+- Cohen kappa, Spearman (rangos medios con empates), matriz de confusión y umbral que
+  maximiza acuerdo en la muestra anotada. Valores indefinidos son null; anotaciones con
+  solo score no inventan etiquetas. La sugerencia es orientativa, no una política automática.
+- Calibración agregada por evaluación: solo runs anotados COMPLETED con scorecard igual
+  al actual. Los snapshots incompatibles figuran en excludedRunIds y siguen consultables
+  por run. Migración 0007, upserts atómicos y rollback de restricciones PostgreSQL.
+- Demo real con Ollama/LiteLLM: run de seis intentos COMPLETED, cero ERROR, trazas de
+  target/juez presentes; pass@1/pass@2, pass^k, anotaciones (sintéticas y etiquetadas como
+  tales), reemplazo, borrado y calibración verificados. Gate PASS y experimento de dos
+  variantes con leaderboard completados.
+- CI ejecuta toda la integración y Sonar incluye PostgreSQL en el informe de cobertura.
+  No se ha mergeado ninguna rama ni publicado una release.
