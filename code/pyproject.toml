@@ -22,6 +22,9 @@ dependencies = [
   "alembic>=1.14,<2.0",
 ]
 
+[project.scripts]
+evalscore = "evalscore.infrastructure.adapters.input.cli.gate:main"
+
 [project.optional-dependencies]
 dev = [
   "mutmut>=3.3,<4.0",
@@ -39,13 +42,13 @@ generator-command = "npx --yes @openapitools/openapi-generator-cli@2.41.0"
 generator-version = "7.27.0"
 
 [tool.openapi-contracts.contracts.avh-evalscore]
-# Source: local app-devtools GH-95 contract for phase 6 (release pending).
+# Source: local app-devtools GH-97 contract for phases 6 and 7 (release pending).
 # Bundled with Redocly 2.53.3; generation verifies the local file's checksum.
 version = "0.6.0"
 repository = "antoniovho/app-devtools"
 tag = "avh-evalscore-api-v{version}"
 artifact = "avh-evalscore-api-{version}.yml"
-sha256 = "814e2bab14815840647c0a061486119a377bed81e35d432ccf317fa393715e78"
+sha256 = "8d18eb09f205f50cb20a8b0aa40615dd3088188de924ebdabf9669d8dc199d36"
 output = "contracts/open_api/avh-evalscore-api.yml"
 
 [tool.openapi-contracts.generators.rest.server.avh-evalscore-server]
