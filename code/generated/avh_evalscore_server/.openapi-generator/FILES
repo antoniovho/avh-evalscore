@@ -17,15 +17,21 @@ avh_evalscore_server/apis/health_api.py
 avh_evalscore_server/apis/health_api_base.py
 avh_evalscore_server/apis/prompts_api.py
 avh_evalscore_server/apis/prompts_api_base.py
+avh_evalscore_server/apis/reliability_api.py
+avh_evalscore_server/apis/reliability_api_base.py
 avh_evalscore_server/impl/__init__.py
 avh_evalscore_server/main.py
 avh_evalscore_server/models/__init__.py
 avh_evalscore_server/models/aillm_runtime_target.py
+avh_evalscore_server/models/annotation.py
+avh_evalscore_server/models/annotation_request.py
 avh_evalscore_server/models/arena_settings.py
 avh_evalscore_server/models/arena_status.py
 avh_evalscore_server/models/case_change.py
 avh_evalscore_server/models/case_comparison.py
+avh_evalscore_server/models/case_reliability.py
 avh_evalscore_server/models/comparison_summary.py
+avh_evalscore_server/models/confusion_matrix.py
 avh_evalscore_server/models/create_evaluation_case_request.py
 avh_evalscore_server/models/create_evaluation_request.py
 avh_evalscore_server/models/create_experiment_request.py
@@ -40,6 +46,7 @@ avh_evalscore_server/models/efficiency_report.py
 avh_evalscore_server/models/error_details.py
 avh_evalscore_server/models/evaluation.py
 avh_evalscore_server/models/evaluation_baseline.py
+avh_evalscore_server/models/evaluation_calibration.py
 avh_evalscore_server/models/evaluation_case.py
 avh_evalscore_server/models/evaluation_case_field.py
 avh_evalscore_server/models/evaluation_case_import_limit_problem.py
@@ -93,6 +100,7 @@ avh_evalscore_server/models/leaderboard.py
 avh_evalscore_server/models/leaderboard_entry.py
 avh_evalscore_server/models/lite_llm_target.py
 avh_evalscore_server/models/message.py
+avh_evalscore_server/models/metric_calibration.py
 avh_evalscore_server/models/metric_case_requirement.py
 avh_evalscore_server/models/metric_catalog.py
 avh_evalscore_server/models/metric_comparison.py
@@ -125,7 +133,9 @@ avh_evalscore_server/models/rating_source.py
 avh_evalscore_server/models/remote_prompt.py
 avh_evalscore_server/models/remote_prompt_descriptor.py
 avh_evalscore_server/models/result_usage.py
+avh_evalscore_server/models/run_calibration.py
 avh_evalscore_server/models/run_comparison.py
+avh_evalscore_server/models/run_reliability.py
 avh_evalscore_server/models/run_stats.py
 avh_evalscore_server/models/score_estimate.py
 avh_evalscore_server/models/scorecard.py
