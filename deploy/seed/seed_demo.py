@@ -18,6 +18,7 @@ TIMEOUT_SECONDS = float(os.environ.get("SEED_TIMEOUT_SECONDS", "3600"))
 # The local stack runs with AUTH_MOCK_ENABLED: any Bearer value is accepted.
 HEADERS = {"Authorization": "Bearer local-demo", "Content-Type": "application/json"}
 TERMINAL = {"COMPLETED", "FAILED", "CANCELLED"}
+EXPERIMENT_TERMINAL = {"COMPLETED", "FAILED"}
 
 CASES = [
     {
@@ -25,16 +26,19 @@ CASES = [
         "expectedOutput": (
             "Explain that the address can be changed before dispatch from the order page."
         ),
+        "variables": {"customerName": "Alex"},
         "context": ["Shipping addresses can be edited from the order page until dispatch."],
         "tags": ["orders", "shipping"],
     },
     {
         "input": "In one sentence, what is your refund policy for damaged items?",
         "expectedOutput": "Damaged items can be refunded or replaced after a short claim.",
+        "variables": {"customerName": "Sam"},
     },
     {
         "input": "In one sentence, can I pay with a gift card and a credit card at the same time?",
         "expectedOutput": "Explain whether split payments are supported.",
+        "variables": {"customerName": "Taylor"},
     },
 ]
 
@@ -59,14 +63,88 @@ def has_model_step(trace: object) -> bool:
     return any(isinstance(step, dict) and step.get("kind") == "MODEL" for step in trace["steps"])
 
 
+def wait_for_run(run: dict) -> dict:
+    deadline = time.monotonic() + TIMEOUT_SECONDS
+    next_progress = time.monotonic() + 30
+    while run["status"] not in TERMINAL:
+        now = time.monotonic()
+        if now > deadline:
+            sys.exit(f"run {run['id']} did not finish within {TIMEOUT_SECONDS:.0f} seconds")
+        if now >= next_progress:
+            elapsed = int(TIMEOUT_SECONDS - (deadline - now))
+            print(f"run {run['id']} still {run['status']} ({elapsed}s elapsed)", flush=True)
+            next_progress = now + 30
+        time.sleep(3)
+        run = call("GET", f"/v1/evaluation-runs/{run['id']}")
+    return run
+
+
+def wait_for_experiment(experiment: dict) -> dict:
+    deadline = time.monotonic() + TIMEOUT_SECONDS
+    while experiment["status"] not in EXPERIMENT_TERMINAL:
+        if time.monotonic() > deadline:
+            sys.exit(
+                f"experiment {experiment['id']} did not finish within {TIMEOUT_SECONDS:.0f} seconds"
+            )
+        time.sleep(3)
+        experiment = call("GET", f"/v1/experiments/{experiment['id']}")
+    return experiment
+
+
 def main() -> None:
+    prompt = call(
+        "POST",
+        "/v1/prompts",
+        {
+            "name": f"demo-support-{int(time.time())}",
+            "description": "Prompt registry coverage for the local demo.",
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "You are a concise support agent helping {{customerName}}.",
+                }
+            ],
+            "origin": "MANUAL",
+            "notes": "Created by seed_demo.py",
+        },
+    )
+    prompt_id = prompt["id"]
+    version = call(
+        "POST",
+        f"/v1/prompts/{prompt_id}/versions",
+        {
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a concise and accurate support agent helping {{customerName}}."
+                    ),
+                }
+            ],
+            "origin": "MANUAL",
+            "notes": "Second immutable demo version",
+        },
+    )
+    listed_versions = call("GET", f"/v1/prompts/{prompt_id}/versions")
+    if len(listed_versions.get("data", [])) != 2 or version.get("version") != 2:
+        sys.exit("prompt registry did not preserve both immutable versions")
+    stored_prompt = call("GET", f"/v1/prompts/{prompt_id}")
+    if stored_prompt.get("latestVersion") != 2:
+        sys.exit("prompt metadata did not expose its latest version")
+    print(f"prompt {prompt_id} created with immutable versions 1 and 2", flush=True)
+
     evaluation = call(
         "POST",
         "/v1/evaluations",
         {
             "name": "Demo · customer support",
             "description": "Local demo: LiteLLM proxy target judged by an Ollama model.",
-            "target": {"kind": "LITELLM", "profile": "local-gateway", "model": "local-model"},
+            "target": {
+                "kind": "LITELLM",
+                "profile": "local-gateway",
+                "model": "local-model",
+                "prompt": {"source": "LOCAL", "promptId": prompt_id, "version": 2},
+            },
             "scorecard": {
                 "judge": {"profile": "local-judge", "model": DEMO_MODEL},
                 "metrics": [
@@ -88,18 +166,9 @@ def main() -> None:
         call("POST", f"/v1/evaluations/{evaluation['id']}/cases", {"kind": "SINGLE_TURN", **case})
     run = call("POST", f"/v1/evaluations/{evaluation['id']}/runs")
     print(f"run {run['id']} scheduled; waiting for the local models…", flush=True)
-    deadline = time.monotonic() + TIMEOUT_SECONDS
-    next_progress = time.monotonic() + 30
-    while run["status"] not in TERMINAL:
-        now = time.monotonic()
-        if now > deadline:
-            sys.exit(f"run {run['id']} did not finish within {TIMEOUT_SECONDS:.0f} seconds")
-        if now >= next_progress:
-            elapsed = int(TIMEOUT_SECONDS - (deadline - now))
-            print(f"run {run['id']} still {run['status']} ({elapsed}s elapsed)", flush=True)
-            next_progress = now + 30
-        time.sleep(3)
-        run = call("GET", f"/v1/evaluation-runs/{run['id']}")
+    run = wait_for_run(run)
+    if run.get("promptSnapshot", {}).get("version") != 2:
+        sys.exit("run did not pin the requested prompt version")
     print(f"run {run['status']}: {json.dumps(run.get('summary'))}", flush=True)
     has_errors = False
     for result in run.get("results", []):
@@ -129,6 +198,77 @@ def main() -> None:
             or not target_traced
             or not judge_traced
         )
+
+    baseline = call(
+        "PUT",
+        f"/v1/evaluations/{evaluation['id']}/baseline",
+        {"runId": run["id"]},
+    )
+    if baseline.get("runId") != run["id"]:
+        sys.exit("baseline endpoint returned a different run")
+    policy = call(
+        "PUT",
+        f"/v1/evaluations/{evaluation['id']}/gate-policy",
+        {
+            "minPassRate": 0.0,
+            "maxScoreDrop": 1.0,
+            "requiredMetrics": ["answer-relevancy"],
+            "errorPolicy": "FAIL",
+        },
+    )
+    if policy.get("requiredMetrics") != ["answer-relevancy"]:
+        sys.exit("gate policy was not persisted")
+    if call("GET", f"/v1/evaluations/{evaluation['id']}/baseline").get("runId") != run["id"]:
+        sys.exit("baseline GET did not return the configured run")
+    if call("GET", f"/v1/evaluations/{evaluation['id']}/gate-policy").get("requiredMetrics") != [
+        "answer-relevancy"
+    ]:
+        sys.exit("gate policy GET did not return the configured metric")
+    comparison = call("GET", f"/v1/evaluation-runs/{run['id']}/comparison")
+    gate = call("GET", f"/v1/evaluation-runs/{run['id']}/gate")
+    if comparison.get("baselineRunId") != run["id"] or gate.get("verdict") not in {
+        "PASS",
+        "FAIL",
+    }:
+        sys.exit("comparison or gate response was incomplete")
+    print(f"baseline, comparison and gate verified: verdict={gate['verdict']}", flush=True)
+
+    experiment = call(
+        "POST",
+        "/v1/experiments",
+        {
+            "name": "Demo · prompt experiment",
+            "description": "Two target variants using the same captured evaluation dataset.",
+            "evaluationId": evaluation["id"],
+            "variants": [
+                {
+                    "name": "baseline",
+                    "target": {
+                        "kind": "LITELLM",
+                        "profile": "local-gateway",
+                        "model": "local-model",
+                        "prompt": {"source": "LOCAL", "promptId": prompt_id, "version": 2},
+                    },
+                },
+                {
+                    "name": "candidate",
+                    "target": {
+                        "kind": "LITELLM",
+                        "profile": "local-gateway",
+                        "model": "local-model",
+                        "prompt": {"source": "LOCAL", "promptId": prompt_id, "version": 2},
+                    },
+                },
+            ],
+            "baselineVariant": "baseline",
+            "repetitions": 1,
+        },
+    )
+    experiment = wait_for_experiment(experiment)
+    leaderboard = call("GET", f"/v1/experiments/{experiment['id']}/leaderboard")
+    if len(leaderboard.get("entries", [])) < 2:
+        sys.exit("experiment leaderboard did not return both variants")
+    print(f"experiment {experiment['id']} completed with leaderboard", flush=True)
     print(
         f"API docs: {API_DOCS_URL}  ·  results: GET /v1/evaluation-runs/{run['id']}/results",
         flush=True,

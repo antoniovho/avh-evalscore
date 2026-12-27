@@ -39,7 +39,7 @@ generator-command = "npx --yes @openapitools/openapi-generator-cli@2.41.0"
 generator-version = "7.27.0"
 
 [tool.openapi-contracts.contracts.avh-evalscore]
-# Source: app-devtools commit 378dd9cff1f7ce978ac98fd1505f26602724b30f (PR #94).
+# Source: app-devtools release avh-evalscore-api-v0.6.0 (PR #94).
 # Bundled with Redocly 2.53.3; generation verifies the local file's checksum.
 version = "0.6.0"
 repository = "antoniovho/app-devtools"
