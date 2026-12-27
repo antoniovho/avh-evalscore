@@ -392,7 +392,7 @@ Verify the generated package's source distribution and wheel with:
 uv build generated/avh_evalscore_server
 ```
 
-The pinned contract and generated server are `0.6.0`. Evaluations carry a
+The checked-in contract and generated server are `0.7.0` (local phase 6 bundle). Evaluations carry a
 `scorecard` instead of the former single `evaluator`; migration `0002` turns
 existing evaluations, run snapshots and results into single-metric scorecards
 (downgrade is refused once a scorecard has no judge or other than one Phase 1

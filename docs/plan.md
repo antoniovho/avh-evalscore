@@ -374,7 +374,7 @@ inmutable con SHA-256; la generación sigue siendo reproducible sin editar archi
 | 4 | `contract-v050` + `back-prompts` | Registro de prompts LOCAL + adaptador LiteLLM solo lectura + snapshot en el run | ✅ contrato app-devtools#92 + backend #58 |
 | 5 | `contract-v060` + `back-experiments` | Experimentos, leaderboard (IC, pass@k, Pareto, Elo con ArenaGEval, significancia), confusión de tools | ✅ contrato app-devtools#94 publicado + backend #61 |
 | 5 | `back-comparison-gate` | Baseline, comparación de runs, GatePolicy (incluida la política para intentos `ERROR`) | ✅ implementación y regresiones completas en backend #62 |
-| 6 | `contract-v070` + `back-reliability` | pass@k/pass^k, anotaciones, calibración y umbral sugerido | ✅ implementada y validada; contrato app-devtools#96, backend GH-65, pendientes de revisión/merge |
+| 6 | `contract-v070` + `back-reliability` | pass@k/pass^k, anotaciones, calibración y umbral sugerido | ✅ implementada y validada; contrato app-devtools#96, backend #66, pendientes de revisión/merge |
 | 7 | `ci-gating-cli` | CLI `evalscore gate` + ejemplo de GitHub Action | ⏳ |
 | 8 | `contract-v080` + `back-optimizer` | Jobs de PromptOptimizer (GEPA) → candidatos → experimento | ⏳ |
 | 9 | `contract-v090` + `back-trace-import` | `POST /v1/traces` (StandardLoggingPayload) + trace-runs | ⏳ |
@@ -433,5 +433,6 @@ El frontend avanza en paralelo a cada fase backend una vez publicada su release 
   target/juez presentes; pass@1/pass@2, pass^k, anotaciones (sintéticas y etiquetadas como
   tales), reemplazo, borrado y calibración verificados. Gate PASS y experimento de dos
   variantes con leaderboard completados.
-- CI ejecuta toda la integración y Sonar incluye PostgreSQL en el informe de cobertura.
+- Verificación conjunta: 1178 tests unitarios/integración pasan; cobertura global 98,26%.
+  CI ejecuta toda la integración y Sonar incluye PostgreSQL en el informe de cobertura.
   No se ha mergeado ninguna rama ni publicado una release.
