@@ -30,7 +30,8 @@ dev = [
   "pytest-cov>=7.0,<8.0",
   "pytest-mock>=3.14,<4.0",
   "ruff>=0.9,<1.0",
-  "openapi-contract-toolkit @ https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.3.1/openapi_contract_toolkit-0.3.1-py3-none-any.whl",
+  "openapi-contract-toolkit @ https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.4.0/openapi_contract_toolkit-0.4.0-py3-none-any.whl#sha256=7c2453147e64b04c4595a13f43a378611f2f4700ab64ca1fa0badde107230d2b",
+  "openapi-schema-validator>=0.6,<0.7",
 ]
 
 [tool.openapi-contracts]
@@ -38,11 +39,13 @@ generator-command = "npx --yes @openapitools/openapi-generator-cli@2.41.0"
 generator-version = "7.27.0"
 
 [tool.openapi-contracts.contracts.avh-evalscore]
+# Source: app-devtools commit 378dd9cff1f7ce978ac98fd1505f26602724b30f (PR #94).
+# Bundled with Redocly 2.53.3; generation verifies the local file's checksum.
 version = "0.6.0"
 repository = "antoniovho/app-devtools"
 tag = "avh-evalscore-api-v{version}"
 artifact = "avh-evalscore-api-{version}.yml"
-sha256 = "f208772eeb5eced88900a83b020fd54e940d92322cec7825e8184b576394670d"
+sha256 = "9f0b3081136c6414c0ec05be5ddb501178769e573f97ecacd19b0e30dbdf8ca7"
 output = "contracts/open_api/avh-evalscore-api.yml"
 
 [tool.openapi-contracts.generators.rest.server.avh-evalscore-server]

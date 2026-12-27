@@ -24,6 +24,9 @@ from fastapi import (  # noqa: F401
 )
 from avh_evalscore_server.models.extra_models import TokenModel  # noqa: F401
 from pydantic import Field
+from typing import Optional
+from typing_extensions import Annotated
+from pydantic import Field
 from typing import Any, Optional
 from typing_extensions import Annotated
 from uuid import UUID
@@ -72,7 +75,8 @@ for _, name, _ in pkgutil.iter_modules(ns_pkg.__path__, ns_pkg.__name__ + "."):
     summary="Get the evaluation baseline",
 )
 async def get_evaluation_baseline(
-    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
+    evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+ = Path(..., description="UUID of the evaluation."),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -121,7 +125,8 @@ async def get_evaluation_baseline(
     summary="Set the evaluation baseline",
 )
 async def set_evaluation_baseline(
-    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
+    evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+ = Path(..., description="UUID of the evaluation."),
     set_evaluation_baseline_request: SetEvaluationBaselineRequest = Body(..., description=""),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
@@ -163,7 +168,8 @@ async def set_evaluation_baseline(
     summary="Clear the evaluation baseline",
 )
 async def delete_evaluation_baseline(
-    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
+    evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+ = Path(..., description="UUID of the evaluation."),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -204,7 +210,8 @@ async def delete_evaluation_baseline(
     summary="Get the evaluation gate policy",
 )
 async def get_evaluation_gate_policy(
-    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
+    evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+ = Path(..., description="UUID of the evaluation."),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -249,7 +256,8 @@ async def get_evaluation_gate_policy(
     summary="Set the evaluation gate policy",
 )
 async def set_evaluation_gate_policy(
-    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
+    evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+ = Path(..., description="UUID of the evaluation."),
     gate_policy_request: GatePolicyRequest = Body(..., description=""),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
@@ -291,7 +299,8 @@ async def set_evaluation_gate_policy(
     summary="Delete the evaluation gate policy",
 )
 async def delete_evaluation_gate_policy(
-    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
+    evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+ = Path(..., description="UUID of the evaluation."),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -340,8 +349,10 @@ async def delete_evaluation_gate_policy(
     summary="Compare a run with a baseline",
 )
 async def compare_evaluation_run(
-    runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")] = Path(..., description="UUID of the evaluation run."),
-    baseline_run_id: Annotated[Optional[Annotated[UUID, Field(strict=True)]], Field(description="Run used as the reference. When omitted, the baseline run of the evaluation is used; 422 is returned if the evaluation has no baseline.")] = Query(None, description="Run used as the reference. When omitted, the baseline run of the evaluation is used; 422 is returned if the evaluation has no baseline.", alias="baselineRunId"),
+    runId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation run.")]
+ = Path(..., description="UUID of the evaluation run."),
+    baseline_run_id: Annotated[Optional[Annotated[UUID, Field()]], Field(description="Run used as the reference. When omitted, the baseline run of the evaluation is used; 422 is returned if the evaluation has no baseline.")]
+ = Query(None, description="Run used as the reference. When omitted, the baseline run of the evaluation is used; 422 is returned if the evaluation has no baseline.", alias="baselineRunId"),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -386,7 +397,8 @@ async def compare_evaluation_run(
     summary="Evaluate the gate for a run",
 )
 async def get_evaluation_run_gate(
-    runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")] = Path(..., description="UUID of the evaluation run."),
+    runId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation run.")]
+ = Path(..., description="UUID of the evaluation run."),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),

@@ -54,7 +54,6 @@ class GetExperimentLeaderboardUseCase(GetExperimentLeaderboardPort):
                 expected_tools = {
                     case.identifier: tuple(tool.name for tool in case.details.expected_tools)
                     for case in run.case_snapshot
-                    if case.details.expected_tools
                 }
         # Bootstrap resampling is CPU bound; keep it off the event loop.
         return await asyncio.to_thread(build_leaderboard, experiment, results, expected_tools)

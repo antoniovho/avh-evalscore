@@ -6,6 +6,12 @@ from evalscore.application.ports.output.evaluation_runs.evaluation_run_cancellat
     EvaluationRunCancellationPort,
 )
 from evalscore.application.ports.output.health.database_health_port import DatabaseHealthPort
+from evalscore.application.ports.output.persistence.comparisons.evaluation_baseline_repository_port import (  # noqa: E501
+    EvaluationBaselineRepositoryPort,
+)
+from evalscore.application.ports.output.persistence.comparisons.gate_policy_repository_port import (  # noqa: E501
+    GatePolicyRepositoryPort,
+)
 from evalscore.application.ports.output.persistence.evaluation_runs import (
     evaluation_run_repository_port as run_repository_port,
 )
@@ -40,6 +46,14 @@ from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postg
 )
 from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_session_provider import (  # noqa: E501
     PostgresSessionProvider,
+)
+from evalscore.infrastructure.adapters.output.comparisons.persistence.comparison_settings_persistence_adapter import (  # noqa: E501
+    EvaluationBaselinePersistenceAdapter,
+    GatePolicyPersistenceAdapter,
+)
+from evalscore.infrastructure.adapters.output.comparisons.persistence.repositories.comparison_settings_repository import (  # noqa: E501
+    EvaluationBaselineRepository,
+    GatePolicyRepository,
 )
 from evalscore.infrastructure.adapters.output.evaluation_runs.cancellation.evaluation_run_cancellation_registry import (  # noqa: E501
     EvaluationRunCancellationRegistry,
@@ -120,6 +134,10 @@ class DatabaseModule(Module):
         self.bind(EvaluationRunRepository)
         self.bind(PromptRepository)
         self.bind(PromptRepositoryPort, to_class=PromptPersistenceAdapter)
+        self.bind(EvaluationBaselineRepository)
+        self.bind(EvaluationBaselineRepositoryPort, to_class=EvaluationBaselinePersistenceAdapter)
+        self.bind(GatePolicyRepository)
+        self.bind(GatePolicyRepositoryPort, to_class=GatePolicyPersistenceAdapter)
         self.bind(ExperimentRepository)
         self.bind(ExperimentRepositoryPort, to_class=ExperimentPersistenceAdapter)
         self.bind(EvaluationRepositoryPort, to_class=EvaluationPersistenceAdapter)

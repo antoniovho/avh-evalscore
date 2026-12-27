@@ -26,6 +26,9 @@ from avh_evalscore_server.models.extra_models import TokenModel  # noqa: F401
 from pydantic import Field
 from typing import Optional
 from typing_extensions import Annotated
+from pydantic import Field
+from typing import Optional
+from typing_extensions import Annotated
 from uuid import UUID
 from avh_evalscore_server.models.create_experiment_request import CreateExperimentRequest
 from avh_evalscore_server.models.error_details import ErrorDetails
@@ -76,7 +79,8 @@ async def list_experiments(
     limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")] = Query(20, description="Maximum records to return.", alias="limit", ge=1, le=100),
     order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")] = Query('DESC', description="Direction applied to the selected sort field.", alias="order"),
     sort_by: Annotated[Optional[ExperimentSortBy], Field(description="Field used to sort experiments.")] = Query('CREATED_AT', description="Field used to sort experiments.", alias="sortBy"),
-    evaluation_id: Annotated[Optional[Annotated[UUID, Field(strict=True)]], Field(description="Return only experiments of this evaluation.")] = Query(None, description="Return only experiments of this evaluation.", alias="evaluationId"),
+    evaluation_id: Annotated[Optional[Annotated[UUID, Field()]], Field(description="Return only experiments of this evaluation.")]
+ = Query(None, description="Return only experiments of this evaluation.", alias="evaluationId"),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -166,7 +170,8 @@ async def create_experiment(
     summary="Get an experiment",
 )
 async def get_experiment(
-    experimentId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the experiment.")] = Path(..., description="UUID of the experiment."),
+    experimentId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the experiment.")]
+ = Path(..., description="UUID of the experiment."),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -211,7 +216,8 @@ async def get_experiment(
     summary="Get the experiment leaderboard",
 )
 async def get_experiment_leaderboard(
-    experimentId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the experiment.")] = Path(..., description="UUID of the experiment."),
+    experimentId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the experiment.")]
+ = Path(..., description="UUID of the experiment."),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),

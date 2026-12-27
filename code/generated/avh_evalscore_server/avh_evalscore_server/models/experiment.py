@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -53,6 +54,15 @@ class Experiment(BaseModel):
     created_at: datetime = Field(alias="createdAt", json_schema_extra={"examples": ["2026-05-01T10:00:00Z"]})
     updated_at: datetime = Field(alias="updatedAt", json_schema_extra={"examples": ["2026-05-01T10:05:00Z"]})
     __properties: ClassVar[List[str]] = ["id", "name", "description", "evaluationId", "variants", "baselineVariant", "repetitions", "status", "arena", "arenaStatus", "arenaError", "createdAt", "updatedAt"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        if self.arena is None:
+            data.pop("arena" if info.by_alias else "arena", None)
+        return data
+
 
     @field_validator('baseline_variant')
     def baseline_variant_validate_regular_expression(cls, value):

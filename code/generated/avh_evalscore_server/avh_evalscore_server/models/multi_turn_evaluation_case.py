@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -49,6 +50,23 @@ class MultiTurnEvaluationCase(BaseModel):
     created_at: datetime = Field(alias="createdAt")
     updated_at: datetime = Field(alias="updatedAt")
     __properties: ClassVar[List[str]] = ["id", "kind", "messages", "expectedOutput", "variables", "context", "retrievalContext", "expectedTools", "tags", "createdAt", "updatedAt"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        if self.variables is None:
+            data.pop("variables" if info.by_alias else "variables", None)
+        if self.context is None:
+            data.pop("context" if info.by_alias else "context", None)
+        if self.retrieval_context is None:
+            data.pop("retrievalContext" if info.by_alias else "retrieval_context", None)
+        if self.expected_tools is None:
+            data.pop("expectedTools" if info.by_alias else "expected_tools", None)
+        if self.tags is None:
+            data.pop("tags" if info.by_alias else "tags", None)
+        return data
+
 
     @field_validator('kind')
     def kind_validate_enum(cls, value):

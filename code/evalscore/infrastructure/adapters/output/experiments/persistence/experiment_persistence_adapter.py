@@ -38,8 +38,12 @@ class ExperimentPersistenceAdapter(ExperimentRepositoryPort):
         )
         return experiment_from_stored(stored)
 
-    async def save(self, experiment: Experiment) -> Experiment:
-        stored = await self._repository.save_arena(experiment_to_record(experiment))
+    async def save(
+        self, experiment: Experiment, *, claimed_at: datetime | None = None
+    ) -> Experiment:
+        stored = await self._repository.save_arena(
+            experiment_to_record(experiment), claimed_at=claimed_at
+        )
         if stored is None:
             raise EntityNotFoundError("Experiment", str(experiment.identifier))
         return experiment_from_stored(stored)

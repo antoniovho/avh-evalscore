@@ -5,10 +5,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import exists, select
+from sqlalchemy import and_, exists, or_, select
 
 from evalscore.application.queries.experiments import ExperimentSortBy, ListExperimentsQuery
 from evalscore.application.queries.pagination import SortOrder
+from evalscore.domain.model.experiments.arena_execution import ARENA_LEASE
 from evalscore.infrastructure.adapters.output.commons.persistence.pagination import read_page
 from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_session_provider import (  # noqa: E501
     PostgresSessionProvider,
@@ -68,12 +69,19 @@ class ExperimentRepository:
                 ),
             )
 
-    async def save_arena(self, record: ExperimentRecord) -> StoredExperiment | None:
+    async def save_arena(
+        self, record: ExperimentRecord, *, claimed_at: datetime | None = None
+    ) -> StoredExperiment | None:
         """Update the arena state of an existing experiment."""
         async with self._session_provider.session() as session, session.begin():
-            persisted = await session.get(ExperimentRecord, record.id)
+            persisted = await session.get(ExperimentRecord, record.id, with_for_update=True)
             if persisted is None:
                 return None
+            if claimed_at is not None and (
+                persisted.arena_status != "RUNNING" or persisted.updated_at != claimed_at
+            ):
+                variants = await self._variants(session, (persisted.id,))
+                return StoredExperiment(persisted, variants.get(persisted.id, ()))
             persisted.arena_status = record.arena_status
             persisted.arena_error = record.arena_error
             persisted.arena_matches = record.arena_matches
@@ -120,7 +128,16 @@ class ExperimentRepository:
         )
         statement = (
             select(ExperimentRecord)
-            .where(ExperimentRecord.arena_status == "PENDING", ~unfinished_run)
+            .where(
+                or_(
+                    ExperimentRecord.arena_status == "PENDING",
+                    and_(
+                        ExperimentRecord.arena_status == "RUNNING",
+                        ExperimentRecord.updated_at <= started_at - ARENA_LEASE,
+                    ),
+                ),
+                ~unfinished_run,
+            )
             .order_by(ExperimentRecord.created_at, ExperimentRecord.id)
             .with_for_update(skip_locked=True, of=ExperimentRecord)
             .limit(1)

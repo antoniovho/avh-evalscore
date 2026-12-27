@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -40,6 +41,17 @@ class GatePolicyRequest(BaseModel):
     required_metrics: Optional[Annotated[List[Annotated[str, Field(min_length=1, strict=True, max_length=100)]], Field(max_length=50)]] = Field(default=None, alias="requiredMetrics", json_schema_extra={"examples": [["answer-relevancy"]]})
     error_policy: Optional[GateErrorPolicy] = Field(default=GateErrorPolicy.FAIL, alias="errorPolicy")
     __properties: ClassVar[List[str]] = ["minPassRate", "maxScoreDrop", "maxCostIncrease", "requiredMetrics", "errorPolicy"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        if self.required_metrics is None:
+            data.pop("requiredMetrics" if info.by_alias else "required_metrics", None)
+        if self.error_policy is None:
+            data.pop("errorPolicy" if info.by_alias else "error_policy", None)
+        return data
+
 
     @field_validator('required_metrics')
     def required_metrics_items_validate_regular_expression(cls, value):

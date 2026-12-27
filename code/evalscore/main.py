@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 from avh_evalscore_server.apis.catalog_api import router as catalog_api_router
+from avh_evalscore_server.apis.comparisons_api import router as comparisons_api_router
 from avh_evalscore_server.apis.evaluation_runs_api import router as evaluation_runs_api_router
 from avh_evalscore_server.apis.evaluations_api import router as evaluations_api_router
 from avh_evalscore_server.apis.experiments_api import router as experiments_api_router
@@ -34,6 +35,7 @@ from evalscore.infrastructure.adapters.input.http.security import (
 # Importing these classes registers their generated-API base subclasses.  The
 # generated routers instantiate the registered controller at request time.
 from evalscore.infrastructure.adapters.input.rest.catalog import catalog_controller  # noqa: F401, E402
+from evalscore.infrastructure.adapters.input.rest.comparisons import comparisons_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.input.rest.evaluation_runs import evaluation_runs_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.input.rest.evaluations import evaluations_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.input.rest.exceptions.exception_handler import (
@@ -157,7 +159,7 @@ def create_application() -> FastAPI:
         application.add_middleware(
             CORSMiddleware,
             allow_origins=cors.allowed_origins,
-            allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
             allow_headers=["Authorization", "Content-Type"],
         )
     register_exception_handlers(application)
@@ -165,6 +167,7 @@ def create_application() -> FastAPI:
     application.include_router(evaluation_runs_api_router)
     application.include_router(prompts_api_router)
     application.include_router(experiments_api_router)
+    application.include_router(comparisons_api_router)
     application.include_router(catalog_api_router)
     application.include_router(health_api_router)
     return application

@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -39,6 +40,13 @@ class MetricParameterDefinition(BaseModel):
     is_required: StrictBool = Field(alias="isRequired", json_schema_extra={"examples": [True]})
     description: Annotated[str, Field(min_length=1, strict=True, max_length=2000)] = Field(json_schema_extra={"examples": ["Instructions describing what the judge should assess."]})
     __properties: ClassVar[List[str]] = ["name", "type", "isRequired", "description"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

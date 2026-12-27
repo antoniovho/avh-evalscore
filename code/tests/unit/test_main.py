@@ -9,6 +9,9 @@ from evalscore import main
 from evalscore.application.ports.input.evaluation_runs.process_next_evaluation_run_port import (
     ProcessNextEvaluationRunPort,
 )
+from evalscore.application.ports.input.experiments.process_next_experiment_arena_port import (
+    ProcessNextExperimentArenaPort,
+)
 from evalscore.bootstrap import container
 from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_database_configuration import (  # noqa: E501
     PostgresDatabaseConfiguration,
@@ -53,6 +56,7 @@ class TestApplication:
         monkeypatch.setattr(container, "_injector", configured_injector)
         monkeypatch.setenv("WORKER_IDLE_POLL_SECONDS", "0.05")
         process_evaluation_runs = mocker.patch.object(main, "_process_evaluation_runs")
+        process_arenas = mocker.patch.object(main, "_process_experiment_arenas")
         database_configuration = configured_injector.inject(PostgresDatabaseConfiguration)
         dispose = mocker.patch.object(database_configuration, "dispose")
         application = main.create_application()
@@ -62,6 +66,9 @@ class TestApplication:
 
         process_evaluation_runs.assert_awaited_once_with(
             configured_injector.inject(ProcessNextEvaluationRunPort), 0.05
+        )
+        process_arenas.assert_awaited_once_with(
+            configured_injector.inject(ProcessNextExperimentArenaPort), 0.05
         )
         dispose.assert_awaited_once()
 
@@ -97,12 +104,14 @@ class TestApplication:
         [('["https://ui.example"]', "https://ui.example"), ("[]", None)],
         ids=["configured-origin", "cors-disabled"],
     )
+    @pytest.mark.parametrize("method", ["GET", "PUT", "DELETE"])
     async def test_when_browser_sends_preflight_expect_cors_only_for_allowed_origins(
         self,
         configured_injector: Injector,
         monkeypatch: pytest.MonkeyPatch,
         allowed_origins: str,
         expected_origin: str | None,
+        method: str,
     ) -> None:
         monkeypatch.setattr(container, "_injector", configured_injector)
         monkeypatch.setenv("CORS_ALLOWED_ORIGINS", allowed_origins)
@@ -114,7 +123,7 @@ class TestApplication:
                 "/v1/evaluations",
                 headers={
                     "Origin": "https://ui.example",
-                    "Access-Control-Request-Method": "GET",
+                    "Access-Control-Request-Method": method,
                     "Access-Control-Request-Headers": "authorization",
                 },
             )

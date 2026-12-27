@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -44,6 +45,21 @@ class LiteLLMTarget(BaseModel):
     max_agent_turns: Optional[Annotated[int, Field(le=20, strict=True, ge=1)]] = Field(default=5, description="Maximum model calls in the agent loop. Reaching it while the model still requests tools makes the attempt ERROR and keeps its trace.", alias="maxAgentTurns")
     prompt: Optional[PromptRef] = None
     __properties: ClassVar[List[str]] = ["kind", "profile", "model", "parameters", "toolset", "maxAgentTurns", "prompt"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        if self.parameters is None:
+            data.pop("parameters" if info.by_alias else "parameters", None)
+        if self.toolset is None:
+            data.pop("toolset" if info.by_alias else "toolset", None)
+        if self.max_agent_turns is None:
+            data.pop("maxAgentTurns" if info.by_alias else "max_agent_turns", None)
+        if self.prompt is None:
+            data.pop("prompt" if info.by_alias else "prompt", None)
+        return data
+
 
     @field_validator('kind')
     def kind_validate_enum(cls, value):

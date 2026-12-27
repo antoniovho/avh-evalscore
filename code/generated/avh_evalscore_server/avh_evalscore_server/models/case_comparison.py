@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -43,6 +44,13 @@ class CaseComparison(BaseModel):
     candidate_pass_rate: Optional[Union[Annotated[float, Field(le=1, strict=True, ge=0)], Annotated[int, Field(le=1, strict=True, ge=0)]]] = Field(alias="candidatePassRate", json_schema_extra={"examples": [0.85]})
     change: CaseChange
     __properties: ClassVar[List[str]] = ["caseId", "baselineScore", "candidateScore", "delta", "baselinePassRate", "candidatePassRate", "change"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

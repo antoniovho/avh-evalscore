@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -40,6 +41,13 @@ class MetricConfiguration(BaseModel):
     weight: Union[Annotated[float, Field(strict=True, gt=0)], Annotated[int, Field(strict=True, gt=0)]] = Field(description="Positive weight used to calculate the informational aggregate score.", json_schema_extra={"examples": [1]})
     params: Dict[str, Any] = Field(description="Metric-specific parameters described by the metric catalog.", json_schema_extra={"examples": [{}]})
     __properties: ClassVar[List[str]] = ["id", "kind", "threshold", "weight", "params"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     @field_validator('id')
     def id_validate_regular_expression(cls, value):

@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -41,6 +42,13 @@ class ExperimentVariant(BaseModel):
     run_id: UUID = Field(alias="runId")
     run_status: EvaluationRunStatus = Field(alias="runStatus")
     __properties: ClassVar[List[str]] = ["name", "target", "runId", "runStatus"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     @field_validator('name')
     def name_validate_regular_expression(cls, value):

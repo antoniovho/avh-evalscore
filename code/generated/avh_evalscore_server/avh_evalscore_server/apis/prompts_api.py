@@ -26,6 +26,9 @@ from avh_evalscore_server.models.extra_models import TokenModel  # noqa: F401
 from pydantic import Field
 from typing import Optional
 from typing_extensions import Annotated
+from pydantic import Field
+from typing import Optional
+from typing_extensions import Annotated
 from uuid import UUID
 from avh_evalscore_server.models.create_prompt_request import CreatePromptRequest
 from avh_evalscore_server.models.create_prompt_version_request import CreatePromptVersionRequest
@@ -79,7 +82,8 @@ async def list_prompts(
     limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")] = Query(20, description="Maximum records to return.", alias="limit", ge=1, le=100),
     order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")] = Query('DESC', description="Direction applied to the selected sort field.", alias="order"),
     sort_by: Annotated[Optional[PromptSortBy], Field(description="Field used to sort prompts.")] = Query('UPDATED_AT', description="Field used to sort prompts.", alias="sortBy"),
-    name: Annotated[Optional[Annotated[str, Field(strict=True, min_length=1, max_length=255)]], Field(description="Case-insensitive substring filter applied to prompt names.")] = Query(None, description="Case-insensitive substring filter applied to prompt names.", alias="name", min_length=1, max_length=255, examples=["support"]),
+    name: Annotated[Optional[Annotated[str, Field(strict=True, min_length=1, max_length=255)]], Field(description="Case-insensitive substring filter applied to prompt names.")]
+ = Query(None, description="Case-insensitive substring filter applied to prompt names.", alias="name", min_length=1, max_length=255, examples=["support"]),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -165,7 +169,8 @@ async def create_prompt(
     summary="Get a prompt",
 )
 async def get_prompt(
-    promptId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the prompt.")] = Path(..., description="UUID of the prompt."),
+    promptId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the prompt.")]
+ = Path(..., description="UUID of the prompt."),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -214,7 +219,8 @@ async def get_prompt(
     summary="Update a prompt",
 )
 async def update_prompt(
-    promptId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the prompt.")] = Path(..., description="UUID of the prompt."),
+    promptId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the prompt.")]
+ = Path(..., description="UUID of the prompt."),
     update_prompt_request: UpdatePromptRequest = Body(..., description=""),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
@@ -260,7 +266,8 @@ async def update_prompt(
     summary="List prompt versions",
 )
 async def list_prompt_versions(
-    promptId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the prompt.")] = Path(..., description="UUID of the prompt."),
+    promptId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the prompt.")]
+ = Path(..., description="UUID of the prompt."),
     offset: Annotated[Optional[Annotated[int, Field(ge=0)]], Field(description="Number of records to skip.")] = Query(0, description="Number of records to skip.", alias="offset", ge=0),
     limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")] = Query(20, description="Maximum records to return.", alias="limit", ge=1, le=100),
     order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")] = Query('DESC', description="Direction applied to the selected sort field.", alias="order"),
@@ -308,7 +315,8 @@ async def list_prompt_versions(
     summary="Create a prompt version",
 )
 async def create_prompt_version(
-    promptId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the prompt.")] = Path(..., description="UUID of the prompt."),
+    promptId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the prompt.")]
+ = Path(..., description="UUID of the prompt."),
     create_prompt_version_request: CreatePromptVersionRequest = Body(..., description=""),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
@@ -350,7 +358,8 @@ async def create_prompt_version(
     summary="Get a prompt version",
 )
 async def get_prompt_version(
-    promptId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the prompt.")] = Path(..., description="UUID of the prompt."),
+    promptId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the prompt.")]
+ = Path(..., description="UUID of the prompt."),
     version: Annotated[Annotated[int, Field(ge=1)], Field(description="Version number of the prompt.")] = Path(..., description="Version number of the prompt.", ge=1, examples=[2]),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth

@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -62,6 +63,19 @@ class LeaderboardEntry(BaseModel):
     comparison: Optional[PairedComparison] = None
     tool_confusion: Annotated[List[ToolConfusionEntry], Field(max_length=1000)] = Field(alias="toolConfusion")
     __properties: ClassVar[List[str]] = ["variant", "runId", "runStatus", "rank", "attempts", "passRate", "score", "metrics", "passAtK", "passHatK", "meanCostUsd", "totalCostUsd", "latencyMs", "elo", "wins", "losses", "ties", "pareto", "comparison", "toolConfusion"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        if self.score is None:
+            data.pop("score" if info.by_alias else "score", None)
+        if self.latency_ms is None:
+            data.pop("latencyMs" if info.by_alias else "latency_ms", None)
+        if self.comparison is None:
+            data.pop("comparison" if info.by_alias else "comparison", None)
+        return data
+
 
     @field_validator('variant')
     def variant_validate_regular_expression(cls, value):

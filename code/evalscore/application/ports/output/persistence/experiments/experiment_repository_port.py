@@ -15,8 +15,10 @@ class ExperimentRepositoryPort(Protocol):
         """Persist a new experiment together with its variant runs, atomically."""
         ...
 
-    async def save(self, experiment: Experiment) -> Experiment:
-        """Persist the arena state of an existing experiment."""
+    async def save(
+        self, experiment: Experiment, *, claimed_at: datetime | None = None
+    ) -> Experiment:
+        """Persist arena state only if the optional claim still owns the work."""
         ...
 
     async def find_by_id(self, identifier: UUID) -> Experiment | None:

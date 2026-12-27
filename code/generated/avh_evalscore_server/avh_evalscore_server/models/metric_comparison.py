@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -42,6 +43,13 @@ class MetricComparison(BaseModel):
     baseline_pass_rate: Optional[Union[Annotated[float, Field(le=1, strict=True, ge=0)], Annotated[int, Field(le=1, strict=True, ge=0)]]] = Field(alias="baselinePassRate", json_schema_extra={"examples": [0.85]})
     candidate_pass_rate: Optional[Union[Annotated[float, Field(le=1, strict=True, ge=0)], Annotated[int, Field(le=1, strict=True, ge=0)]]] = Field(alias="candidatePassRate", json_schema_extra={"examples": [0.85]})
     __properties: ClassVar[List[str]] = ["metricId", "kind", "baselineMean", "candidateMean", "delta", "baselinePassRate", "candidatePassRate"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     @field_validator('metric_id')
     def metric_id_validate_regular_expression(cls, value):

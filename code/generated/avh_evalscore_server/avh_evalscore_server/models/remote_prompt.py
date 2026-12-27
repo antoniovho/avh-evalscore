@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -40,6 +41,15 @@ class RemotePrompt(BaseModel):
     template: Optional[Annotated[str, Field(strict=True, max_length=200000)]] = Field(default=None, json_schema_extra={"examples": ["System: You are a support agent helping {{customerName}}."]})
     environments: Optional[Annotated[List[Annotated[str, Field(strict=True, max_length=100)]], Field(max_length=20)]] = Field(default=None, json_schema_extra={"examples": [["production"]]})
     __properties: ClassVar[List[str]] = ["profile", "id", "version", "promptType", "template", "environments"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        if self.environments is None:
+            data.pop("environments" if info.by_alias else "environments", None)
+        return data
+
 
     @field_validator('id')
     def id_validate_regular_expression(cls, value):

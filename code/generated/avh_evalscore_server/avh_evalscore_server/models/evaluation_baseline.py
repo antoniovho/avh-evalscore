@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -38,6 +39,13 @@ class EvaluationBaseline(BaseModel):
     run_id: UUID = Field(alias="runId")
     updated_at: datetime = Field(alias="updatedAt", json_schema_extra={"examples": ["2026-05-01T10:00:00Z"]})
     __properties: ClassVar[List[str]] = ["evaluationId", "runId", "updatedAt"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

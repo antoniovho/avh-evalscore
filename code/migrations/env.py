@@ -17,6 +17,9 @@ from evalscore.infrastructure.adapters.output.commons.persistence.postgres.base 
 )
 
 # Importing the DTO modules registers every table in Base.metadata.
+from evalscore.infrastructure.adapters.output.comparisons.persistence.dtos import (  # noqa: F401
+    comparison_dto,
+)
 from evalscore.infrastructure.adapters.output.evaluation_runs.persistence.dtos import (  # noqa: F401
     evaluation_run_dto,
 )

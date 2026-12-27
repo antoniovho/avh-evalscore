@@ -37,6 +37,10 @@ class DomainError(Enum):
         "EXPERIMENT_NOT_FINISHED",
         "The experiment is still running",
     )
+    EVALUATION_RUN_NOT_COMPLETED = (
+        "EVALUATION_RUN_NOT_COMPLETED",
+        "The evaluation run has not completed",
+    )
 
     @property
     def code(self) -> str:

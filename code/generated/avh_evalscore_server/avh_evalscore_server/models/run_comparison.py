@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -37,7 +38,7 @@ except ImportError:
 
 class RunComparison(BaseModel):
     """
-    Comparison of a candidate run against a baseline run of the same evaluation. gate is null when the evaluation has no gate policy.
+    Comparison of a candidate run against a baseline run of the same evaluation. gate is omitted when the evaluation has no gate policy.
     """ # noqa: E501
     run_id: UUID = Field(alias="runId")
     baseline_run_id: UUID = Field(alias="baselineRunId")
@@ -49,6 +50,15 @@ class RunComparison(BaseModel):
     significance: PairedComparison
     gate: Optional[GateVerdict] = None
     __properties: ClassVar[List[str]] = ["runId", "baselineRunId", "summary", "metrics", "cases", "regressions", "improvements", "significance", "gate"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        if self.gate is None:
+            data.pop("gate" if info.by_alias else "gate", None)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

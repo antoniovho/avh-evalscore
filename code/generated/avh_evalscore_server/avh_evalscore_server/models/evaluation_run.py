@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -52,6 +53,25 @@ class EvaluationRun(BaseModel):
     summary: Optional[EvaluationRunSummary] = None
     results: Optional[List[EvaluationResult]] = Field(default=None, description="Persisted result attempts available when the run is retrieved.")
     __properties: ClassVar[List[str]] = ["id", "evaluationId", "status", "snapshot", "promptSnapshot", "createdAt", "startedAt", "finishedAt", "error", "summary", "results"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        if self.prompt_snapshot is None:
+            data.pop("promptSnapshot" if info.by_alias else "prompt_snapshot", None)
+        if self.started_at is None:
+            data.pop("startedAt" if info.by_alias else "started_at", None)
+        if self.finished_at is None:
+            data.pop("finishedAt" if info.by_alias else "finished_at", None)
+        if self.error is None:
+            data.pop("error" if info.by_alias else "error", None)
+        if self.summary is None:
+            data.pop("summary" if info.by_alias else "summary", None)
+        if self.results is None:
+            data.pop("results" if info.by_alias else "results", None)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

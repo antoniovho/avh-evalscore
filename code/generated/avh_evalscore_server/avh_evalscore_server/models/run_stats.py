@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -44,6 +45,15 @@ class RunStats(BaseModel):
     total_cost_usd: Optional[Union[Annotated[float, Field(strict=True, ge=0)], Annotated[int, Field(strict=True, ge=0)]]] = Field(default=None, alias="totalCostUsd", json_schema_extra={"examples": [0.42]})
     latency_ms: Optional[LatencyPercentiles] = Field(default=None, alias="latencyMs")
     __properties: ClassVar[List[str]] = ["runId", "attempts", "cases", "passRate", "meanScore", "totalCostUsd", "latencyMs"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        if self.latency_ms is None:
+            data.pop("latencyMs" if info.by_alias else "latency_ms", None)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

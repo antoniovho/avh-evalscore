@@ -24,6 +24,9 @@ from fastapi import (  # noqa: F401
 )
 from avh_evalscore_server.models.extra_models import TokenModel  # noqa: F401
 from pydantic import Field
+from typing import Optional
+from typing_extensions import Annotated
+from pydantic import Field
 from typing import Optional, Union
 from typing_extensions import Annotated
 from uuid import UUID
@@ -75,8 +78,10 @@ for _, name, _ in pkgutil.iter_modules(ns_pkg.__path__, ns_pkg.__name__ + "."):
     summary="List evaluation case runs",
 )
 async def list_evaluation_case_runs(
-    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
-    caseId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation case.")] = Path(..., description="UUID of the evaluation case."),
+    evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+ = Path(..., description="UUID of the evaluation."),
+    caseId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation case.")]
+ = Path(..., description="UUID of the evaluation case."),
     offset: Annotated[Optional[Annotated[int, Field(ge=0)]], Field(description="Number of records to skip.")] = Query(0, description="Number of records to skip.", alias="offset", ge=0),
     limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")] = Query(20, description="Maximum records to return.", alias="limit", ge=1, le=100),
     order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")] = Query('DESC', description="Direction applied to the selected sort field.", alias="order"),
@@ -126,8 +131,10 @@ async def list_evaluation_case_runs(
     summary="Schedule one evaluation case",
 )
 async def schedule_evaluation_case_run(
-    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
-    caseId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation case.")] = Path(..., description="UUID of the evaluation case."),
+    evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+ = Path(..., description="UUID of the evaluation."),
+    caseId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation case.")]
+ = Path(..., description="UUID of the evaluation case."),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -168,7 +175,8 @@ async def schedule_evaluation_case_run(
     summary="List evaluation runs",
 )
 async def list_evaluation_runs(
-    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
+    evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+ = Path(..., description="UUID of the evaluation."),
     offset: Annotated[Optional[Annotated[int, Field(ge=0)]], Field(description="Number of records to skip.")] = Query(0, description="Number of records to skip.", alias="offset", ge=0),
     limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")] = Query(20, description="Maximum records to return.", alias="limit", ge=1, le=100),
     order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")] = Query('DESC', description="Direction applied to the selected sort field.", alias="order"),
@@ -218,7 +226,8 @@ async def list_evaluation_runs(
     summary="Schedule an evaluation run",
 )
 async def schedule_evaluation_run(
-    evaluationId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation.")] = Path(..., description="UUID of the evaluation."),
+    evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
+ = Path(..., description="UUID of the evaluation."),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -259,7 +268,8 @@ async def schedule_evaluation_run(
     summary="Get an evaluation run",
 )
 async def get_evaluation_run(
-    runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")] = Path(..., description="UUID of the evaluation run."),
+    runId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation run.")]
+ = Path(..., description="UUID of the evaluation run."),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -300,14 +310,16 @@ async def get_evaluation_run(
     summary="List immutable evaluation results",
 )
 async def list_evaluation_run_results(
-    runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")] = Path(..., description="UUID of the evaluation run."),
+    runId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation run.")]
+ = Path(..., description="UUID of the evaluation run."),
     offset: Annotated[Optional[Annotated[int, Field(ge=0)]], Field(description="Number of records to skip.")] = Query(0, description="Number of records to skip.", alias="offset", ge=0),
     limit: Annotated[Optional[Annotated[int, Field(le=100, ge=1)]], Field(description="Maximum records to return.")] = Query(20, description="Maximum records to return.", alias="limit", ge=1, le=100),
     order: Annotated[Optional[SortOrder], Field(description="Direction applied to the selected sort field.")] = Query('DESC', description="Direction applied to the selected sort field.", alias="order"),
     sort_by: Annotated[Optional[EvaluationResultSortBy], Field(description="Field used to order evaluation results.")] = Query('CREATED_AT', description="Field used to order evaluation results.", alias="sortBy"),
     passed: Annotated[Optional[bool], Field(description="Return attempts where all metrics and trajectory constraints passed or failed.")] = Query(None, description="Return attempts where all metrics and trajectory constraints passed or failed.", alias="passed"),
     status: Annotated[Optional[EvaluationResultStatus], Field(description="Return only result attempts with this outcome.")] = Query(None, description="Return only result attempts with this outcome.", alias="status"),
-    case_id: Annotated[Optional[Annotated[UUID, Field(strict=True)]], Field(description="Return only result attempts for this evaluation case.")] = Query(None, description="Return only result attempts for this evaluation case.", alias="caseId"),
+    case_id: Annotated[Optional[Annotated[UUID, Field()]], Field(description="Return only result attempts for this evaluation case.")]
+ = Query(None, description="Return only result attempts for this evaluation case.", alias="caseId"),
     min_score: Annotated[Optional[Annotated[float, Field(le=1, ge=0)]], Field(description="Inclusive lower bound for the informational weighted aggregate score.")] = Query(None, description="Inclusive lower bound for the informational weighted aggregate score.", alias="minScore"),
     max_score: Annotated[Optional[Annotated[float, Field(le=1, ge=0)]], Field(description="Inclusive upper bound for the informational weighted aggregate score.")] = Query(None, description="Inclusive upper bound for the informational weighted aggregate score.", alias="maxScore"),
     token_bearerAuth: TokenModel = Security(
@@ -350,8 +362,10 @@ async def list_evaluation_run_results(
     summary="Get the complete trace of a result attempt",
 )
 async def get_evaluation_run_result_trace(
-    runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")] = Path(..., description="UUID of the evaluation run."),
-    resultId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation result attempt.")] = Path(..., description="UUID of the evaluation result attempt."),
+    runId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation run.")]
+ = Path(..., description="UUID of the evaluation run."),
+    resultId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation result attempt.")]
+ = Path(..., description="UUID of the evaluation result attempt."),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
@@ -392,7 +406,8 @@ async def get_evaluation_run_result_trace(
     summary="Cancel an evaluation run",
 )
 async def cancel_evaluation_run(
-    runId: Annotated[Annotated[UUID, Field(strict=True)], Field(description="UUID of the evaluation run.")] = Path(..., description="UUID of the evaluation run."),
+    runId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation run.")]
+ = Path(..., description="UUID of the evaluation run."),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),

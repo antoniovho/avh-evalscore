@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -38,6 +39,15 @@ class Scorecard(BaseModel):
     judge: Optional[JudgeConfiguration] = None
     metrics: Annotated[List[MetricConfiguration], Field(min_length=1, max_length=100)] = Field(description="Metrics in execution order; identifiers must be unique within the scorecard.", json_schema_extra={"examples": [[{"id": "answer-relevancy", "kind": "ANSWER_RELEVANCY", "threshold": 0.7, "weight": 1, "params": {}}]]})
     __properties: ClassVar[List[str]] = ["judge", "metrics"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        if self.judge is None:
+            data.pop("judge" if info.by_alias else "judge", None)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

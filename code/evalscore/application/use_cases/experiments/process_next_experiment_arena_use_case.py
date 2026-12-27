@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from collections.abc import Mapping, Sequence
 from uuid import UUID
@@ -19,6 +20,7 @@ from evalscore.domain.model.evaluation_runs.evaluation_result import (
 )
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRun, EvaluationRunStatus
 from evalscore.domain.model.exceptions.domain_exception import DomainException
+from evalscore.domain.model.experiments.arena_execution import ARENA_TIMEOUT_SECONDS
 from evalscore.domain.model.experiments.experiment import ArenaMatch, Experiment
 
 logger = logging.getLogger(__name__)
@@ -48,6 +50,7 @@ class ProcessNextExperimentArenaUseCase(ProcessNextExperimentArenaPort):
         experiment = await self._experiment_repository.claim_next_pending_arena(self._clock.now())
         if experiment is None:
             return None
+        claimed_at = experiment.updated_at
         try:
             if any(
                 variant.run_status is not EvaluationRunStatus.COMPLETED
@@ -55,8 +58,19 @@ class ProcessNextExperimentArenaUseCase(ProcessNextExperimentArenaPort):
             ):
                 experiment.fail_arena("not every variant run completed", self._clock.now())
             else:
-                matches = await self._judge(experiment)
+                async with asyncio.timeout(ARENA_TIMEOUT_SECONDS):
+                    matches = await self._judge(experiment)
                 experiment.complete_arena(matches, self._clock.now())
+        except asyncio.CancelledError:
+            experiment.fail_arena("arena worker stopped before completion", self._clock.now())
+            await asyncio.shield(
+                self._experiment_repository.save(experiment, claimed_at=claimed_at)
+            )
+            raise
+        except TimeoutError:
+            experiment.fail_arena(
+                "arena judging exceeded its execution deadline", self._clock.now()
+            )
         except (DomainException, _ArenaAbortedError) as error:
             experiment.fail_arena(str(error), self._clock.now())
         except Exception as error:
@@ -64,7 +78,7 @@ class ProcessNextExperimentArenaUseCase(ProcessNextExperimentArenaPort):
             experiment.fail_arena(
                 f"arena judging failed: {type(error).__name__}", self._clock.now()
             )
-        return await self._experiment_repository.save(experiment)
+        return await self._experiment_repository.save(experiment, claimed_at=claimed_at)
 
     async def _judge(self, experiment: Experiment) -> tuple[ArenaMatch, ...]:
         runs: dict[str, EvaluationRun] = {}

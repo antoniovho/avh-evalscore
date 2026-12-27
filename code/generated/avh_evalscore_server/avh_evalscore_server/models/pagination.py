@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -37,6 +38,13 @@ class Pagination(BaseModel):
     limit: Annotated[int, Field(le=100, strict=True, ge=1)]
     total: Annotated[int, Field(strict=True, ge=0)]
     __properties: ClassVar[List[str]] = ["offset", "limit", "total"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     model_config = {
         "populate_by_name": True,

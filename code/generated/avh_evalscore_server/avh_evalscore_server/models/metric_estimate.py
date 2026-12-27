@@ -17,6 +17,7 @@ from __future__ import annotations
 import pprint
 import re  # noqa: F401
 import json
+from pydantic import model_serializer
 
 
 
@@ -41,6 +42,13 @@ class MetricEstimate(BaseModel):
     upper: Union[StrictFloat, StrictInt] = Field(json_schema_extra={"examples": [0.88]})
     pass_rate: Union[Annotated[float, Field(le=1, strict=True, ge=0)], Annotated[int, Field(le=1, strict=True, ge=0)]] = Field(alias="passRate", json_schema_extra={"examples": [0.9]})
     __properties: ClassVar[List[str]] = ["metricId", "kind", "mean", "lower", "upper", "passRate"]
+
+    @model_serializer(mode="wrap")
+    def serialize_http_fields(self, handler, info):
+        """Omit absent non-nullable properties, preserving explicitly nullable values."""
+        data = handler(self)
+        return data
+
 
     @field_validator('metric_id')
     def metric_id_validate_regular_expression(cls, value):
