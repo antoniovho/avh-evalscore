@@ -12,6 +12,7 @@ from evalscore.config import TraceSettings
 from evalscore.domain.model.evaluation_runs.evaluation_run import EvaluationRunStatus
 from evalscore.domain.model.experiments.arena_execution import ARENA_LEASE
 from evalscore.domain.model.experiments.experiment import ArenaMatch, ArenaStatus
+from evalscore.domain.model.reliability.annotation import Annotation
 from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_session_provider import (  # noqa: E501
     PostgresSessionProvider,
 )
@@ -44,9 +45,25 @@ from evalscore.infrastructure.adapters.output.experiments.persistence.experiment
 from evalscore.infrastructure.adapters.output.experiments.persistence.repositories.experiment_repository import (  # noqa: E501
     ExperimentRepository,
 )
+from evalscore.infrastructure.adapters.output.reliability.persistence.annotation_persistence_adapter import (  # noqa: E501
+    AnnotationPersistenceAdapter,
+)
+from evalscore.infrastructure.adapters.output.reliability.persistence.dtos.annotation_dto import (  # noqa: E501
+    AnnotationRecord,
+)
+from evalscore.infrastructure.adapters.output.reliability.persistence.repositories.annotation_repository import (  # noqa: E501
+    AnnotationRepository,
+)
 from tests.mothers.comparisons import a_baseline, a_gate_policy
-from tests.mothers.evaluations import CASE_ID, EVALUATION_ID, NOW, a_run, an_evaluation
-from tests.mothers.experiments import RUN_IDS, an_experiment
+from tests.mothers.evaluations import (
+    CASE_ID,
+    EVALUATION_ID,
+    NOW,
+    a_run,
+    a_trajectory_case,
+    an_evaluation,
+)
+from tests.mothers.experiments import RUN_IDS, a_scored_result, an_experiment
 
 pytestmark = pytest.mark.integration
 
@@ -185,3 +202,41 @@ async def test_when_variant_insert_fails_expect_experiment_and_runs_rolled_back(
     assert await experiments.find_by_id(experiment.identifier) is None
     async with sessions.session() as session:
         assert list((await session.scalars(select(EvaluationRunRecord))).all()) == []
+
+
+async def test_annotation_upserts_are_atomic_and_constraints_rollback(repositories):
+    sessions, runs, _ = repositories
+    await EvaluationPersistenceAdapter(EvaluationRepository(sessions)).save_case(
+        a_trajectory_case()
+    )
+    run = await runs.save(a_run())
+    result = a_scored_result(0.9, case_id=CASE_ID, run_id=run.identifier)
+    await runs.save_result(result)
+    repository = AnnotationRepository(sessions)
+    adapter = AnnotationPersistenceAdapter(repository)
+    labels = [
+        Annotation(result.identifier, "accuracy", NOW, passed=True, comment="pass"),
+        Annotation(result.identifier, "accuracy", NOW, passed=False, comment="fail"),
+    ]
+    await asyncio.gather(*(adapter.save(label) for label in labels))
+    assert await adapter.find(result.identifier, "accuracy") in labels
+    assert len(await adapter.list_for_run(run.identifier)) == 1
+    assert await adapter.list_for_run(uuid4()) == []
+    assert await adapter.list_annotated_run_ids(EVALUATION_ID) == [run.identifier]
+    for score, passed in ((None, None), (2, True)):
+        with pytest.raises(IntegrityError):
+            await repository.upsert(
+                AnnotationRecord(
+                    result_id=result.identifier,
+                    metric_id="accuracy",
+                    score=score,
+                    passed=passed,
+                    updated_at=NOW,
+                )
+            )
+        assert await adapter.find(result.identifier, "accuracy") in labels
+    with pytest.raises(IntegrityError):
+        await adapter.save(replace(labels[0], result_id=uuid4()))
+    assert await adapter.delete(result.identifier, "accuracy") is True
+    assert await adapter.delete(result.identifier, "accuracy") is False
+    assert await adapter.find(result.identifier, "accuracy") is None

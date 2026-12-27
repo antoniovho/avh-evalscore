@@ -16,6 +16,7 @@ from tests.integration.conftest import run_alembic
 pytestmark = pytest.mark.integration
 
 TABLES = {
+    "result_annotations",
     "evaluations",
     "evaluation_cases",
     "evaluation_runs",
