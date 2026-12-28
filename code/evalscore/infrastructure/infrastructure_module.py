@@ -30,6 +30,9 @@ from evalscore.application.ports.output.persistence.prompts.prompt_repository_po
 from evalscore.application.ports.output.persistence.reliability.annotation_repository_port import (
     AnnotationRepositoryPort,
 )
+from evalscore.application.ports.output.persistence.traces.imported_trace_repository_port import (
+    ImportedTraceRepositoryPort,
+)
 from evalscore.application.ports.output.providers.arena_judge_port import ArenaJudgePort
 from evalscore.application.ports.output.providers.evaluation_availability_port import (
     EvaluationAvailabilityPort,
@@ -141,12 +144,20 @@ from evalscore.infrastructure.adapters.output.system.system import (
     SystemClock,
     UUID4IdentifierGenerator,
 )
+from evalscore.infrastructure.adapters.output.traces.persistence.imported_trace_persistence_adapter import (  # noqa: E501
+    ImportedTracePersistenceAdapter,
+)
+from evalscore.infrastructure.adapters.output.traces.persistence.repositories.imported_trace_repository import (  # noqa: E501
+    ImportedTraceRepository,
+)
 
 
 class DatabaseModule(Module):
     """Bind PostgreSQL settings and persistence adapters."""
 
     def configure(self) -> None:
+        self.bind(ImportedTraceRepository)
+        self.bind(ImportedTraceRepositoryPort, to_class=ImportedTracePersistenceAdapter)
         self.bind(PostgresDatabaseSettings, to_instance=PostgresDatabaseSettings())
         self.bind(TraceSettings, to_instance=TraceSettings())
         self.bind(PostgresDatabaseConfiguration)

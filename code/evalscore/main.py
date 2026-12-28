@@ -12,11 +12,13 @@ from avh_evalscore_server.apis.evaluation_runs_api import router as evaluation_r
 from avh_evalscore_server.apis.evaluations_api import router as evaluations_api_router
 from avh_evalscore_server.apis.experiments_api import router as experiments_api_router
 from avh_evalscore_server.apis.health_api import router as health_api_router
+from avh_evalscore_server.apis.imported_traces_api import router as imported_traces_api_router
 from avh_evalscore_server.apis.prompt_optimizations_api import (
     router as prompt_optimizations_api_router,
 )
 from avh_evalscore_server.apis.prompts_api import router as prompts_api_router
 from avh_evalscore_server.apis.reliability_api import router as reliability_api_router
+from avh_evalscore_server.security_api import get_token_bearerAuth
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -37,6 +39,7 @@ from evalscore.infrastructure.adapters.input.http.security import (
     JwtAuthenticationMiddleware,
     SecurityHeadersMiddleware,
     create_authenticator,
+    require_authenticated_request,
 )
 
 # Importing these classes registers their generated-API base subclasses.  The
@@ -55,6 +58,7 @@ from evalscore.infrastructure.adapters.input.rest.optimizations import (
 )
 from evalscore.infrastructure.adapters.input.rest.prompts import prompts_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.input.rest.reliability import reliability_controller  # noqa: F401, E402
+from evalscore.infrastructure.adapters.input.rest.traces import imported_traces_controller  # noqa: F401
 from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_database_configuration import (  # noqa: E501
     PostgresDatabaseConfiguration,
 )
@@ -171,9 +175,15 @@ def create_application() -> FastAPI:
     # Added first so it runs after authentication, closest to the endpoint.
     application.add_middleware(ImportBodyLimitMiddleware)
     application.add_middleware(SecurityHeadersMiddleware)
+    auth = AuthSettings()
+    application.dependency_overrides[get_token_bearerAuth] = require_authenticated_request
     application.add_middleware(
         JwtAuthenticationMiddleware,
-        authenticator=create_authenticator(AuthSettings()),
+        authenticator=create_authenticator(auth),
+        ingestion_api_key=auth.ingestion_api_key.get_secret_value()
+        if auth.ingestion_api_key
+        else None,
+        ingestion_header=auth.ingestion_header,
     )
     cors = CorsSettings()
     if cors.allowed_origins:
@@ -193,5 +203,6 @@ def create_application() -> FastAPI:
     application.include_router(comparisons_api_router)
     application.include_router(reliability_api_router)
     application.include_router(catalog_api_router)
+    application.include_router(imported_traces_api_router)
     application.include_router(health_api_router)
     return application

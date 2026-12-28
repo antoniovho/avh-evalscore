@@ -129,6 +129,11 @@ class EvaluationRunRestMapper:
         payload: dict[str, Any] = {
             "id": str(run.identifier),
             "evaluationId": str(run.evaluation_id),
+            "executionMode": "IMPORTED" if run.trace_inputs else "ACTIVE",
+            "traceBindings": [
+                {"caseId": str(item.case_id), "traceId": str(item.imported_trace_id)}
+                for item in run.trace_inputs
+            ],
             "status": run.status.value,
             "snapshot": EvaluationRestMapper.to_evaluation(run.snapshot).to_dict(),
             "createdAt": run.created_at.isoformat(),
