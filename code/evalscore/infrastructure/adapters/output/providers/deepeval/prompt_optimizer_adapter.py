@@ -2,7 +2,8 @@
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
+from typing import Any
 from uuid import UUID
 
 from deepeval.dataset import Golden
@@ -70,6 +71,16 @@ def _messages(prompt: Prompt) -> tuple[PromptMessage, ...]:
     return tuple(PromptMessage(PromptRole(m.role), m.content) for m in prompt.messages_template)
 
 
+@dataclass
+class _OptimizationContext:
+    job: PromptOptimization
+    source: Any
+    evaluation: Any
+    cases: dict[UUID, Any]
+    evidence: dict[tuple[str, str], tuple[float, bool, str]]
+    cancellation: asyncio.Event
+
+
 class DeepEvalPromptOptimizerAdapter(PromptOptimizerPort):
     def __init__(
         self,
@@ -79,7 +90,7 @@ class DeepEvalPromptOptimizerAdapter(PromptOptimizerPort):
     ) -> None:
         self._judges, self._targets, self._engine = judges, targets, engine
 
-    async def optimize(self, job: PromptOptimization) -> tuple[tuple[PromptMessage, ...], ...]:
+    def _context(self, job: PromptOptimization) -> tuple[_OptimizationContext, Any]:
         source = job.source_run
         judge = source.snapshot.scorecard.judge
         if judge is None or source.prompt_snapshot is None:
@@ -99,55 +110,87 @@ class DeepEvalPromptOptimizerAdapter(PromptOptimizerPort):
             for case in source.case_snapshot
             if case.identifier in job.training_case_ids
         }
-        evidence: dict[tuple[str, str], tuple[float, bool, str]] = {}
-        cancellation = asyncio.Event()
+        return (
+            _OptimizationContext(
+                job=job,
+                source=source,
+                evaluation=evaluation,
+                cases=cases,
+                evidence={},
+                cancellation=asyncio.Event(),
+            ),
+            model,
+        )
 
+    @staticmethod
+    def _candidate_messages(
+        job: PromptOptimization, prompt: Prompt
+    ) -> tuple[PromptMessage, ...] | None:
+        try:
+            messages = _messages(prompt)
+            job.validate_candidate(messages)
+        except (ValidationError, ValueError):
+            return None
+        return messages
+
+    async def _score_candidate(
+        self, context: _OptimizationContext, messages: tuple[PromptMessage, ...], golden: Golden
+    ) -> str:
+        case = context.cases[UUID(golden.additional_metadata["case_id"])]
+        snapshot = replace(
+            context.source.prompt_snapshot,
+            messages=messages,
+            variables=template_variables(messages),
+            content_sha256=messages_sha256(messages),
+        )
+        invocation = await self._targets.resolve(context.evaluation).invoke(
+            context.evaluation, case, context.cancellation, prompt=snapshot
+        )
+        result = await self._engine.evaluate(
+            context.job.identifier, context.evaluation, case, invocation, 1, context.cancellation
+        )
+        if result.status is EvaluationResultStatus.ERROR or result.score is None:
+            raise RuntimeError("candidate scoring failed")
+        context.evidence.clear()
+        context.evidence[(golden.input, invocation.output)] = (
+            result.score
+            if result.trajectory_check is None or result.trajectory_check.passed
+            else 0.0,
+            result.passed,
+            "\n".join(
+                f"{m.metric_id}: score={m.score}, passed={m.passed}; {m.reasoning or ''}"
+                for m in result.metric_scores
+            ),
+        )
+        return invocation.output
+
+    def _callback(self, context: _OptimizationContext) -> Callable:
         async def callback(prompt: Prompt, golden: Golden) -> str:
-            if cancellation.is_set():
+            if context.cancellation.is_set():
                 raise asyncio.CancelledError
-            try:
-                messages = _messages(prompt)
-                job.validate_candidate(messages)
-            except (ValidationError, ValueError):
+            messages = self._candidate_messages(context.job, prompt)
+            if messages is None:
                 output = "Candidate rejected: invalid messages or changed template variables."
-                evidence.clear()
-                evidence[(golden.input, output)] = (0.0, False, output)
+                context.evidence.clear()
+                context.evidence[(golden.input, output)] = (0.0, False, output)
                 return output
-            case = cases[UUID(golden.additional_metadata["case_id"])]
-            snapshot = replace(
-                source.prompt_snapshot,
-                messages=messages,
-                variables=template_variables(messages),
-                content_sha256=messages_sha256(messages),
-            )
-            invocation = await self._targets.resolve(evaluation).invoke(
-                evaluation, case, cancellation, prompt=snapshot
-            )
-            result = await self._engine.evaluate(
-                job.identifier, evaluation, case, invocation, 1, cancellation
-            )
-            if result.status is EvaluationResultStatus.ERROR or result.score is None:
-                raise RuntimeError("candidate scoring failed")
-            # max_concurrent=1 bounds provider work and makes this one-entry cache safe.
-            evidence.clear()
-            evidence[(golden.input, invocation.output)] = (
-                result.score
-                if result.trajectory_check is None or result.trajectory_check.passed
-                else 0.0,
-                result.passed,
-                "\n".join(
-                    f"{m.metric_id}: score={m.score}, passed={m.passed}; {m.reasoning or ''}"
-                    for m in result.metric_scores
-                ),
-            )
-            return invocation.output
+            return await self._score_candidate(context, messages, golden)
 
-        metric = _ScorecardMetric(lambda input_text, output: evidence[(input_text, output)])
+        return callback
+
+    def _optimizer(
+        self,
+        job: PromptOptimization,
+        model: Any,
+        callback: Callable,
+        metric: BaseMetric,
+        case_count: int,
+    ) -> tuple[PromptOptimizer, GEPA]:
         algorithm = GEPA(
             iterations=job.settings.iterations,
             random_seed=job.settings.random_seed,
-            pareto_size=max(1, min(3, len(cases) - 1)),
-            minibatch_size=min(8, len(cases)),
+            pareto_size=max(1, min(3, case_count - 1)),
+            minibatch_size=min(8, case_count),
             reflection_model=model,
             mutation_model=model,
         )
@@ -159,16 +202,11 @@ class DeepEvalPromptOptimizerAdapter(PromptOptimizerPort):
             async_config=AsyncConfig(run_async=True, max_concurrent=1),
             display_config=DisplayConfig(show_indicator=False),
         )
-        # DeepEval's error progress callback prints exception bodies even with its
-        # indicator disabled. Worker failures are instead reported through safe job errors.
-        algorithm.status_callback = None
-        base = Prompt(
-            messages_template=[
-                DeepEvalPromptMessage(role=m.role.value, content=m.content)
-                for m in job.base_messages
-            ]
-        )
-        goldens = [
+        return optimizer, algorithm
+
+    @staticmethod
+    def _goldens(cases: dict[UUID, Any]) -> list[Golden]:
+        return [
             Golden(
                 input=_input_for_case(case),
                 expected_output=case.expected_output,
@@ -176,10 +214,11 @@ class DeepEvalPromptOptimizerAdapter(PromptOptimizerPort):
             )
             for case in cases.values()
         ]
-        try:
-            best = await optimizer.a_optimize(prompt=base, goldens=goldens)
-        finally:
-            cancellation.set()
+
+    @staticmethod
+    def _candidate_list(
+        job: PromptOptimization, optimizer: PromptOptimizer, best: Prompt
+    ) -> tuple[tuple[PromptMessage, ...], ...]:
         candidates = [best]
         report = optimizer.optimization_report
         if report is not None:
@@ -198,3 +237,24 @@ class DeepEvalPromptOptimizerAdapter(PromptOptimizerPort):
             if len(unique) == job.settings.max_candidates:
                 break
         return tuple(unique) or (job.base_messages,)
+
+    async def optimize(self, job: PromptOptimization) -> tuple[tuple[PromptMessage, ...], ...]:
+        context, model = self._context(job)
+        metric = _ScorecardMetric(lambda input_text, output: context.evidence[(input_text, output)])
+        callback = self._callback(context)
+        optimizer, algorithm = self._optimizer(job, model, callback, metric, len(context.cases))
+        # DeepEval's error progress callback prints exception bodies even with its
+        # indicator disabled. Worker failures are instead reported through safe job errors.
+        algorithm.status_callback = None
+        base = Prompt(
+            messages_template=[
+                DeepEvalPromptMessage(role=m.role.value, content=m.content)
+                for m in job.base_messages
+            ]
+        )
+        goldens = self._goldens(context.cases)
+        try:
+            best = await optimizer.a_optimize(prompt=base, goldens=goldens)
+        finally:
+            context.cancellation.set()
+        return self._candidate_list(job, optimizer, best)
