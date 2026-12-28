@@ -16,6 +16,7 @@ from tests.integration.conftest import run_alembic
 pytestmark = pytest.mark.integration
 
 TABLES = {
+    "imported_traces",
     "prompt_optimizations",
     "result_annotations",
     "evaluations",
