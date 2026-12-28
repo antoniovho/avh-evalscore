@@ -52,7 +52,10 @@ class _ScorecardMetric(BaseMetric):
         self.evaluation_model = "evalscore-scorecard"
 
     def measure(self, test_case, *args, **kwargs) -> float:
-        score, success, reason = self.read(test_case.input, test_case.actual_output)
+        actual_output = test_case.actual_output
+        if actual_output is None:
+            actual_output = ""
+        score, success, reason = self.read(test_case.input, actual_output)
         self.score = score
         self.success = success
         self.reason = reason
