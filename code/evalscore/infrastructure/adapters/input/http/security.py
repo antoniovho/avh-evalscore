@@ -6,11 +6,12 @@ from collections import defaultdict, deque
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from hmac import compare_digest
 from typing import Any, Protocol
 
 import httpx
 import jwt
-from fastapi import Request
+from fastapi import HTTPException, Request
 from jwt.algorithms import get_default_algorithms
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse, Response
@@ -31,6 +32,12 @@ _current_subject: ContextVar[str | None] = ContextVar("evalscore_current_subject
 def current_subject() -> str | None:
     """Return the authenticated subject of the request being handled, if any."""
     return _current_subject.get()
+
+
+def require_authenticated_request() -> None:
+    """Generated route dependencies defer to the JWT/ingestion middleware decision."""
+    if current_subject() is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
 
 
 class AuthenticationError(Exception):
@@ -170,9 +177,13 @@ class JwtAuthenticationMiddleware(BaseHTTPMiddleware):
         app: Any,
         authenticator: Authenticator,
         max_requests_per_minute: int = 120,
+        ingestion_api_key: str | None = None,
+        ingestion_header: str = "X-Evalscore-Ingestion-Key",
     ) -> None:
         super().__init__(app)
         self._authenticator = authenticator
+        self._ingestion_api_key = ingestion_api_key
+        self._ingestion_header = ingestion_header
         self._max_requests_per_minute = max_requests_per_minute
         self._requests_by_subject: defaultdict[str, deque[datetime]] = defaultdict(deque)
 
@@ -180,7 +191,7 @@ class JwtAuthenticationMiddleware(BaseHTTPMiddleware):
         if request.url.path in _PUBLIC_PATHS:
             return await call_next(request)
         try:
-            principal = await self._authenticator.authenticate(request.headers.get("authorization"))
+            principal = await self._authenticate(request)
         except AuthenticationError:
             logger.warning("rejected unauthenticated API request")
             return _problem_response(401, "Unauthorized", "A valid bearer token is required.")
@@ -198,6 +209,19 @@ class JwtAuthenticationMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
         finally:
             _current_subject.reset(token)
+
+    async def _authenticate(self, request: Request) -> AuthenticatedPrincipal:
+        if (
+            request.method == "POST"
+            and request.url.path == "/v1/traces"
+            and self._ingestion_api_key
+        ):
+            supplied = request.headers.get(self._ingestion_header)
+            if supplied is not None and compare_digest(
+                supplied.encode(), self._ingestion_api_key.encode()
+            ):
+                return AuthenticatedPrincipal(subject="trace-ingestion", claims={})
+        return await self._authenticator.authenticate(request.headers.get("authorization"))
 
     def _allow_request(self, subject: str) -> bool:
         now = datetime.now(UTC)

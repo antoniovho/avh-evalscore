@@ -15,6 +15,8 @@ avh_evalscore_server/apis/experiments_api.py
 avh_evalscore_server/apis/experiments_api_base.py
 avh_evalscore_server/apis/health_api.py
 avh_evalscore_server/apis/health_api_base.py
+avh_evalscore_server/apis/imported_traces_api.py
+avh_evalscore_server/apis/imported_traces_api_base.py
 avh_evalscore_server/apis/prompt_optimizations_api.py
 avh_evalscore_server/apis/prompt_optimizations_api_base.py
 avh_evalscore_server/apis/prompts_api.py
@@ -95,6 +97,10 @@ avh_evalscore_server/models/health.py
 avh_evalscore_server/models/health_check.py
 avh_evalscore_server/models/health_status.py
 avh_evalscore_server/models/http_target.py
+avh_evalscore_server/models/import_traces_request.py
+avh_evalscore_server/models/import_traces_response.py
+avh_evalscore_server/models/imported_trace.py
+avh_evalscore_server/models/imported_trace_list_response.py
 avh_evalscore_server/models/judge_configuration.py
 avh_evalscore_server/models/judge_profile.py
 avh_evalscore_server/models/judge_profile_catalog.py
@@ -119,6 +125,7 @@ avh_evalscore_server/models/model_availability_status.py
 avh_evalscore_server/models/model_descriptor.py
 avh_evalscore_server/models/model_parameters.py
 avh_evalscore_server/models/multi_turn_evaluation_case.py
+avh_evalscore_server/models/normalized_trace_import.py
 avh_evalscore_server/models/pagination.py
 avh_evalscore_server/models/paired_comparison.py
 avh_evalscore_server/models/profile_models.py
@@ -145,6 +152,7 @@ avh_evalscore_server/models/run_comparison.py
 avh_evalscore_server/models/run_reliability.py
 avh_evalscore_server/models/run_stats.py
 avh_evalscore_server/models/schedule_evaluation_run_request.py
+avh_evalscore_server/models/schedule_trace_run_request.py
 avh_evalscore_server/models/score_estimate.py
 avh_evalscore_server/models/scorecard.py
 avh_evalscore_server/models/set_evaluation_baseline_request.py
@@ -152,6 +160,9 @@ avh_evalscore_server/models/simulated_tool.py
 avh_evalscore_server/models/simulated_tool_response.py
 avh_evalscore_server/models/single_turn_evaluation_case.py
 avh_evalscore_server/models/sort_order.py
+avh_evalscore_server/models/standard_logging_event.py
+avh_evalscore_server/models/standard_logging_event_messages.py
+avh_evalscore_server/models/standard_logging_event_response.py
 avh_evalscore_server/models/target_configuration.py
 avh_evalscore_server/models/target_kind.py
 avh_evalscore_server/models/target_profile.py
@@ -159,6 +170,7 @@ avh_evalscore_server/models/target_profile_catalog.py
 avh_evalscore_server/models/token_usage.py
 avh_evalscore_server/models/tool_call.py
 avh_evalscore_server/models/tool_confusion_entry.py
+avh_evalscore_server/models/trace_case_binding.py
 avh_evalscore_server/models/trace_step.py
 avh_evalscore_server/models/trace_step_kind.py
 avh_evalscore_server/models/trace_step_status.py

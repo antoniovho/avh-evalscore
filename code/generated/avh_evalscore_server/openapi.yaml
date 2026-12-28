@@ -5,13 +5,15 @@ info:
     name: Antonio Velasco Horcajada
   description: API for authoring and executing reproducible LLM evaluations.
   title: AVH Evalscore
-  version: 0.8.0
+  version: 0.9.0
 servers:
 - description: Local development server
   url: http://localhost:8080
 security:
 - bearerAuth: []
 tags:
+- description: Immutable imported evidence and offline evaluation runs.
+  name: Imported Traces
 - description: Durable GEPA jobs and candidate experiments.
   name: Prompt Optimizations
 - description: Evaluation suite and case authoring.
@@ -4726,6 +4728,372 @@ paths:
       summary: Compare base prompt and candidates
       tags:
       - Prompt Optimizations
+  /v1/traces:
+    get:
+      description: Lists imported snapshots ordered by creation time and UUID descending.
+      operationId: listImportedTraces
+      parameters:
+      - description: Number of records to skip.
+        explode: true
+        in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          minimum: 0
+          type: integer
+        style: form
+      - description: Maximum records to return.
+        explode: true
+        in: query
+        name: limit
+        required: false
+        schema:
+          default: 20
+          maximum: 100
+          minimum: 1
+          type: integer
+        style: form
+      - explode: true
+        in: query
+        name: traceId
+        required: false
+        schema:
+          maxLength: 255
+          type: string
+        style: form
+      - explode: true
+        in: query
+        name: sessionId
+        required: false
+        schema:
+          maxLength: 255
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportedTraceListResponse"
+          description: Operation completed or accepted.
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/bad-request
+                status: 400
+                title: Bad Request
+                detail: The request is invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is invalid.
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: List imported traces
+      tags:
+      - Imported Traces
+    post:
+      description: "Atomically imports a normalized trace or a LiteLLM generic_api\
+        \ batch. Events are grouped within the request by trace_id, falling back to\
+        \ session_id and then id. Groups are immutable; later batches create separate\
+        \ snapshots retrievable by traceId/sessionId. Identical normalized evidence\
+        \ is deduplicated. Different content creates a new snapshot. Accepts chat\
+        \ completion events only, with a maximum body size of 5 MiB. Never invokes\
+        \ a provider. Unknown provider metadata and credentials are discarded."
+      operationId: importTraces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportTracesRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportTracesResponse"
+          description: Operation completed or accepted.
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/bad-request
+                status: 400
+                title: Bad Request
+                detail: The request is invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is invalid.
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      security:
+      - bearerAuth: []
+      - ingestionKey: []
+      summary: Import traces
+      tags:
+      - Imported Traces
+  /v1/traces/{traceId}:
+    get:
+      description: Returns complete imported evidence.
+      operationId: getImportedTrace
+      parameters:
+      - explode: false
+        in: path
+        name: traceId
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportedTrace"
+          description: Operation completed or accepted.
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/bad-request
+                status: 400
+                title: Bad Request
+                detail: The request is invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is invalid.
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: Get imported trace
+      tags:
+      - Imported Traces
+  /v1/evaluations/{evaluationId}/trace-runs:
+    post:
+      description: "Pins selected cases and imported evidence with the current scorecard.\
+        \ Each case must belong to this evaluation and appear once. Runs exactly one\
+        \ attempt per binding regardless of evaluation repetitions. Uses existing\
+        \ run lifecycle, results and cancellation. Never checks or invokes the target\
+        \ or resolves its prompt; judge access remains necessary for judge-based metrics.\
+        \ Failed external executions and empty final textual responses produce ERROR\
+        \ results with evidence retained. Returns 404 for missing cases or traces\
+        \ and 422 for invalid bindings."
+      operationId: scheduleTraceRun
+      parameters:
+      - explode: false
+        in: path
+        name: evaluationId
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleTraceRunRequest"
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluationRun"
+          description: Run scheduled.
+          headers:
+            Location:
+              description: URL of the scheduled evaluation run.
+              explode: false
+              schema:
+                type: string
+              style: simple
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/bad-request
+                status: 400
+                title: Bad Request
+                detail: The request is invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is invalid.
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: Schedule trace run
+      tags:
+      - Imported Traces
 components:
   parameters:
     EvaluationId:
@@ -8774,6 +9142,25 @@ components:
       - version
       title: PromptSnapshot
       type: object
+    TraceCaseBinding:
+      additionalProperties: false
+      example:
+        caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        traceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+      properties:
+        caseId:
+          format: uuid
+          title: caseId
+          type: string
+        traceId:
+          format: uuid
+          title: traceId
+          type: string
+      required:
+      - caseId
+      - traceId
+      title: TraceCaseBinding
+      type: object
     EvaluationRunSummary:
       additionalProperties: false
       description: Outcome counts of the result attempts persisted for a run.
@@ -9654,6 +10041,12 @@ components:
           - customerName
           contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
           resolvedAt: 2026-05-02T10:00:00Z
+        executionMode: ACTIVE
+        traceBindings:
+        - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          traceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          traceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         createdAt: 2000-01-23T04:56:07.000+00:00
         startedAt: 2000-01-23T04:56:07.000+00:00
         finishedAt: 2000-01-23T04:56:07.000+00:00
@@ -9797,6 +10190,20 @@ components:
           $ref: "#/components/schemas/Evaluation"
         promptSnapshot:
           $ref: "#/components/schemas/PromptSnapshot"
+        executionMode:
+          default: ACTIVE
+          description: IMPORTED evaluates pinned external evidence without executing
+            the target.
+          enum:
+          - ACTIVE
+          - IMPORTED
+          title: executionMode
+          type: string
+        traceBindings:
+          items:
+            $ref: "#/components/schemas/TraceCaseBinding"
+          title: traceBindings
+          type: array
         createdAt:
           format: date-time
           title: createdAt
@@ -10012,6 +10419,12 @@ components:
             - customerName
             contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
             resolvedAt: 2026-05-02T10:00:00Z
+          executionMode: ACTIVE
+          traceBindings:
+          - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            traceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            traceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           createdAt: 2000-01-23T04:56:07.000+00:00
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
@@ -10319,6 +10732,12 @@ components:
             - customerName
             contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
             resolvedAt: 2026-05-02T10:00:00Z
+          executionMode: ACTIVE
+          traceBindings:
+          - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            traceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            traceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           createdAt: 2000-01-23T04:56:07.000+00:00
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
@@ -10626,6 +11045,12 @@ components:
             - customerName
             contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
             resolvedAt: 2026-05-02T10:00:00Z
+          executionMode: ACTIVE
+          traceBindings:
+          - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            traceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            traceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           createdAt: 2000-01-23T04:56:07.000+00:00
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
@@ -10933,6 +11358,12 @@ components:
             - customerName
             contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
             resolvedAt: 2026-05-02T10:00:00Z
+          executionMode: ACTIVE
+          traceBindings:
+          - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            traceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            traceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           createdAt: 2000-01-23T04:56:07.000+00:00
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
@@ -11240,6 +11671,12 @@ components:
             - customerName
             contentSha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
             resolvedAt: 2026-05-02T10:00:00Z
+          executionMode: ACTIVE
+          traceBindings:
+          - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            traceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            traceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           createdAt: 2000-01-23T04:56:07.000+00:00
           startedAt: 2000-01-23T04:56:07.000+00:00
           finishedAt: 2000-01-23T04:56:07.000+00:00
@@ -20651,6 +21088,239 @@ components:
       - name
       title: CreateOptimizationExperimentRequest
       type: object
+    ImportedTrace:
+      example:
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        traceId: traceId
+        sessionId: sessionId
+        output: output
+        trace:
+          steps: []
+        createdAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        id:
+          format: uuid
+          title: id
+          type: string
+        traceId:
+          title: traceId
+          type: string
+        sessionId:
+          nullable: true
+          title: sessionId
+          type: string
+        output:
+          title: output
+          type: string
+        trace:
+          $ref: "#/components/schemas/EvaluationTrace"
+        createdAt:
+          format: date-time
+          title: createdAt
+          type: string
+      required:
+      - createdAt
+      - id
+      - output
+      - trace
+      - traceId
+      title: ImportedTrace
+      type: object
+    ImportTracesResponse:
+      example:
+        data:
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          traceId: traceId
+          sessionId: sessionId
+          output: output
+          trace:
+            steps: []
+          createdAt: 2000-01-23T04:56:07.000+00:00
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          traceId: traceId
+          sessionId: sessionId
+          output: output
+          trace:
+            steps: []
+          createdAt: 2000-01-23T04:56:07.000+00:00
+      properties:
+        data:
+          items:
+            $ref: "#/components/schemas/ImportedTrace"
+          title: data
+          type: array
+      required:
+      - data
+      title: ImportTracesResponse
+      type: object
+    ImportedTraceListResponse:
+      allOf:
+      - $ref: "#/components/schemas/ImportTracesResponse"
+      - properties:
+          pagination:
+            $ref: "#/components/schemas/Pagination"
+        required:
+        - pagination
+        type: object
+      example:
+        data:
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          traceId: traceId
+          sessionId: sessionId
+          output: output
+          trace:
+            steps: []
+          createdAt: 2000-01-23T04:56:07.000+00:00
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          traceId: traceId
+          sessionId: sessionId
+          output: output
+          trace:
+            steps: []
+          createdAt: 2000-01-23T04:56:07.000+00:00
+        pagination:
+          offset: 0
+          limit: 56
+          total: 0
+      title: ImportedTraceListResponse
+    NormalizedTraceImport:
+      additionalProperties: false
+      example:
+        traceId: traceId
+        sessionId: sessionId
+        output: output
+        trace:
+          steps: []
+      properties:
+        traceId:
+          maxLength: 255
+          minLength: 1
+          title: traceId
+          type: string
+        sessionId:
+          maxLength: 255
+          minLength: 1
+          nullable: true
+          title: sessionId
+          type: string
+        output:
+          description: Final textual response; empty when none was produced.
+          title: output
+          type: string
+        trace:
+          $ref: "#/components/schemas/EvaluationTrace"
+      required:
+      - output
+      - trace
+      - traceId
+      title: NormalizedTraceImport
+      type: object
+    StandardLoggingEvent:
+      description: LiteLLM generic_api event. Additional provider fields are accepted
+        but not retained. Timestamps are Unix seconds. Chat-completion response choices
+        are required for successful events; failed events preserve error evidence.
+      properties:
+        id:
+          maxLength: 100
+          minLength: 1
+          title: id
+          type: string
+        trace_id:
+          maxLength: 255
+          nullable: true
+          title: trace_id
+          type: string
+        session_id:
+          maxLength: 255
+          nullable: true
+          title: session_id
+          type: string
+        startTime:
+          title: startTime
+          type: number
+        endTime:
+          title: endTime
+          type: number
+        status:
+          enum:
+          - success
+          - failure
+          title: status
+          type: string
+        model:
+          title: model
+          type: string
+        response_cost:
+          minimum: 0
+          nullable: true
+          title: response_cost
+          type: number
+        prompt_tokens:
+          minimum: 0
+          title: prompt_tokens
+          type: integer
+        completion_tokens:
+          minimum: 0
+          title: completion_tokens
+          type: integer
+        total_tokens:
+          minimum: 0
+          title: total_tokens
+          type: integer
+        completionStartTime:
+          nullable: true
+          title: completionStartTime
+          type: number
+        messages:
+          $ref: "#/components/schemas/StandardLoggingEvent_messages"
+        response:
+          $ref: "#/components/schemas/StandardLoggingEvent_response"
+        error_str:
+          nullable: true
+          title: error_str
+          type: string
+      required:
+      - endTime
+      - id
+      - startTime
+      - status
+      title: StandardLoggingEvent
+      type: object
+    ImportTracesRequest:
+      oneOf:
+      - $ref: "#/components/schemas/NormalizedTraceImport"
+      - items:
+          $ref: "#/components/schemas/StandardLoggingEvent"
+        maxItems: 100
+        minItems: 1
+        type: array
+      title: ImportTracesRequest
+    ScheduleTraceRunRequest:
+      additionalProperties: false
+      example:
+        bindings:
+        - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          traceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          traceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          traceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          traceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          traceId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+      properties:
+        bindings:
+          items:
+            $ref: "#/components/schemas/TraceCaseBinding"
+          maxItems: 100
+          minItems: 1
+          title: bindings
+          type: array
+      required:
+      - bindings
+      title: ScheduleTraceRunRequest
+      type: object
     EvaluationCaseImportProblem_allOf_invalidRecords:
       properties:
         lineNumber:
@@ -20667,7 +21337,33 @@ components:
       - lineNumber
       title: EvaluationCaseImportProblem_allOf_invalidRecords
       type: object
+    StandardLoggingEvent_messages:
+      description: "Chat messages, either structured or JSON encoded."
+      oneOf:
+      - type: string
+      - items:
+          additionalProperties: true
+          type: object
+        type: array
+      - additionalProperties: true
+        nullable: true
+        type: object
+      title: StandardLoggingEvent_messages
+    StandardLoggingEvent_response:
+      description: "Chat completion response, either structured or JSON encoded."
+      oneOf:
+      - type: string
+      - additionalProperties: true
+        nullable: true
+        type: object
+      title: StandardLoggingEvent_response
   securitySchemes:
+    ingestionKey:
+      description: Ingestion-only credential. Deployments may configure another header
+        name.
+      in: header
+      name: X-Evalscore-Ingestion-Key
+      type: apiKey
     bearerAuth:
       bearerFormat: JWT
       description: Authentication using an OpenID Connect access token.

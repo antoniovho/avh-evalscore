@@ -129,6 +129,8 @@ class AuthSettings(BaseSettings):
     )
 
     mock_enabled: bool = False
+    ingestion_api_key: SecretStr | None = None
+    ingestion_header: str = Field(default="X-Evalscore-Ingestion-Key", pattern=r"^[A-Za-z0-9-]+$")
     mock_subject: str = Field(default="local-user", min_length=1)
     issuer: str | None = None
     audience: str | None = None

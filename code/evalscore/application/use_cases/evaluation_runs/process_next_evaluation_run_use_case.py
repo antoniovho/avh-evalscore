@@ -28,6 +28,7 @@ from evalscore.application.ports.output.system.clock_port import ClockPort
 from evalscore.application.ports.output.system.identifier_generator_port import (
     IdentifierGeneratorPort,
 )
+from evalscore.application.services.trace_replay import TraceReplay
 from evalscore.domain.model.evaluation_runs.evaluation_result import (
     EvaluationResult,
     EvaluationResultErrorCode,
@@ -85,8 +86,7 @@ class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
             self._watch_persisted_cancellation(evaluation_run.identifier, cancellation)
         )
         try:
-            (await self._availability.check(evaluation_run.snapshot)).require_available()
-            target_invoker = self._target_invoker_resolver.resolve(evaluation_run.snapshot)
+            target_invoker = await self._invoker(evaluation_run)
             evaluation_cases = evaluation_run.case_snapshot
             if not evaluation_cases:
                 evaluation_cases = tuple(
@@ -126,6 +126,13 @@ class ProcessNextEvaluationRunUseCase(ProcessNextEvaluationRunPort):
             cancellation_monitor.cancel()
             await asyncio.gather(cancellation_monitor, return_exceptions=True)
             self._cancellations.unregister(evaluation_run.identifier)
+
+    async def _invoker(self, run: EvaluationRun) -> TargetInvokerPort:
+        if run.trace_inputs:
+            (await self._availability.check(run.snapshot, include_target=False)).require_available()
+            return TraceReplay(run.trace_inputs)
+        (await self._availability.check(run.snapshot)).require_available()
+        return self._target_invoker_resolver.resolve(run.snapshot)
 
     async def _cancelled_run(self, evaluation_run: EvaluationRun) -> EvaluationRun:
         """Return the cancellation that won the lifecycle transition race."""

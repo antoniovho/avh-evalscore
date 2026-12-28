@@ -19,7 +19,9 @@ class ProviderAvailabilityAdapter(EvaluationAvailabilityPort):
     def __init__(self, catalog: ProfileCatalogPort) -> None:
         self._catalog = catalog
 
-    async def check(self, evaluation: Evaluation) -> EvaluationAvailability:
+    async def check(
+        self, evaluation: Evaluation, *, include_target: bool = True
+    ) -> EvaluationAvailability:
         """Check the scorecard judge, when configured, and any target model."""
         judge = evaluation.scorecard.judge
         checks = []
@@ -34,7 +36,7 @@ class ProviderAvailabilityAdapter(EvaluationAvailabilityPort):
                 )
             )
         target = evaluation.target
-        if target.kind is not TargetKind.HTTP and target.model is not None:
+        if include_target and target.kind is not TargetKind.HTTP and target.model is not None:
             checks.append(
                 _availability(
                     "target",

@@ -160,6 +160,12 @@ from evalscore.application.ports.input.reliability.get_result_annotation_port im
 from evalscore.application.ports.input.reliability.set_result_annotation_port import (
     SetResultAnnotationPort,
 )
+from evalscore.application.ports.input.traces.get_imported_trace_port import GetImportedTracePort
+from evalscore.application.ports.input.traces.import_traces_port import ImportTracesPort
+from evalscore.application.ports.input.traces.list_imported_traces_port import (
+    ListImportedTracesPort,
+)
+from evalscore.application.ports.input.traces.schedule_trace_run_port import ScheduleTraceRunPort
 from evalscore.application.services.prompt_resolution import PromptResolver
 from evalscore.application.use_cases.catalog.get_target_profile_prompt_use_case import (
     GetTargetProfilePromptUseCase,
@@ -321,12 +327,26 @@ from evalscore.application.use_cases.reliability.get_result_annotation_use_case 
 from evalscore.application.use_cases.reliability.set_result_annotation_use_case import (
     SetResultAnnotationUseCase,
 )
+from evalscore.application.use_cases.traces.get_imported_trace_use_case import (
+    GetImportedTraceUseCase,
+)
+from evalscore.application.use_cases.traces.import_traces_use_case import ImportTracesUseCase
+from evalscore.application.use_cases.traces.list_imported_traces_use_case import (
+    ListImportedTracesUseCase,
+)
+from evalscore.application.use_cases.traces.schedule_trace_run_use_case import (
+    ScheduleTraceRunUseCase,
+)
 
 
 class EvaluationModule(Module):
     """Bind evaluation authoring and execution ports to their use cases."""
 
     def configure(self) -> None:
+        self.bind(ImportTracesPort, to_class=ImportTracesUseCase)
+        self.bind(GetImportedTracePort, to_class=GetImportedTraceUseCase)
+        self.bind(ListImportedTracesPort, to_class=ListImportedTracesUseCase)
+        self.bind(ScheduleTraceRunPort, to_class=ScheduleTraceRunUseCase)
         self.bind(GetEvaluationCalibrationPort, to_class=GetEvaluationCalibrationUseCase)
         self.bind(GetEvaluationRunReliabilityPort, to_class=GetEvaluationRunReliabilityUseCase)
         self.bind(GetEvaluationRunCalibrationPort, to_class=GetEvaluationRunCalibrationUseCase)

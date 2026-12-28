@@ -1,4 +1,4 @@
-"""Validate phases 4–8 through the Evalscore API and real local providers.
+"""Validate phases 4–9 through the Evalscore API and real local providers.
 
 Standard library only, so it runs inside the API image. Configuration:
 API_URL, API_DOCS_URL, DEMO_MODEL (judge model), SEED_TIMEOUT_SECONDS.
@@ -93,6 +93,92 @@ def wait_for_experiment(experiment: dict) -> dict:
         time.sleep(3)
         experiment = call("GET", f"/v1/experiments/{experiment['id']}")
     return experiment
+
+
+def verify_imported_traces() -> None:
+    """Replay synthetic external evidence against an intentionally unavailable target."""
+    stamp = time.time()
+    event = {
+        "id": f"demo-event-{stamp}",
+        "trace_id": f"demo-trace-{stamp}",
+        "session_id": "phase-9-demo",
+        "startTime": stamp,
+        "endTime": stamp + 0.1,
+        "status": "success",
+        "model": "external-demo-model",
+        "messages": [{"role": "user", "content": "Ready?"}],
+        "response": {"choices": [{"message": {"role": "assistant", "content": "READY"}}]},
+        "prompt_tokens": 3,
+        "completion_tokens": 1,
+        "total_tokens": 4,
+        "response_cost": 0.001,
+    }
+    failed = {
+        **event,
+        "id": event["id"] + "-failed",
+        "trace_id": event["trace_id"] + "-failed",
+        "status": "failure",
+        "response": None,
+        "error_str": "Synthetic external provider failure",
+    }
+    batch = [event, failed]
+    imported = call("POST", "/v1/traces", batch)
+    if call("POST", "/v1/traces", batch) != imported:
+        sys.exit("trace ingestion retry created different evidence")
+    traces = imported["data"]
+    for trace in traces:
+        if call("GET", f"/v1/traces/{trace['id']}") != trace:
+            sys.exit("imported trace did not round-trip")
+    normalized = {key: traces[0][key] for key in ("traceId", "sessionId", "output", "trace")}
+    if call("POST", "/v1/traces", normalized)["data"][0] != traces[0]:
+        sys.exit("normalized import did not deduplicate equivalent evidence")
+    page = call("GET", f"/v1/traces?traceId={event['trace_id']}&sessionId=phase-9-demo")
+    if page["pagination"]["total"] != 1:
+        sys.exit("trace filters returned unexpected evidence")
+    evaluation = call(
+        "POST",
+        "/v1/evaluations",
+        {
+            "name": "Demo · phase 9 offline replay",
+            "target": {"kind": "HTTP", "profile": "unavailable-offline"},
+            "scorecard": {
+                "metrics": [
+                    {
+                        "id": "exact",
+                        "kind": "EXACT_MATCH",
+                        "threshold": 1,
+                        "weight": 1,
+                        "params": {},
+                    }
+                ]
+            },
+            "repetitions": 3,
+        },
+    )
+    bindings = []
+    for trace in traces:
+        case = call(
+            "POST",
+            f"/v1/evaluations/{evaluation['id']}/cases",
+            {"kind": "SINGLE_TURN", "input": "Ready?", "expectedOutput": "READY"},
+        )
+        bindings.append({"caseId": case["id"], "traceId": trace["id"]})
+    run = wait_for_run(
+        call("POST", f"/v1/evaluations/{evaluation['id']}/trace-runs", {"bindings": bindings})
+    )
+    if run["status"] != "COMPLETED" or run["executionMode"] != "IMPORTED":
+        sys.exit("offline replay did not complete as an imported run")
+    results = call("GET", f"/v1/evaluation-runs/{run['id']}/results")["data"]
+    if len(results) != 2 or sorted(result["status"] for result in results) != ["ERROR", "PASSED"]:
+        sys.exit(f"offline replay did not preserve success/failure: {results}")
+    if run["traceBindings"] != bindings:
+        sys.exit("offline replay lost source provenance")
+    if call("GET", f"/v1/evaluations/{evaluation['id']}")["repetitions"] != 3:
+        sys.exit("offline replay modified the evaluation")
+    print(
+        "phase 9 verified: import, deduplication, filters, normalized evidence and offline replay",
+        flush=True,
+    )
 
 
 def verify_reliability(evaluation_id: str, run: dict) -> None:
@@ -517,6 +603,7 @@ def main() -> None:
     print(f"experiment {experiment['id']} completed with leaderboard", flush=True)
     verify_cli(evaluation["id"], prompt_id)
     verify_optimization()
+    verify_imported_traces()
     print(
         f"API docs: {API_DOCS_URL}  ·  results: GET /v1/evaluation-runs/{run['id']}/results",
         flush=True,

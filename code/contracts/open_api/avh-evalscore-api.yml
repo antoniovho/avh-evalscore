@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: AVH Evalscore
   description: API for authoring and executing reproducible LLM evaluations.
-  version: 0.8.0
+  version: 0.9.0
   contact:
     name: Antonio Velasco Horcajada
     email: avelasco.horcajada@knowmadmood.com
@@ -12,6 +12,8 @@ servers:
 security:
   - bearerAuth: []
 tags:
+  - name: Imported Traces
+    description: Immutable imported evidence and offline evaluation runs.
   - name: Prompt Optimizations
     description: Durable GEPA jobs and candidate experiments.
   - name: Evaluations
@@ -1675,8 +1677,155 @@ paths:
           schema:
             type: string
             format: uuid
+  /v1/traces:
+    post:
+      operationId: importTraces
+      tags:
+        - Imported Traces
+      summary: Import traces
+      description: Atomically imports a normalized trace or a LiteLLM generic_api batch. Events are grouped within the request by trace_id, falling back to session_id and then id. Groups are immutable; later batches create separate snapshots retrievable by traceId/sessionId. Identical normalized evidence is deduplicated. Different content creates a new snapshot. Accepts chat completion events only, with a maximum body size of 5 MiB. Never invokes a provider. Unknown provider metadata and credentials are discarded.
+      security:
+        - bearerAuth: []
+        - ingestionKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportTracesRequest'
+      responses:
+        '200':
+          description: Operation completed or accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportTracesResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+    get:
+      operationId: listImportedTraces
+      tags:
+        - Imported Traces
+      summary: List imported traces
+      description: Lists imported snapshots ordered by creation time and UUID descending.
+      parameters:
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Limit'
+        - name: traceId
+          in: query
+          schema:
+            type: string
+            maxLength: 255
+        - name: sessionId
+          in: query
+          schema:
+            type: string
+            maxLength: 255
+      responses:
+        '200':
+          description: Operation completed or accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportedTraceListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/traces/{traceId}:
+    get:
+      operationId: getImportedTrace
+      tags:
+        - Imported Traces
+      summary: Get imported trace
+      description: Returns complete imported evidence.
+      parameters:
+        - name: traceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Operation completed or accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportedTrace'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/evaluations/{evaluationId}/trace-runs:
+    post:
+      operationId: scheduleTraceRun
+      tags:
+        - Imported Traces
+      summary: Schedule trace run
+      description: Pins selected cases and imported evidence with the current scorecard. Each case must belong to this evaluation and appear once. Runs exactly one attempt per binding regardless of evaluation repetitions. Uses existing run lifecycle, results and cancellation. Never checks or invokes the target or resolves its prompt; judge access remains necessary for judge-based metrics. Failed external executions and empty final textual responses produce ERROR results with evidence retained. Returns 404 for missing cases or traces and 422 for invalid bindings.
+      parameters:
+        - name: evaluationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleTraceRunRequest'
+      responses:
+        '202':
+          description: Run scheduled.
+          headers:
+            Location:
+              description: URL of the scheduled evaluation run.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationRun'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
 components:
   securitySchemes:
+    ingestionKey:
+      type: apiKey
+      in: header
+      name: X-Evalscore-Ingestion-Key
+      description: Ingestion-only credential. Deployments may configure another header name.
     bearerAuth:
       type: http
       scheme: bearer
@@ -3058,6 +3207,19 @@ components:
           type: string
           format: date-time
           example: '2026-05-02T10:00:00Z'
+    TraceCaseBinding:
+      type: object
+      additionalProperties: false
+      required:
+        - caseId
+        - traceId
+      properties:
+        caseId:
+          type: string
+          format: uuid
+        traceId:
+          type: string
+          format: uuid
     EvaluationRunSummary:
       title: EvaluationRunSummary
       description: Outcome counts of the result attempts persisted for a run.
@@ -3560,6 +3722,17 @@ components:
           $ref: '#/components/schemas/Evaluation'
         promptSnapshot:
           $ref: '#/components/schemas/PromptSnapshot'
+        executionMode:
+          type: string
+          enum:
+            - ACTIVE
+            - IMPORTED
+          default: ACTIVE
+          description: IMPORTED evaluates pinned external evidence without executing the target.
+        traceBindings:
+          type: array
+          items:
+            $ref: '#/components/schemas/TraceCaseBinding'
         createdAt:
           type: string
           format: date-time
@@ -5302,6 +5475,159 @@ components:
           minimum: 1
           maximum: 10
           default: 1
+    ImportedTrace:
+      type: object
+      required:
+        - id
+        - traceId
+        - output
+        - trace
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        traceId:
+          type: string
+        sessionId:
+          type: string
+          nullable: true
+        output:
+          type: string
+        trace:
+          $ref: '#/components/schemas/EvaluationTrace'
+        createdAt:
+          type: string
+          format: date-time
+    ImportTracesResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportedTrace'
+    ImportedTraceListResponse:
+      allOf:
+        - $ref: '#/components/schemas/ImportTracesResponse'
+        - type: object
+          required:
+            - pagination
+          properties:
+            pagination:
+              $ref: '#/components/schemas/Pagination'
+    NormalizedTraceImport:
+      type: object
+      additionalProperties: false
+      required:
+        - traceId
+        - output
+        - trace
+      properties:
+        traceId:
+          type: string
+          minLength: 1
+          maxLength: 255
+        sessionId:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 255
+        output:
+          type: string
+          description: Final textual response; empty when none was produced.
+        trace:
+          $ref: '#/components/schemas/EvaluationTrace'
+    StandardLoggingEvent:
+      type: object
+      description: LiteLLM generic_api event. Additional provider fields are accepted but not retained. Timestamps are Unix seconds. Chat-completion response choices are required for successful events; failed events preserve error evidence.
+      required:
+        - id
+        - startTime
+        - endTime
+        - status
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 100
+        trace_id:
+          type: string
+          nullable: true
+          maxLength: 255
+        session_id:
+          type: string
+          nullable: true
+          maxLength: 255
+        startTime:
+          type: number
+        endTime:
+          type: number
+        status:
+          type: string
+          enum:
+            - success
+            - failure
+        model:
+          type: string
+        response_cost:
+          type: number
+          minimum: 0
+          nullable: true
+        prompt_tokens:
+          type: integer
+          minimum: 0
+        completion_tokens:
+          type: integer
+          minimum: 0
+        total_tokens:
+          type: integer
+          minimum: 0
+        completionStartTime:
+          type: number
+          nullable: true
+        messages:
+          description: Chat messages, either structured or JSON encoded.
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: object
+                additionalProperties: true
+            - type: object
+              nullable: true
+              additionalProperties: true
+        response:
+          description: Chat completion response, either structured or JSON encoded.
+          oneOf:
+            - type: string
+            - type: object
+              nullable: true
+              additionalProperties: true
+        error_str:
+          type: string
+          nullable: true
+    ImportTracesRequest:
+      oneOf:
+        - $ref: '#/components/schemas/NormalizedTraceImport'
+        - type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/StandardLoggingEvent'
+    ScheduleTraceRunRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - bindings
+      properties:
+        bindings:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/TraceCaseBinding'
   parameters:
     EvaluationId:
       name: evaluationId

@@ -377,7 +377,7 @@ inmutable con SHA-256; la generación sigue siendo reproducible sin editar archi
 | 6 | `contract-v070` + `back-reliability` | pass@k/pass^k, anotaciones, calibración y umbral sugerido | ✅ implementada y validada; contrato app-devtools#96, backend #66, pendientes de revisión/merge |
 | 7 | `ci-gating-cli` | CLI `evalscore gate` + ejemplo de GitHub Action | ✅ implementada y validada; backend #68 sobre #66, contrato app-devtools#98 sobre #96; pendientes de revisión/merge |
 | 8 | `contract-v080` + `back-optimizer` | Jobs de PromptOptimizer (GEPA) → candidatos → experimento | ✅ implementación y demo verificadas; contrato app-devtools#100, backend #70 sobre fase 7; 1.278 tests pasan y cobertura 98,35% |
-| 9 | `contract-v090` + `back-trace-import` | `POST /v1/traces` (StandardLoggingPayload) + trace-runs | ⏳ |
+| 9 | `contract-v090` + `back-trace-import` | `POST /v1/traces` (StandardLoggingPayload) + trace-runs | ✅ implementada y validada; contrato app-devtools#102, backend #72; pendientes de revisión/merge |
 | W1 | `web-scaffold` | Stack, layout, tema, auth OIDC/dev, config runtime, cliente orval, Docker, CI | ⏳ |
 | W2 | `web-evaluations` | Suites, casos, editor de scorecard, runs, resultados (estado `ERROR` y `summary`), visor de traza (previews + `/trace`) y auditoría | ⏳ |
 | W3 | `web-experiments` | Experimentos, leaderboard, Pareto, Elo, heatmap y comparación de runs | ⏳ |
@@ -496,3 +496,31 @@ El frontend avanza en paralelo a cada fase backend una vez publicada su release 
 - Orden de revisión/merge: fases 6 → 7 → 8 en ambos repositorios. Después se puede
   publicar directamente el contrato 0.8.0 y actualizar selector/hash del backend.
   No se ha realizado ningún merge ni release.
+
+### Fase 9: ingesta de trazas y evaluación offline (2026-12-28)
+
+- Contrato 0.9.0 en app-devtools#102, generado localmente con toolkit 0.4.0 y hash
+  fijado en el TOML. El selector de release sigue en 0.8.0 hasta publicar el contrato.
+- Ingesta atómica de trazas normalizadas o batches generic_api de chat completions,
+  con máximo de 100 eventos y 5 MiB. Agrupación por traza/sesión dentro de cada batch,
+  orden temporal y snapshots inmutables. Los reintentos idénticos se deduplican por
+  contenido normalizado; batches posteriores no se concatenan automáticamente.
+- Migración 0009, repositorio PostgreSQL, filtros por traceId/sessionId, paginación y
+  detalle. Se conserva evidencia de mensajes, tools, errores, uso y costes; se descarta
+  metadata desconocida del logging. JWT o clave configurable limitada a POST /v1/traces.
+- Trace-runs enlaza casos existentes con snapshots importados y fija scorecard/dataset.
+  Un intento por caso; no resuelve prompts ni comprueba/invoca el target. Las métricas
+  con juez siguen necesitándolo. Errores externos o ausencia de respuesta final textual
+  generan ERROR con evidencia conservada. Se reutilizan worker, cancelación, resultados,
+  comparación, gates y fiabilidad; se exponen executionMode y traceBindings.
+- La demo añade ingesta, reintento, formato normalizado, filtros, consulta y replay con
+  un perfil HTTP ausente. Usa evidencia sintética con un éxito y un fallo deliberado.
+- Verificación: 1.310 tests unitarios/integración pasan, con cobertura global 98,25% y
+  cobertura local de líneas ejecutables nuevas 96,39% (Sonar calcula su propia métrica).
+  Ruff y generación reproducible pasan. Demo completa 4–9 finalizada con éxito contra
+  PostgreSQL, LiteLLM y Ollama: gate y CLI PASS, GEPA completado, experimento de candidatos
+  y replay offline verificados. No se presupone que el candidato mejore el prompt base.
+- Revisión: contrato → release avh-evalscore-api-v0.9.0 → sincronización selector/hash
+  del backend → validación final y merge del backend. Después, publicar v0.6.0 del backend
+  (versión ya declarada; última release publicada v0.4.0), si no se publica otra antes.
+  No se ha mergeado ni publicado ninguna release. Detalles en [trace-import.md](trace-import.md).

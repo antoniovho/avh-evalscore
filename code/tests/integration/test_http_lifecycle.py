@@ -53,11 +53,65 @@ from evalscore.infrastructure.infrastructure_module import DatabaseModule, Syste
 from evalscore.main import create_application
 from tests.mothers.evaluations import a_result, a_trace
 from tests.mothers.experiments import StubArenaJudge
+from tests.mothers.imported_traces import a_logging_event
 from tests.mothers.prompts import StubRemotePromptRegistry
 
 pytestmark = pytest.mark.integration
 
+
+async def test_import_and_trace_run_reuses_evidence_without_invoking_target(http_client):
+    client, target = http_client
+    imported = await client.post("/v1/traces", json=[a_logging_event()])
+    assert imported.status_code == 200, imported.text
+    trace = imported.json()["data"][0]
+    retried = await client.post("/v1/traces", json=[a_logging_event()])
+    assert retried.json() == imported.json()
+    assert (await client.get(f"/v1/traces/{trace['id']}")).json() == trace
+    page = await client.get("/v1/traces", params={"sessionId": "session-1"})
+    assert page.json()["pagination"]["total"] == 1
+    evaluation_id = await _create_evaluation(client)
+    case = await client.post(
+        f"/v1/evaluations/{evaluation_id}/cases",
+        json={
+            "kind": "SINGLE_TURN",
+            "name": "Imported case",
+            "input": "hello",
+            "expectedOutput": "hello",
+        },
+    )
+    assert case.status_code == 201, case.text
+    body = {"bindings": [{"caseId": case.json()["id"], "traceId": trace["id"]}]}
+    scheduled = await client.post(f"/v1/evaluations/{evaluation_id}/trace-runs", json=body)
+    assert scheduled.status_code == 202, scheduled.text
+    run = await _wait_for_status(client, scheduled.json()["id"], "COMPLETED")
+    assert scheduled.headers["location"].endswith(run["id"])
+    results = (await client.get(f"/v1/evaluation-runs/{run['id']}/results")).json()["data"]
+    assert len(results) == 1 and results[0]["output"] == "hello"
+    assert target.prompts == []
+    assert (
+        await client.post(
+            f"/v1/evaluations/{evaluation_id}/trace-runs", json={"bindings": body["bindings"] * 2}
+        )
+    ).status_code == 422
+    body["bindings"][0]["traceId"] = str(uuid4())
+    assert (
+        await client.post(f"/v1/evaluations/{evaluation_id}/trace-runs", json=body)
+    ).status_code == 404
+    assert (await client.get(f"/v1/traces/{uuid4()}")).status_code == 404
+
+
 LONG_OUTPUT = "Order ORD-123 is dispatched. " + "x" * 60_000
+
+
+async def test_ingestion_key_works_with_generated_security_dependencies(http_client):
+    client, _ = http_client
+    client.headers.pop("authorization")
+    key = {"X-Evalscore-Ingestion-Key": "integration-ingestion-key"}
+    response = await client.post("/v1/traces", json=[a_logging_event()], headers=key)
+    assert response.status_code == 200, response.text
+    assert (await client.get("/v1/traces", headers=key)).status_code == 401
+    assert (await client.post("/v1/traces", json=[a_logging_event()])).status_code == 401
+
 
 _CONTRACT = yaml.safe_load(
     (Path(__file__).parents[2] / "contracts/open_api/avh-evalscore-api.yml").read_text()
@@ -151,7 +205,9 @@ class StubOptimizer:
 
 
 class StubAvailability:
-    async def check(self, evaluation: Evaluation) -> EvaluationAvailability:
+    async def check(
+        self, evaluation: Evaluation, *, include_target: bool = True
+    ) -> EvaluationAvailability:
         return EvaluationAvailability(checks=())
 
 
@@ -185,6 +241,7 @@ async def http_client(
         "AUTH_AUDIENCE": "evalscore",
         "AUTH_JWKS_URL": "https://issuer.example/jwks",
         "AUTH_MOCK_ENABLED": "false",
+        "AUTH_INGESTION_API_KEY": "integration-ingestion-key",
         "WORKER_IDLE_POLL_SECONDS": "0.01",
     }.items():
         assert value is not None
@@ -195,6 +252,10 @@ async def http_client(
     async def authenticate(
         self: JwtAuthenticator, authorization: str | None
     ) -> AuthenticatedPrincipal:
+        if not authorization:
+            from evalscore.infrastructure.adapters.input.http.security import AuthenticationError
+
+            raise AuthenticationError("missing bearer token")
         return AuthenticatedPrincipal(
             subject="integration-user", claims={"sub": "integration-user"}
         )

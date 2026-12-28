@@ -19,6 +19,25 @@ from fastapi.security.api_key import APIKeyCookie, APIKeyHeader, APIKeyQuery  # 
 from avh_evalscore_server.models.extra_models import TokenModel
 
 
+def get_token_ingestionKey(
+    token_api_key_header: str = Security(
+        APIKeyHeader(name="X-Evalscore-Ingestion-Key", auto_error=False)
+    ),
+) -> TokenModel:
+    """
+    Check and retrieve authentication information from api_key.
+
+    :param token_api_key_header API key provided by Authorization[X-Evalscore-Ingestion-Key] header
+    
+    
+    :type token_api_key_header: str
+    :return: Information attached to provided api_key or None if api_key is invalid or does not allow access to called API
+    :rtype: TokenModel | None
+    """
+
+    ...
+
+
 bearer_auth = HTTPBearer()
 
 
