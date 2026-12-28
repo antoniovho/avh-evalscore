@@ -5,13 +5,15 @@ info:
     name: Antonio Velasco Horcajada
   description: API for authoring and executing reproducible LLM evaluations.
   title: AVH Evalscore
-  version: 0.7.0
+  version: 0.8.0
 servers:
 - description: Local development server
   url: http://localhost:8080
 security:
 - bearerAuth: []
 tags:
+- description: Durable GEPA jobs and candidate experiments.
+  name: Prompt Optimizations
 - description: Evaluation suite and case authoring.
   name: Evaluations
 - description: Asynchronous evaluation execution and immutable results.
@@ -4349,6 +4351,381 @@ paths:
       summary: Readiness probe
       tags:
       - Health
+  /v1/prompt-optimizations:
+    get:
+      description: "Returns jobs ordered by creation time and UUID, with offset pagination."
+      operationId: listPromptOptimizations
+      parameters:
+      - description: Number of records to skip.
+        explode: true
+        in: query
+        name: offset
+        required: false
+        schema:
+          default: 0
+          minimum: 0
+          type: integer
+        style: form
+      - description: Maximum records to return.
+        explode: true
+        in: query
+        name: limit
+        required: false
+        schema:
+          default: 20
+          maximum: 100
+          minimum: 1
+          type: integer
+        style: form
+      - description: Direction applied to the selected sort field.
+        explode: true
+        in: query
+        name: order
+        required: false
+        schema:
+          $ref: "#/components/schemas/SortOrder"
+        style: form
+      - description: Filter by evaluation UUID.
+        explode: true
+        in: query
+        name: evaluationId
+        required: false
+        schema:
+          format: uuid
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromptOptimizationListResponse"
+          description: List prompt optimizations
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/bad-request
+                status: 400
+                title: Bad Request
+                detail: The request is invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is invalid.
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: List prompt optimizations
+      tags:
+      - Prompt Optimizations
+    post:
+      description: "Queues GEPA using immutable snapshots from a COMPLETED run with\
+        \ a LOCAL prompt and a scorecard judge. At least two distinct cases must have\
+        \ a failed selected metric without metric errors. ERROR-only cases are excluded.\
+        \ Selected metric IDs must exist in the source scorecard. No provider calls\
+        \ occur during the HTTP request. The job has a 30-minute deadline. Candidates\
+        \ preserve template variables and are atomically stored as versions of a new\
+        \ LOCAL prompt with OPTIMIZER origin; existing prompts and evaluations are\
+        \ unchanged. GEPA may retain the base prompt, reported by changedFromBase=false.\
+        \ A failed job publishes no candidates. Credentials and provider error bodies\
+        \ are never exposed. Returns 422 for incompatible source evidence."
+      operationId: createPromptOptimization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePromptOptimizationRequest"
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromptOptimization"
+          description: Queue prompt optimization
+          headers:
+            Location:
+              explode: false
+              required: true
+              schema:
+                format: uri-reference
+                type: string
+              style: simple
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/bad-request
+                status: 400
+                title: Bad Request
+                detail: The request is invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is invalid.
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: Queue prompt optimization
+      tags:
+      - Prompt Optimizations
+  /v1/prompt-optimizations/{optimizationId}:
+    get:
+      description: Get prompt optimization
+      operationId: getPromptOptimization
+      parameters:
+      - description: UUID of the prompt optimization.
+        explode: false
+        in: path
+        name: optimizationId
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromptOptimization"
+          description: Get prompt optimization
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/bad-request
+                status: 400
+                title: Bad Request
+                detail: The request is invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is invalid.
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: Get prompt optimization
+      tags:
+      - Prompt Optimizations
+  /v1/prompt-optimizations/{optimizationId}/experiments:
+    post:
+      description: "Schedules a new experiment from a COMPLETED optimization, using\
+        \ the original full case and evaluation snapshots. The baseline uses the original\
+        \ pinned prompt; each candidate uses an OPTIMIZER version. Current evaluation\
+        \ edits do not affect the experiment. Repeated requests create separate experiments.\
+        \ Returns 422 unless the job completed with candidates."
+      operationId: createOptimizationExperiment
+      parameters:
+      - description: UUID of the prompt optimization.
+        explode: false
+        in: path
+        name: optimizationId
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOptimizationExperimentRequest"
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Experiment"
+          description: Compare base prompt and candidates
+          headers:
+            Location:
+              explode: false
+              required: true
+              schema:
+                format: uri-reference
+                type: string
+              style: simple
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/bad-request
+                status: 400
+                title: Bad Request
+                detail: The request is invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is invalid.
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: Compare base prompt and candidates
+      tags:
+      - Prompt Optimizations
 components:
   parameters:
     EvaluationId:
@@ -19925,6 +20302,354 @@ components:
       - checks
       - status
       title: Health
+      type: object
+    PromptOptimizationCandidate:
+      additionalProperties: false
+      example:
+        promptRef:
+          source: LOCAL
+          promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+          version: 2
+        changedFromBase: true
+      properties:
+        promptRef:
+          $ref: "#/components/schemas/PromptRef"
+        changedFromBase:
+          description: False when GEPA retained the original prompt; improvement is
+            not guaranteed.
+          title: changedFromBase
+          type: boolean
+      required:
+      - changedFromBase
+      - promptRef
+      title: PromptOptimizationCandidate
+      type: object
+    PromptOptimization:
+      additionalProperties: false
+      example:
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        evaluationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        sourceRunId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        status: PENDING
+        algorithm: GEPA
+        metricIds:
+        - metricIds
+        - metricIds
+        trainingCaseIds:
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        basePromptRef:
+          source: LOCAL
+          promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+          version: 2
+        iterations: 1
+        maxCandidates: 3
+        randomSeed: 314780940
+        candidates:
+        - promptRef:
+            source: LOCAL
+            promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+            version: 2
+          changedFromBase: true
+        - promptRef:
+            source: LOCAL
+            promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+            version: 2
+          changedFromBase: true
+        - promptRef:
+            source: LOCAL
+            promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+            version: 2
+          changedFromBase: true
+        - promptRef:
+            source: LOCAL
+            promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+            version: 2
+          changedFromBase: true
+        - promptRef:
+            source: LOCAL
+            promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+            version: 2
+          changedFromBase: true
+        createdAt: 2000-01-23T04:56:07.000+00:00
+        updatedAt: 2000-01-23T04:56:07.000+00:00
+        error: error
+      properties:
+        id:
+          format: uuid
+          title: id
+          type: string
+        evaluationId:
+          format: uuid
+          title: evaluationId
+          type: string
+        sourceRunId:
+          format: uuid
+          title: sourceRunId
+          type: string
+        status:
+          enum:
+          - PENDING
+          - RUNNING
+          - COMPLETED
+          - FAILED
+          title: status
+          type: string
+        algorithm:
+          enum:
+          - GEPA
+          title: algorithm
+          type: string
+        metricIds:
+          items:
+            type: string
+          title: metricIds
+          type: array
+        trainingCaseIds:
+          items:
+            format: uuid
+            type: string
+          title: trainingCaseIds
+          type: array
+        basePromptRef:
+          $ref: "#/components/schemas/PromptRef"
+        iterations:
+          default: 3
+          maximum: 10
+          minimum: 1
+          title: iterations
+          type: integer
+        maxCandidates:
+          default: 3
+          maximum: 5
+          minimum: 1
+          title: maxCandidates
+          type: integer
+        randomSeed:
+          default: 0
+          maximum: 2147483647
+          minimum: 0
+          title: randomSeed
+          type: integer
+        candidates:
+          items:
+            $ref: "#/components/schemas/PromptOptimizationCandidate"
+          maxItems: 5
+          title: candidates
+          type: array
+        createdAt:
+          format: date-time
+          title: createdAt
+          type: string
+        updatedAt:
+          format: date-time
+          title: updatedAt
+          type: string
+        error:
+          nullable: true
+          title: error
+          type: string
+      required:
+      - algorithm
+      - basePromptRef
+      - candidates
+      - createdAt
+      - evaluationId
+      - id
+      - iterations
+      - maxCandidates
+      - metricIds
+      - randomSeed
+      - sourceRunId
+      - status
+      - trainingCaseIds
+      - updatedAt
+      title: PromptOptimization
+      type: object
+    PromptOptimizationListResponse:
+      additionalProperties: false
+      example:
+        data:
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          evaluationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          sourceRunId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          status: PENDING
+          algorithm: GEPA
+          metricIds:
+          - metricIds
+          - metricIds
+          trainingCaseIds:
+          - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          basePromptRef:
+            source: LOCAL
+            promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+            version: 2
+          iterations: 1
+          maxCandidates: 3
+          randomSeed: 314780940
+          candidates:
+          - promptRef:
+              source: LOCAL
+              promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              version: 2
+            changedFromBase: true
+          - promptRef:
+              source: LOCAL
+              promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              version: 2
+            changedFromBase: true
+          - promptRef:
+              source: LOCAL
+              promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              version: 2
+            changedFromBase: true
+          - promptRef:
+              source: LOCAL
+              promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              version: 2
+            changedFromBase: true
+          - promptRef:
+              source: LOCAL
+              promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              version: 2
+            changedFromBase: true
+          createdAt: 2000-01-23T04:56:07.000+00:00
+          updatedAt: 2000-01-23T04:56:07.000+00:00
+          error: error
+        - id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          evaluationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          sourceRunId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          status: PENDING
+          algorithm: GEPA
+          metricIds:
+          - metricIds
+          - metricIds
+          trainingCaseIds:
+          - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          basePromptRef:
+            source: LOCAL
+            promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+            version: 2
+          iterations: 1
+          maxCandidates: 3
+          randomSeed: 314780940
+          candidates:
+          - promptRef:
+              source: LOCAL
+              promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              version: 2
+            changedFromBase: true
+          - promptRef:
+              source: LOCAL
+              promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              version: 2
+            changedFromBase: true
+          - promptRef:
+              source: LOCAL
+              promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              version: 2
+            changedFromBase: true
+          - promptRef:
+              source: LOCAL
+              promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              version: 2
+            changedFromBase: true
+          - promptRef:
+              source: LOCAL
+              promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              version: 2
+            changedFromBase: true
+          createdAt: 2000-01-23T04:56:07.000+00:00
+          updatedAt: 2000-01-23T04:56:07.000+00:00
+          error: error
+        pagination:
+          offset: 0
+          limit: 56
+          total: 0
+      properties:
+        data:
+          items:
+            $ref: "#/components/schemas/PromptOptimization"
+          title: data
+          type: array
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      required:
+      - data
+      - pagination
+      title: PromptOptimizationListResponse
+      type: object
+    CreatePromptOptimizationRequest:
+      additionalProperties: false
+      example:
+        sourceRunId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        metricIds:
+        - metricIds
+        - metricIds
+        - metricIds
+        - metricIds
+        - metricIds
+        iterations: 1
+        maxCandidates: 3
+        randomSeed: 314780940
+      properties:
+        sourceRunId:
+          format: uuid
+          title: sourceRunId
+          type: string
+        metricIds:
+          items:
+            maxLength: 100
+            type: string
+          maxItems: 100
+          minItems: 1
+          title: metricIds
+          type: array
+          uniqueItems: true
+        iterations:
+          default: 3
+          maximum: 10
+          minimum: 1
+          title: iterations
+          type: integer
+        maxCandidates:
+          default: 3
+          maximum: 5
+          minimum: 1
+          title: maxCandidates
+          type: integer
+        randomSeed:
+          default: 0
+          maximum: 2147483647
+          minimum: 0
+          title: randomSeed
+          type: integer
+      required:
+      - sourceRunId
+      title: CreatePromptOptimizationRequest
+      type: object
+    CreateOptimizationExperimentRequest:
+      additionalProperties: false
+      example:
+        name: name
+        repetitions: 1
+      properties:
+        name:
+          maxLength: 255
+          minLength: 1
+          title: name
+          type: string
+        repetitions:
+          default: 1
+          maximum: 10
+          minimum: 1
+          title: repetitions
+          type: integer
+      required:
+      - name
+      title: CreateOptimizationExperimentRequest
       type: object
     EvaluationCaseImportProblem_allOf_invalidRecords:
       properties:

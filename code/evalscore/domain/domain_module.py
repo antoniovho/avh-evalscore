@@ -114,6 +114,21 @@ from evalscore.application.ports.input.experiments.process_next_experiment_arena
     ProcessNextExperimentArenaPort,
 )
 from evalscore.application.ports.input.health.get_readiness_port import GetReadinessPort
+from evalscore.application.ports.input.optimizations.create_optimization_experiment_port import (
+    CreateOptimizationExperimentPort,
+)
+from evalscore.application.ports.input.optimizations.create_prompt_optimization_port import (
+    CreatePromptOptimizationPort,
+)
+from evalscore.application.ports.input.optimizations.get_prompt_optimization_port import (
+    GetPromptOptimizationPort,
+)
+from evalscore.application.ports.input.optimizations.list_prompt_optimizations_port import (
+    ListPromptOptimizationsPort,
+)
+from evalscore.application.ports.input.optimizations.process_next_prompt_optimization_port import (
+    ProcessNextPromptOptimizationPort,
+)
 from evalscore.application.ports.input.prompts.create_prompt_port import CreatePromptPort
 from evalscore.application.ports.input.prompts.create_prompt_version_port import (
     CreatePromptVersionPort,
@@ -260,6 +275,21 @@ from evalscore.application.use_cases.experiments.process_next_experiment_arena_u
     ProcessNextExperimentArenaUseCase,
 )
 from evalscore.application.use_cases.health.get_readiness_use_case import GetReadinessUseCase
+from evalscore.application.use_cases.optimizations.create_optimization_experiment_use_case import (
+    CreateOptimizationExperimentUseCase,
+)
+from evalscore.application.use_cases.optimizations.create_prompt_optimization_use_case import (
+    CreatePromptOptimizationUseCase,
+)
+from evalscore.application.use_cases.optimizations.get_prompt_optimization_use_case import (
+    GetPromptOptimizationUseCase,
+)
+from evalscore.application.use_cases.optimizations.list_prompt_optimizations_use_case import (
+    ListPromptOptimizationsUseCase,
+)
+from evalscore.application.use_cases.optimizations.process_next_prompt_optimization_use_case import (  # noqa: E501
+    ProcessNextPromptOptimizationUseCase,
+)
 from evalscore.application.use_cases.prompts.create_prompt_use_case import CreatePromptUseCase
 from evalscore.application.use_cases.prompts.create_prompt_version_use_case import (
     CreatePromptVersionUseCase,
@@ -341,6 +371,11 @@ class PromptModule(Module):
     """Bind prompt registry ports to their use cases and the prompt resolver."""
 
     def configure(self) -> None:
+        self.bind(CreatePromptOptimizationPort, to_class=CreatePromptOptimizationUseCase)
+        self.bind(GetPromptOptimizationPort, to_class=GetPromptOptimizationUseCase)
+        self.bind(ListPromptOptimizationsPort, to_class=ListPromptOptimizationsUseCase)
+        self.bind(ProcessNextPromptOptimizationPort, to_class=ProcessNextPromptOptimizationUseCase)
+        self.bind(CreateOptimizationExperimentPort, to_class=CreateOptimizationExperimentUseCase)
         self.bind(PromptResolver)
         self.bind(CreatePromptPort, to_class=CreatePromptUseCase)
         self.bind(GetPromptPort, to_class=GetPromptUseCase)

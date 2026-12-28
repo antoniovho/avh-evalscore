@@ -57,6 +57,7 @@ class TestApplication:
         monkeypatch.setenv("WORKER_IDLE_POLL_SECONDS", "0.05")
         process_evaluation_runs = mocker.patch.object(main, "_process_evaluation_runs")
         process_arenas = mocker.patch.object(main, "_process_experiment_arenas")
+        process_optimizations = mocker.patch.object(main, "_process_prompt_optimizations")
         database_configuration = configured_injector.inject(PostgresDatabaseConfiguration)
         dispose = mocker.patch.object(database_configuration, "dispose")
         application = main.create_application()
@@ -70,6 +71,7 @@ class TestApplication:
         process_arenas.assert_awaited_once_with(
             configured_injector.inject(ProcessNextExperimentArenaPort), 0.05
         )
+        process_optimizations.assert_awaited_once()
         dispose.assert_awaited_once()
 
     async def test_when_token_is_missing_expect_unauthorized_problem_without_provider_calls(

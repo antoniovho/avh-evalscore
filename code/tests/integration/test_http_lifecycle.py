@@ -22,6 +22,7 @@ from evalscore.application.ports.output.providers.evaluation_availability_port i
 )
 from evalscore.application.ports.output.providers.evaluation_engine_port import EvaluationEnginePort
 from evalscore.application.ports.output.providers.profile_catalog_port import ProfileCatalogPort
+from evalscore.application.ports.output.providers.prompt_optimizer_port import PromptOptimizerPort
 from evalscore.application.ports.output.providers.remote_prompt_registry_port import (
     RemotePromptRegistryPort,
 )
@@ -36,6 +37,7 @@ from evalscore.domain.domain_module import DomainModule
 from evalscore.domain.model.evaluation_runs.evaluation_result import EvaluationResult
 from evalscore.domain.model.evaluations.evaluation import Evaluation
 from evalscore.domain.model.evaluations.evaluation_case import EvaluationCase
+from evalscore.domain.model.prompts.prompt_template import PromptMessage
 from evalscore.domain.model.traces.evaluation_trace import TargetInvocationResult
 from evalscore.infrastructure.adapters.input.http.security import (
     AuthenticatedPrincipal,
@@ -141,6 +143,13 @@ class StubJudge:
         )
 
 
+class StubOptimizer:
+    async def optimize(self, job):
+        return (
+            tuple(PromptMessage(m.role, m.content + " Be precise.") for m in job.base_messages),
+        )
+
+
 class StubAvailability:
     async def check(self, evaluation: Evaluation) -> EvaluationAvailability:
         return EvaluationAvailability(checks=())
@@ -157,6 +166,7 @@ async def http_client(
             self.bind(TargetInvokerResolverPort, to_instance=target)
             self.bind(EvaluationEnginePort, to_instance=StubJudge())
             self.bind(EvaluationAvailabilityPort, to_instance=StubAvailability())
+            self.bind(PromptOptimizerPort, to_instance=StubOptimizer())
             self.bind(ArenaJudgePort, to_instance=StubArenaJudge())
             self.bind(
                 ProfileCatalogPort,
@@ -1100,3 +1110,117 @@ async def test_http_prompt_override_is_run_local_and_bodyless_scheduling_is_comp
     assert remote["promptSnapshot"]["source"] == "LITELLM"
     assert remote["promptSnapshot"]["version"] == 3
     assert (await client.get(base)).json()["target"]["prompt"] == original_ref
+
+
+async def test_optimizer_lifecycle_and_candidate_experiment_match_contract(
+    http_client, monkeypatch
+):
+    """HTTP + DI + durable workers + PostgreSQL; only external provider calls are doubles."""
+    from tests.mothers.experiments import a_scored_result
+
+    async def failed_quality(
+        self, run_id, evaluation, evaluation_case, invocation, attempt, cancellation
+    ):
+        return a_scored_result(
+            0.1, case_id=evaluation_case.identifier, run_id=run_id, attempt=attempt
+        )
+
+    monkeypatch.setattr(StubJudge, "evaluate", failed_quality)
+    client, _ = http_client
+    prompt_response = await client.post(
+        "/v1/prompts",
+        json={
+            "name": "Optimization base",
+            "messages": [{"role": "system", "content": "Help accurately."}],
+        },
+    )
+    assert prompt_response.status_code == 201, prompt_response.text
+    prompt = prompt_response.json()
+    base_ref = {"source": "LOCAL", "promptId": prompt["id"], "version": 1}
+    response = await client.post(
+        "/v1/evaluations",
+        json={
+            "name": "Optimization evaluation",
+            "target": {
+                "kind": "LITELLM",
+                "profile": "runtime",
+                "model": "model",
+                "prompt": base_ref,
+            },
+            "scorecard": {"judge": JUDGE, "metrics": [G_EVAL]},
+            "repetitions": 1,
+            "concurrency": 1,
+        },
+    )
+    assert response.status_code == 201, response.text
+    evaluation_id = response.json()["id"]
+    for number in range(3):
+        response = await client.post(
+            f"/v1/evaluations/{evaluation_id}/cases",
+            json={
+                "kind": "SINGLE_TURN",
+                "input": f"Question {number}",
+                "expectedOutput": "Answer",
+            },
+        )
+        assert response.status_code == 201, response.text
+    response = await client.post(f"/v1/evaluations/{evaluation_id}/runs")
+    source = await _wait_for_status(client, response.json()["id"], "COMPLETED")
+    response = await client.post(
+        "/v1/prompt-optimizations",
+        json={
+            "sourceRunId": source["id"],
+            "metricIds": ["accuracy"],
+            "iterations": 1,
+            "maxCandidates": 2,
+        },
+    )
+    assert response.status_code == 202, response.text
+    location = response.headers["Location"]
+    async with asyncio.timeout(10):
+        while True:
+            job = (await client.get(location)).json()
+            if job["status"] == "COMPLETED":
+                break
+            assert job["status"] != "FAILED", job
+            await asyncio.sleep(0.01)
+    assert len(job["trainingCaseIds"]) == 3
+    assert job["basePromptRef"] == base_ref
+    candidate = job["candidates"][0]
+    assert candidate["changedFromBase"] is True
+    ref = candidate["promptRef"]
+    version = (await client.get(f"/v1/prompts/{ref['promptId']}/versions/{ref['version']}")).json()
+    assert version["origin"] == "OPTIMIZER"
+    assert version["messages"][0]["content"].endswith("Be precise.")
+    listing = (
+        await client.get("/v1/prompt-optimizations", params={"evaluationId": evaluation_id})
+    ).json()
+    assert listing["pagination"]["total"] == 1
+    assert listing["data"][0]["id"] == job["id"]
+    assert (await client.get(f"/v1/evaluations/{evaluation_id}")).json()["target"][
+        "prompt"
+    ] == base_ref
+    # Edits after scheduling must not alter the candidate comparison's original dataset.
+    await client.post(
+        f"/v1/evaluations/{evaluation_id}/cases",
+        json={"kind": "SINGLE_TURN", "input": "Added later"},
+    )
+    response = await client.post(f"{location}/experiments", json={"name": "Base versus candidates"})
+    assert response.status_code == 202, response.text
+    assert response.headers["Location"] == f"/v1/experiments/{response.json()['id']}"
+    experiment = response.json()
+    assert len(experiment["variants"]) == 2
+    for variant in experiment["variants"]:
+        run = await _wait_for_status(client, variant["runId"], "COMPLETED")
+        assert run["summary"]["total"] == 3
+    response = await client.get(f"/v1/experiments/{experiment['id']}/leaderboard")
+    assert response.status_code == 200, response.text
+    assert len(response.json()["entries"]) == 2
+    for body in (
+        {"sourceRunId": source["id"], "metricIds": ["unknown"]},
+        {"sourceRunId": source["id"], "iterations": 0},
+        {"sourceRunId": source["id"], "iterations": None},
+    ):
+        assert (await client.post("/v1/prompt-optimizations", json=body)).status_code == 422
+    assert (await client.get(f"/v1/prompt-optimizations/{uuid4()}")).status_code == 404
+    assert (await client.get("/v1/prompt-optimizations/not-a-uuid")).status_code == 422

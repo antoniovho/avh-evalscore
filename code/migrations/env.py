@@ -29,6 +29,9 @@ from evalscore.infrastructure.adapters.output.evaluations.persistence.dtos impor
 from evalscore.infrastructure.adapters.output.experiments.persistence.dtos import (  # noqa: F401
     experiment_dto,
 )
+from evalscore.infrastructure.adapters.output.optimizations.persistence.dtos import (
+    prompt_optimization_dto,  # noqa: F401
+)
 from evalscore.infrastructure.adapters.output.prompts.persistence.dtos import (  # noqa: F401
     prompt_dto,
 )

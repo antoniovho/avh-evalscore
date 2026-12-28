@@ -376,7 +376,7 @@ inmutable con SHA-256; la generación sigue siendo reproducible sin editar archi
 | 5 | `back-comparison-gate` | Baseline, comparación de runs, GatePolicy (incluida la política para intentos `ERROR`) | ✅ implementación y regresiones completas en backend #62 |
 | 6 | `contract-v070` + `back-reliability` | pass@k/pass^k, anotaciones, calibración y umbral sugerido | ✅ implementada y validada; contrato app-devtools#96, backend #66, pendientes de revisión/merge |
 | 7 | `ci-gating-cli` | CLI `evalscore gate` + ejemplo de GitHub Action | ✅ implementada y validada; backend #68 sobre #66, contrato app-devtools#98 sobre #96; pendientes de revisión/merge |
-| 8 | `contract-v080` + `back-optimizer` | Jobs de PromptOptimizer (GEPA) → candidatos → experimento | ⏳ |
+| 8 | `contract-v080` + `back-optimizer` | Jobs de PromptOptimizer (GEPA) → candidatos → experimento | ✅ implementación y demo verificadas; contrato app-devtools#100, backend #70 sobre fase 7; 1.278 tests pasan y cobertura 98,35% |
 | 9 | `contract-v090` + `back-trace-import` | `POST /v1/traces` (StandardLoggingPayload) + trace-runs | ⏳ |
 | W1 | `web-scaffold` | Stack, layout, tema, auth OIDC/dev, config runtime, cliente orval, Docker, CI | ⏳ |
 | W2 | `web-evaluations` | Suites, casos, editor de scorecard, runs, resultados (estado `ERROR` y `summary`), visor de traza (previews + `/trace`) y auditoría | ⏳ |
@@ -461,3 +461,38 @@ El frontend avanza en paralelo a cada fase backend una vez publicada su release 
 - PRs dependientes: revisar/mergear fase 6 antes de fase 7 en cada repositorio. Los dos
   cambios de contrato componen una única 0.7.0 local; publicar la release tras ambos merges
   y actualizar selección/hash del TOML. No se ha hecho ningún merge ni release.
+
+
+### Fase 8: optimización de prompts (2026-12-28)
+
+- Contrato local 0.8.0 (app-devtools#99/#100), con POST/GET de jobs, detalle y creación
+  de experimento baseline/candidatos. Generado con el toolkit sin publicar release;
+  el selector del TOML sigue en 0.6.0 y el SHA-256 identifica el bundle revisado.
+- Jobs a partir de un run COMPLETED con snapshot LOCAL, juez configurado y al menos
+  dos casos distintos con métricas seleccionadas fallidas. Los errores técnicos por sí
+  solos no son datos de entrenamiento. Se usa el snapshot, no la evaluación mutable.
+- GEPA de DeepEval 4.3 reutiliza el target, las métricas ponderadas y el juez del scorecard
+  para reflexión y mutación. Iteraciones 1–10, candidatos 1–5, semilla explícita y plazo
+  de 30 minutos. Las propuestas que cambian las variables de plantilla se descartan;
+  si ninguna alternativa válida sobrevive, se conserva la base con changedFromBase=false.
+- Migración 0008: cola durable, claims con SKIP LOCKED, recuperación tras 31 minutos y
+  comprobación de la fecha de claim antes de publicar. Job y versiones OPTIMIZER de un
+  nuevo prompt LOCAL se completan atómicamente. No se modifica la evaluación ni el prompt base.
+- El experimento reutiliza el dataset completo y scorecard originales, también los casos
+  no seleccionados para entrenamiento. Es una comparación reproducible, no un holdout ni
+  una promoción automática. Las referencias remotas deben importarse primero como mensajes LOCAL.
+- Tests cubren GEPA real con proveedores deterministas, errores/timeout/cancelación,
+  publicación atómica, rollback, concurrencia, recuperación, workers obsoletos,
+  migración/ORM y respuestas HTTP validadas contra el contrato original.
+- Demo completa real con Ollama/LiteLLM: fases 4–6 verificadas; fase 7 devuelve un FAIL
+  de calidad con exit 1 coherente con REST y conserva la versión de la evaluación.
+  Fase 8: tres fallos exact-match alimentan GEPA; job COMPLETED, candidato LOCAL OPTIMIZER
+  y experimento con leaderboard completados sin ERROR. En esta ejecución GEPA conservó
+  la base (changedFromBase=false); baseline y candidato tuvieron tres fallos de calidad.
+  Esta comprobación valida el flujo, no afirma mejora del prompt.
+- Verificación final del backend (#70): 1.278 tests unitarios e integración pasan,
+  incluidas las pruebas PostgreSQL; cobertura global de líneas 98,35%. Ruff, construcción
+  de imagen y generación reproducible del código validados.
+- Orden de revisión/merge: fases 6 → 7 → 8 en ambos repositorios. Después se puede
+  publicar directamente el contrato 0.8.0 y actualizar selector/hash del backend.
+  No se ha realizado ningún merge ni release.

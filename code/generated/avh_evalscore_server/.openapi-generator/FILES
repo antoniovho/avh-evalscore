@@ -15,6 +15,8 @@ avh_evalscore_server/apis/experiments_api.py
 avh_evalscore_server/apis/experiments_api_base.py
 avh_evalscore_server/apis/health_api.py
 avh_evalscore_server/apis/health_api_base.py
+avh_evalscore_server/apis/prompt_optimizations_api.py
+avh_evalscore_server/apis/prompt_optimizations_api_base.py
 avh_evalscore_server/apis/prompts_api.py
 avh_evalscore_server/apis/prompts_api_base.py
 avh_evalscore_server/apis/reliability_api.py
@@ -36,6 +38,8 @@ avh_evalscore_server/models/create_evaluation_case_request.py
 avh_evalscore_server/models/create_evaluation_request.py
 avh_evalscore_server/models/create_experiment_request.py
 avh_evalscore_server/models/create_multi_turn_evaluation_case_request.py
+avh_evalscore_server/models/create_optimization_experiment_request.py
+avh_evalscore_server/models/create_prompt_optimization_request.py
 avh_evalscore_server/models/create_prompt_request.py
 avh_evalscore_server/models/create_prompt_version_request.py
 avh_evalscore_server/models/create_single_turn_evaluation_case_request.py
@@ -122,6 +126,9 @@ avh_evalscore_server/models/profile_prompts.py
 avh_evalscore_server/models/prompt.py
 avh_evalscore_server/models/prompt_list_response.py
 avh_evalscore_server/models/prompt_message.py
+avh_evalscore_server/models/prompt_optimization.py
+avh_evalscore_server/models/prompt_optimization_candidate.py
+avh_evalscore_server/models/prompt_optimization_list_response.py
 avh_evalscore_server/models/prompt_ref.py
 avh_evalscore_server/models/prompt_snapshot.py
 avh_evalscore_server/models/prompt_sort_by.py
