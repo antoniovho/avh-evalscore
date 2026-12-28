@@ -42,9 +42,8 @@ generator-command = "npx --yes @openapitools/openapi-generator-cli@2.41.0"
 generator-version = "7.27.0"
 
 [tool.openapi-contracts.contracts.avh-evalscore]
-# Source: local app-devtools GH-101 OpenAPI 0.9.0; release selector remains 0.8.0.
-# Generate from the pinned bundle; do not contract-sync until 0.9.0 is published.
-version = "0.8.0"
+# Source: app-devtools release avh-evalscore-api-v0.9.0.
+version = "0.9.0"
 repository = "antoniovho/app-devtools"
 tag = "avh-evalscore-api-v{version}"
 artifact = "avh-evalscore-api-{version}.yml"
