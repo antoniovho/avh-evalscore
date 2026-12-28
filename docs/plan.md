@@ -377,7 +377,7 @@ inmutable con SHA-256; la generación sigue siendo reproducible sin editar archi
 | 6 | `contract-v070` + `back-reliability` | pass@k/pass^k, anotaciones, calibración y umbral sugerido | ✅ implementada y validada; contrato app-devtools#96, backend #66, pendientes de revisión/merge |
 | 7 | `ci-gating-cli` | CLI `evalscore gate` + ejemplo de GitHub Action | ✅ implementada y validada; backend #68 sobre #66, contrato app-devtools#98 sobre #96; pendientes de revisión/merge |
 | 8 | `contract-v080` + `back-optimizer` | Jobs de PromptOptimizer (GEPA) → candidatos → experimento | ✅ implementación y demo verificadas; contrato app-devtools#100, backend #70 sobre fase 7; 1.278 tests pasan y cobertura 98,35% |
-| 9 | `contract-v090` + `back-trace-import` | `POST /v1/traces` (StandardLoggingPayload) + trace-runs | 🔎 implementada; contrato app-devtools#102, backend issue #71; validación final en curso |
+| 9 | `contract-v090` + `back-trace-import` | `POST /v1/traces` (StandardLoggingPayload) + trace-runs | ✅ implementada y validada; contrato app-devtools#102, backend #72; pendientes de revisión/merge |
 | W1 | `web-scaffold` | Stack, layout, tema, auth OIDC/dev, config runtime, cliente orval, Docker, CI | ⏳ |
 | W2 | `web-evaluations` | Suites, casos, editor de scorecard, runs, resultados (estado `ERROR` y `summary`), visor de traza (previews + `/trace`) y auditoría | ⏳ |
 | W3 | `web-experiments` | Experimentos, leaderboard, Pareto, Elo, heatmap y comparación de runs | ⏳ |
@@ -515,6 +515,11 @@ El frontend avanza en paralelo a cada fase backend una vez publicada su release 
   comparación, gates y fiabilidad; se exponen executionMode y traceBindings.
 - La demo añade ingesta, reintento, formato normalizado, filtros, consulta y replay con
   un perfil HTTP ausente. Usa evidencia sintética con un éxito y un fallo deliberado.
+- Verificación: 1.310 tests unitarios/integración pasan, con cobertura global 98,25% y
+  cobertura local de líneas ejecutables nuevas 96,39% (Sonar calcula su propia métrica).
+  Ruff y generación reproducible pasan. Demo completa 4–9 finalizada con éxito contra
+  PostgreSQL, LiteLLM y Ollama: gate y CLI PASS, GEPA completado, experimento de candidatos
+  y replay offline verificados. No se presupone que el candidato mejore el prompt base.
 - Revisión: contrato → release avh-evalscore-api-v0.9.0 → sincronización selector/hash
   del backend → validación final y merge del backend. Después, publicar v0.6.0 del backend
   (versión ya declarada; última release publicada v0.4.0), si no se publica otra antes.
