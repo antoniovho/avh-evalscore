@@ -21,6 +21,9 @@ from evalscore.application.ports.output.persistence.evaluations.evaluation_repos
 from evalscore.application.ports.output.persistence.experiments.experiment_repository_port import (  # noqa: E501
     ExperimentRepositoryPort,
 )
+from evalscore.application.ports.output.persistence.optimizations.prompt_optimization_repository_port import (  # noqa: E501
+    PromptOptimizationRepositoryPort,
+)
 from evalscore.application.ports.output.persistence.prompts.prompt_repository_port import (
     PromptRepositoryPort,
 )
@@ -33,6 +36,7 @@ from evalscore.application.ports.output.providers.evaluation_availability_port i
 )
 from evalscore.application.ports.output.providers.evaluation_engine_port import EvaluationEnginePort
 from evalscore.application.ports.output.providers.profile_catalog_port import ProfileCatalogPort
+from evalscore.application.ports.output.providers.prompt_optimizer_port import PromptOptimizerPort
 from evalscore.application.ports.output.providers.remote_prompt_registry_port import (
     RemotePromptRegistryPort,
 )
@@ -82,6 +86,12 @@ from evalscore.infrastructure.adapters.output.experiments.persistence.repositori
 from evalscore.infrastructure.adapters.output.health.postgres_health_adapter import (
     PostgresHealthAdapter,
 )
+from evalscore.infrastructure.adapters.output.optimizations.persistence.prompt_optimization_persistence_adapter import (  # noqa: E501
+    PromptOptimizationPersistenceAdapter,
+)
+from evalscore.infrastructure.adapters.output.optimizations.persistence.repositories.prompt_optimization_repository import (  # noqa: E501
+    PromptOptimizationRepository,
+)
 from evalscore.infrastructure.adapters.output.prompts.persistence.prompt_persistence_adapter import (  # noqa: E501
     PromptPersistenceAdapter,
 )
@@ -105,6 +115,9 @@ from evalscore.infrastructure.adapters.output.providers.deepeval.evaluation_engi
 )
 from evalscore.infrastructure.adapters.output.providers.deepeval.judge_models import (
     JudgeModelResolver,
+)
+from evalscore.infrastructure.adapters.output.providers.deepeval.prompt_optimizer_adapter import (
+    DeepEvalPromptOptimizerAdapter,
 )
 from evalscore.infrastructure.adapters.output.providers.http.target_invoker_adapter import (
     HttpTargetInvokerAdapter,
@@ -149,6 +162,8 @@ class DatabaseModule(Module):
         self.bind(EvaluationBaselineRepositoryPort, to_class=EvaluationBaselinePersistenceAdapter)
         self.bind(GatePolicyRepository)
         self.bind(GatePolicyRepositoryPort, to_class=GatePolicyPersistenceAdapter)
+        self.bind(PromptOptimizationRepository)
+        self.bind(PromptOptimizationRepositoryPort, to_class=PromptOptimizationPersistenceAdapter)
         self.bind(ExperimentRepository)
         self.bind(ExperimentRepositoryPort, to_class=ExperimentPersistenceAdapter)
         self.bind(EvaluationRepositoryPort, to_class=EvaluationPersistenceAdapter)
@@ -172,6 +187,7 @@ class ProviderModule(Module):
         self.bind(EvaluationAvailabilityPort, to_class=ProviderAvailabilityAdapter)
         self.bind(JudgeModelResolver)
         self.bind(EvaluationEnginePort, to_class=DeepEvalEvaluationEngineAdapter)
+        self.bind(PromptOptimizerPort, to_class=DeepEvalPromptOptimizerAdapter)
         self.bind(ArenaJudgePort, to_class=DeepEvalArenaJudgeAdapter)
 
 

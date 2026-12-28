@@ -12,6 +12,9 @@ from avh_evalscore_server.apis.evaluation_runs_api import router as evaluation_r
 from avh_evalscore_server.apis.evaluations_api import router as evaluations_api_router
 from avh_evalscore_server.apis.experiments_api import router as experiments_api_router
 from avh_evalscore_server.apis.health_api import router as health_api_router
+from avh_evalscore_server.apis.prompt_optimizations_api import (
+    router as prompt_optimizations_api_router,
+)
 from avh_evalscore_server.apis.prompts_api import router as prompts_api_router
 from avh_evalscore_server.apis.reliability_api import router as reliability_api_router
 from dotenv import load_dotenv
@@ -23,6 +26,9 @@ from evalscore.application.ports.input.evaluation_runs.process_next_evaluation_r
 )
 from evalscore.application.ports.input.experiments.process_next_experiment_arena_port import (
     ProcessNextExperimentArenaPort,
+)
+from evalscore.application.ports.input.optimizations.process_next_prompt_optimization_port import (
+    ProcessNextPromptOptimizationPort,
 )
 from evalscore.bootstrap.container import get_injector
 from evalscore.config import AuthSettings, CorsSettings, WorkerSettings
@@ -44,6 +50,9 @@ from evalscore.infrastructure.adapters.input.rest.exceptions.exception_handler i
 )
 from evalscore.infrastructure.adapters.input.rest.experiments import experiments_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.input.rest.health import health_controller  # noqa: F401, E402
+from evalscore.infrastructure.adapters.input.rest.optimizations import (
+    prompt_optimizations_controller,  # noqa: F401
+)
 from evalscore.infrastructure.adapters.input.rest.prompts import prompts_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.input.rest.reliability import reliability_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_database_configuration import (  # noqa: E501
@@ -110,6 +119,12 @@ async def _process_experiment_arenas(
     await _supervise("experiment-arenas", processor.execute, idle_poll_seconds)
 
 
+async def _process_prompt_optimizations(
+    processor: ProcessNextPromptOptimizationPort, idle_poll_seconds: float
+) -> None:
+    await _supervise("prompt-optimizations", processor.execute, idle_poll_seconds)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     """Start durable work processing and release infrastructure on shutdown."""
@@ -117,7 +132,12 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     worker_settings = WorkerSettings()
     processor = injector.inject(ProcessNextEvaluationRunPort)
     arena_processor = injector.inject(ProcessNextExperimentArenaPort)
+    optimizer = injector.inject(ProcessNextPromptOptimizationPort)
     worker_tasks = (
+        asyncio.create_task(
+            _process_prompt_optimizations(optimizer, worker_settings.idle_poll_seconds),
+            name="prompt-optimization-worker",
+        ),
         asyncio.create_task(
             _process_evaluation_runs(processor, worker_settings.idle_poll_seconds),
             name="evaluation-run-worker",
@@ -168,6 +188,7 @@ def create_application() -> FastAPI:
     application.include_router(evaluations_api_router)
     application.include_router(evaluation_runs_api_router)
     application.include_router(prompts_api_router)
+    application.include_router(prompt_optimizations_api_router)
     application.include_router(experiments_api_router)
     application.include_router(comparisons_api_router)
     application.include_router(reliability_api_router)
