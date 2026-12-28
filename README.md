@@ -26,6 +26,10 @@ make demo
 make seed
 ```
 
+The seed validates phases 4–9, including imported evidence replay with an unavailable
+target. See [trace ingestion and offline evaluation](docs/trace-import.md) for the
+phase 9 API, authentication and batch semantics.
+
 The first demo startup downloads the configured Ollama model. CPU-only runs may
 take several minutes; the local judge timeout defaults to 900 seconds per attempt
 and the seed waits up to 3600 seconds for the run.
