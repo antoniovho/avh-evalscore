@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from uuid import UUID
 
 from evalscore.domain.model.evaluation_runs.decision_audit import (
     DecisionAuditEntry,
@@ -16,6 +17,7 @@ from evalscore.domain.model.evaluations.evaluation_case import (
     EvaluationCase,
 )
 from evalscore.domain.model.evaluations.metric_catalog import MetricKind
+from evalscore.domain.model.traces.imported_trace import TraceRunInput
 from evalscore.infrastructure.adapters.output.commons.persistence.trace_mapper import (
     trace_from_payload,
     trace_to_payload,
@@ -68,6 +70,9 @@ def run_from_record(record: EvaluationRunRecord) -> EvaluationRun:
         prompt_snapshot=(
             prompt_snapshot_from_payload(prompt_snapshot) if prompt_snapshot is not None else None
         ),
+        trace_inputs=tuple(
+            _trace_input_from_payload(item) for item in snapshot.get("trace_inputs", [])
+        ),
     )
 
 
@@ -103,6 +108,15 @@ def run_to_record(evaluation_run: EvaluationRun) -> EvaluationRunRecord:
         id=evaluation_run.identifier,
         evaluation_id=evaluation_run.evaluation_id,
         snapshot={
+            "trace_inputs": [
+                {
+                    "case_id": str(item.case_id),
+                    "trace_id": str(item.imported_trace_id),
+                    "output": item.output,
+                    "trace": trace_to_payload(item.trace),
+                }
+                for item in evaluation_run.trace_inputs
+            ],
             "evaluation": evaluation_to_payload(evaluation_run.snapshot),
             "cases": [case_to_payload(case) for case in evaluation_run.case_snapshot],
             "prompt": (
@@ -119,6 +133,18 @@ def run_to_record(evaluation_run: EvaluationRun) -> EvaluationRunRecord:
         updated_at=(
             evaluation_run.finished_at or evaluation_run.started_at or evaluation_run.created_at
         ),
+    )
+
+
+def _trace_input_from_payload(payload: dict) -> TraceRunInput:
+    trace = trace_from_payload(payload["trace"])
+    if trace is None:
+        raise ValueError("persisted trace run input is missing its evidence")
+    return TraceRunInput(
+        UUID(payload["case_id"]),
+        UUID(payload["trace_id"]),
+        payload["output"],
+        trace,
     )
 
 
