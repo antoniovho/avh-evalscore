@@ -604,7 +604,6 @@ its leaderboard. Quality FAIL is valid evidence; execution ERROR fails the demo.
 
 The checked-in bundle is the local **0.8.0** contract from app-devtools PR #100, stacked
 on #98 and #96. The TOML release selector intentionally remains **0.6.0** with the local
-bundle checksum. Regenerate with `uv run generate-source --rest-server --api
-avh-evalscore-server`; do not run `contract-sync` during this transition. After merging
+bundle checksum. Regenerate with `uv run generate-source --rest-server --api avh-evalscore-server`; do not run `contract-sync` during this transition. After merging
 contracts in order 6 → 7 → 8, publish 0.8.0 and update the release selector/hash. Backend
 PRs follow the same dependency order; no merge or release is performed by this change.

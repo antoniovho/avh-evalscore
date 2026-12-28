@@ -376,7 +376,7 @@ inmutable con SHA-256; la generación sigue siendo reproducible sin editar archi
 | 5 | `back-comparison-gate` | Baseline, comparación de runs, GatePolicy (incluida la política para intentos `ERROR`) | ✅ implementación y regresiones completas en backend #62 |
 | 6 | `contract-v070` + `back-reliability` | pass@k/pass^k, anotaciones, calibración y umbral sugerido | ✅ implementada y validada; contrato app-devtools#96, backend #66, pendientes de revisión/merge |
 | 7 | `ci-gating-cli` | CLI `evalscore gate` + ejemplo de GitHub Action | ✅ implementada y validada; backend #68 sobre #66, contrato app-devtools#98 sobre #96; pendientes de revisión/merge |
-| 8 | `contract-v080` + `back-optimizer` | Jobs de PromptOptimizer (GEPA) → candidatos → experimento | ✅ implementación y demo verificadas; contrato app-devtools#100, backend GH-69 sobre fase 7; checks finales en curso |
+| 8 | `contract-v080` + `back-optimizer` | Jobs de PromptOptimizer (GEPA) → candidatos → experimento | ✅ implementación y demo verificadas; contrato app-devtools#100, backend #70 sobre fase 7; 1.278 tests pasan y cobertura 98,35% |
 | 9 | `contract-v090` + `back-trace-import` | `POST /v1/traces` (StandardLoggingPayload) + trace-runs | ⏳ |
 | W1 | `web-scaffold` | Stack, layout, tema, auth OIDC/dev, config runtime, cliente orval, Docker, CI | ⏳ |
 | W2 | `web-evaluations` | Suites, casos, editor de scorecard, runs, resultados (estado `ERROR` y `summary`), visor de traza (previews + `/trace`) y auditoría | ⏳ |
@@ -490,6 +490,9 @@ El frontend avanza en paralelo a cada fase backend una vez publicada su release 
   y experimento con leaderboard completados sin ERROR. En esta ejecución GEPA conservó
   la base (changedFromBase=false); baseline y candidato tuvieron tres fallos de calidad.
   Esta comprobación valida el flujo, no afirma mejora del prompt.
+- Verificación final del backend (#70): 1.278 tests unitarios e integración pasan,
+  incluidas las pruebas PostgreSQL; cobertura global de líneas 98,35%. Ruff, construcción
+  de imagen y generación reproducible del código validados.
 - Orden de revisión/merge: fases 6 → 7 → 8 en ambos repositorios. Después se puede
   publicar directamente el contrato 0.8.0 y actualizar selector/hash del backend.
   No se ha realizado ningún merge ni release.
