@@ -13,6 +13,7 @@ from avh_evalscore_server.apis.evaluations_api import router as evaluations_api_
 from avh_evalscore_server.apis.experiments_api import router as experiments_api_router
 from avh_evalscore_server.apis.health_api import router as health_api_router
 from avh_evalscore_server.apis.prompts_api import router as prompts_api_router
+from avh_evalscore_server.apis.reliability_api import router as reliability_api_router
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -44,6 +45,7 @@ from evalscore.infrastructure.adapters.input.rest.exceptions.exception_handler i
 from evalscore.infrastructure.adapters.input.rest.experiments import experiments_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.input.rest.health import health_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.input.rest.prompts import prompts_controller  # noqa: F401, E402
+from evalscore.infrastructure.adapters.input.rest.reliability import reliability_controller  # noqa: F401, E402
 from evalscore.infrastructure.adapters.output.commons.persistence.postgres.postgres_database_configuration import (  # noqa: E501
     PostgresDatabaseConfiguration,
 )
@@ -168,6 +170,7 @@ def create_application() -> FastAPI:
     application.include_router(prompts_api_router)
     application.include_router(experiments_api_router)
     application.include_router(comparisons_api_router)
+    application.include_router(reliability_api_router)
     application.include_router(catalog_api_router)
     application.include_router(health_api_router)
     return application

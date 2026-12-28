@@ -896,3 +896,109 @@ async def test_http_experiment_executes_variants_and_returns_leaderboard(
     response = await client.get("/v1/experiments", params={"evaluationId": str(uuid4())})
     assert response.status_code == 200
     assert response.json()["data"] == []
+
+
+async def test_reliability_annotations_calibration_complete_http_flow(http_client) -> None:
+    """Exercise the worker, database, generated routes and original OpenAPI schemas."""
+    client, target = http_client
+    response = await client.post(
+        "/v1/evaluations",
+        json={
+            "name": "Human calibration",
+            "target": {"kind": "HTTP", "profile": "runtime"},
+            "scorecard": {"judge": JUDGE, "metrics": [G_EVAL]},
+            "repetitions": 2,
+            "concurrency": 1,
+        },
+    )
+    assert response.status_code == 201, response.text
+    evaluation_id = response.json()["id"]
+    response = await client.post(
+        f"/v1/evaluations/{evaluation_id}/cases",
+        json={
+            "kind": "SINGLE_TURN",
+            "input": "Order status?",
+            "expectedOutput": "Dispatched",
+        },
+    )
+    assert response.status_code == 201, response.text
+    target.block = True
+    response = await client.post(f"/v1/evaluations/{evaluation_id}/runs")
+    assert response.status_code == 202, response.text
+    run_id = response.json()["id"]
+    base = f"/v1/evaluation-runs/{run_id}"
+    for suffix in ("reliability", "calibration"):
+        response = await client.get(f"{base}/{suffix}")
+        assert response.status_code == 409, response.text
+    target.release.set()
+    await _wait_for_status(client, run_id, "COMPLETED")
+    results = (await client.get(f"{base}/results")).json()["data"]
+    assert len(results) == 2
+    for k in (1, 2):
+        response = await client.get(f"{base}/reliability", params={"k": k})
+        assert response.status_code == 200, response.text
+        assert response.json()["k"] == k
+        assert response.json()["cases"][0]["attempts"] == 2
+        assert response.json()["passAtK"] == response.json()["passHatK"] == 1
+    for k in (0, 3, 101):
+        assert (await client.get(f"{base}/reliability", params={"k": k})).status_code == 422
+    report = (await client.get(f"{base}/calibration")).json()["metrics"][0]
+    assert report["annotations"] == 0 and report["cohenKappa"] is None
+    paths = [f"{base}/results/{result['id']}/annotations/accuracy" for result in results]
+    for path in paths:
+        assert (await client.get(path)).status_code == 404
+        assert (await client.delete(path)).status_code == 404
+        for invalid in ({}, {"comment": "no judgment"}, {"score": 2}, {"passed": "yes"}):
+            assert (await client.put(path, json=invalid)).status_code == 422
+        response = await client.put(
+            path, json={"passed": True, "score": 0.9, "comment": "Human reviewed"}
+        )
+        assert response.status_code == 200, response.text
+        assert (await client.get(path)).json() == response.json()
+    report = (await client.get(f"{base}/calibration")).json()["metrics"][0]
+    assert (report["annotations"], report["labeledPairs"], report["scoredPairs"]) == (2, 2, 2)
+    assert report["confusion"]["truePositive"] == 2
+    assert report["agreement"] == report["suggestedAgreement"] == 1
+    assert report["cohenKappa"] is None and report["spearman"] is None
+    # Replacement clears omitted fields, preserving false and zero rather than treating as absent.
+    response = await client.put(paths[0], json={"passed": False, "score": 0})
+    assert response.status_code == 200, response.text
+    assert response.json()["passed"] is False and response.json()["comment"] is None
+    report = (await client.get(f"{base}/calibration")).json()["metrics"][0]
+    assert report["agreement"] == 0.5 and report["cohenKappa"] == 0
+    assert report["confusion"]["falsePositive"] == 1
+    assert (await client.put(paths[0], json={"score": 0.2})).status_code == 200
+    report = (await client.get(f"{base}/calibration")).json()["metrics"][0]
+    assert report["labeledPairs"] == 1 and report["scoredPairs"] == 2
+    assert (await client.delete(paths[0])).status_code == 204
+    assert (await client.get(paths[0])).status_code == 404
+    report = (await client.get(f"{base}/calibration")).json()["metrics"][0]
+    assert report["annotations"] == 1
+    # Results from another run cannot be annotated through this run's URL.
+    other = await client.post(f"/v1/evaluations/{evaluation_id}/runs")
+    other_id = other.json()["id"]
+    await _wait_for_status(client, other_id, "COMPLETED")
+    response = await client.put(paths[1].replace(run_id, other_id), json={"passed": True})
+    assert response.status_code == 404
+    response = await client.put(paths[1].replace("accuracy", "unknown"), json={"passed": True})
+    assert response.status_code == 404
+    assert (await client.get(f"/v1/evaluation-runs/{uuid4()}/calibration")).status_code == 404
+    assert (await client.get(f"{base}/results")).json()["data"] == results
+    aggregate = await client.get(f"/v1/evaluations/{evaluation_id}/calibration")
+    assert aggregate.status_code == 200, aggregate.text
+    assert aggregate.json()["runIds"] == [run_id]
+    assert aggregate.json()["excludedRunIds"] == []
+    assert aggregate.json()["metrics"][0]["annotations"] == 1
+    # Editing the scorecard cannot retroactively reinterpret old judge evidence.
+    response = await client.patch(
+        f"/v1/evaluations/{evaluation_id}",
+        json={
+            "scorecard": {"judge": JUDGE, "metrics": [{**G_EVAL, "threshold": 0.1}]},
+        },
+    )
+    assert response.status_code == 200, response.text
+    aggregate = (await client.get(f"/v1/evaluations/{evaluation_id}/calibration")).json()
+    assert aggregate["runIds"] == [] and aggregate["excludedRunIds"] == [run_id]
+    assert aggregate["metrics"][0]["annotations"] == 0
+    assert (await client.get(f"{base}/calibration")).json()["metrics"][0]["annotations"] == 1
+    assert (await client.get(f"/v1/evaluations/{uuid4()}/calibration")).status_code == 404

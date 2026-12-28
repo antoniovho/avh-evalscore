@@ -127,6 +127,24 @@ from evalscore.application.ports.input.prompts.list_prompt_versions_port import 
 )
 from evalscore.application.ports.input.prompts.list_prompts_port import ListPromptsPort
 from evalscore.application.ports.input.prompts.update_prompt_port import UpdatePromptPort
+from evalscore.application.ports.input.reliability.delete_result_annotation_port import (
+    DeleteResultAnnotationPort,
+)
+from evalscore.application.ports.input.reliability.get_evaluation_calibration_port import (
+    GetEvaluationCalibrationPort,
+)
+from evalscore.application.ports.input.reliability.get_evaluation_run_calibration_port import (
+    GetEvaluationRunCalibrationPort,
+)
+from evalscore.application.ports.input.reliability.get_evaluation_run_reliability_port import (
+    GetEvaluationRunReliabilityPort,
+)
+from evalscore.application.ports.input.reliability.get_result_annotation_port import (
+    GetResultAnnotationPort,
+)
+from evalscore.application.ports.input.reliability.set_result_annotation_port import (
+    SetResultAnnotationPort,
+)
 from evalscore.application.services.prompt_resolution import PromptResolver
 from evalscore.application.use_cases.catalog.get_target_profile_prompt_use_case import (
     GetTargetProfilePromptUseCase,
@@ -255,12 +273,36 @@ from evalscore.application.use_cases.prompts.list_prompt_versions_use_case impor
 )
 from evalscore.application.use_cases.prompts.list_prompts_use_case import ListPromptsUseCase
 from evalscore.application.use_cases.prompts.update_prompt_use_case import UpdatePromptUseCase
+from evalscore.application.use_cases.reliability.delete_result_annotation_use_case import (
+    DeleteResultAnnotationUseCase,
+)
+from evalscore.application.use_cases.reliability.get_evaluation_calibration_use_case import (
+    GetEvaluationCalibrationUseCase,
+)
+from evalscore.application.use_cases.reliability.get_evaluation_run_calibration_use_case import (
+    GetEvaluationRunCalibrationUseCase,
+)
+from evalscore.application.use_cases.reliability.get_evaluation_run_reliability_use_case import (
+    GetEvaluationRunReliabilityUseCase,
+)
+from evalscore.application.use_cases.reliability.get_result_annotation_use_case import (
+    GetResultAnnotationUseCase,
+)
+from evalscore.application.use_cases.reliability.set_result_annotation_use_case import (
+    SetResultAnnotationUseCase,
+)
 
 
 class EvaluationModule(Module):
     """Bind evaluation authoring and execution ports to their use cases."""
 
     def configure(self) -> None:
+        self.bind(GetEvaluationCalibrationPort, to_class=GetEvaluationCalibrationUseCase)
+        self.bind(GetEvaluationRunReliabilityPort, to_class=GetEvaluationRunReliabilityUseCase)
+        self.bind(GetEvaluationRunCalibrationPort, to_class=GetEvaluationRunCalibrationUseCase)
+        self.bind(GetResultAnnotationPort, to_class=GetResultAnnotationUseCase)
+        self.bind(DeleteResultAnnotationPort, to_class=DeleteResultAnnotationUseCase)
+        self.bind(SetResultAnnotationPort, to_class=SetResultAnnotationUseCase)
         self.bind(CreateEvaluationPort, to_class=CreateEvaluationUseCase)
         self.bind(CreateEvaluationCasePort, to_class=CreateEvaluationCaseUseCase)
         self.bind(GetEvaluationPort, to_class=GetEvaluationUseCase)

@@ -91,6 +91,51 @@ def wait_for_experiment(experiment: dict) -> dict:
     return experiment
 
 
+def verify_reliability(evaluation_id: str, run: dict) -> None:
+    """Exercise phase 6 with explicitly synthetic annotations, not human evidence."""
+    base = f"/v1/evaluation-runs/{run['id']}"
+    for k in (1, 2):
+        report = call("GET", f"{base}/reliability?k={k}")
+        if report["k"] != k or len(report["cases"]) != len(CASES):
+            sys.exit("reliability did not include every case")
+        for case in report["cases"]:
+            if case["attempts"] != 2 or not 0 <= case["passHatK"] <= case["passAtK"] <= 1:
+                sys.exit("invalid reliability estimates")
+    paths = []
+    for result in run["results"]:
+        for metric in result["metricScores"]:
+            if metric["score"] is None:
+                sys.exit("cannot calibrate a demo metric without a judge score")
+            path = f"{base}/results/{result['id']}/annotations/{metric['metricId']}"
+            body = {
+                "passed": metric["passed"],
+                "score": metric["score"],
+                "comment": "Synthetic demo annotation copied from judge; not human validation.",
+            }
+            stored = call("PUT", path, body)
+            if call("GET", path) != stored:
+                sys.exit("annotation did not round-trip")
+            paths.append(path)
+    report = call("GET", f"{base}/calibration")
+    for metric in report["metrics"]:
+        if metric["agreement"] != 1 or metric["suggestedAgreement"] != 1:
+            sys.exit("identical demo labels must have perfect agreement")
+        if metric["annotations"] != len(run["results"]):
+            sys.exit("calibration lost demo annotations")
+    aggregate = call("GET", f"/v1/evaluations/{evaluation_id}/calibration")
+    if aggregate["runIds"] != [run["id"]] or aggregate["metrics"] != report["metrics"]:
+        sys.exit("evaluation calibration did not include the annotated run")
+    # Replacement must clear omitted label/comment, while retaining a zero score.
+    stored = call("PUT", paths[0], {"score": 0})
+    if stored["passed"] is not None or stored["score"] != 0 or stored["comment"] is not None:
+        sys.exit("annotation replacement did not clear omitted fields")
+    call("DELETE", paths[0])
+    remaining = call("GET", f"{base}/calibration")["metrics"][0]["annotations"]
+    if remaining != len(run["results"]) - 1:
+        sys.exit("annotation deletion did not update calibration")
+    print("phase 6 verified: pass@1/pass@2, pass^k, annotations and calibration", flush=True)
+
+
 def main() -> None:
     prompt = call(
         "POST",
@@ -157,7 +202,7 @@ def main() -> None:
                     }
                 ],
             },
-            "repetitions": 1,
+            "repetitions": 2,
             "concurrency": 1,
         },
     )
@@ -198,6 +243,8 @@ def main() -> None:
             or not target_traced
             or not judge_traced
         )
+
+    verify_reliability(evaluation["id"], run)
 
     baseline = call(
         "PUT",

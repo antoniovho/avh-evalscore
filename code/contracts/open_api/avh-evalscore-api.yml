@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: AVH Evalscore
   description: API for authoring and executing reproducible LLM evaluations.
-  version: 0.6.0
+  version: 0.7.0
   contact:
     name: Antonio Velasco Horcajada
     email: avelasco.horcajada@knowmadmood.com
@@ -20,6 +20,8 @@ tags:
     description: Multi-variant experiments and statistical leaderboards.
   - name: Comparisons
     description: Run baselines, run-to-run comparisons and quality gates.
+  - name: Reliability
+    description: Run reliability, human annotations and judge calibration.
   - name: Prompts
     description: Local registry of versioned prompt templates.
   - name: Catalog
@@ -27,6 +29,196 @@ tags:
   - name: Health
     description: Unauthenticated liveness and readiness probes.
 paths:
+  /v1/evaluations/{evaluationId}/calibration:
+    get:
+      operationId: getEvaluationCalibration
+      tags:
+        - Reliability
+      summary: Get evaluation judge calibration
+      description: Aggregate current human annotations from COMPLETED runs whose immutable scorecard equals the current evaluation scorecard. Excluded historical run IDs are returned explicitly. Unknown evaluation returns 404. No annotations produces empty statistics for every configured metric. Suggestions never change the scorecard.
+      parameters:
+        - $ref: '#/components/parameters/EvaluationId'
+      responses:
+        '200':
+          description: Evaluation calibration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationCalibration'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/evaluation-runs/{runId}/reliability:
+    get:
+      operationId: getEvaluationRunReliability
+      tags:
+        - Reliability
+      summary: Get run reliability
+      description: Requires COMPLETED (otherwise 409). Unknown run returns 404. Errors count as failures. No clamping of k; insufficient attempts return 422.
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - name: k
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 1
+          description: Number of attempts sampled without replacement per case.
+      responses:
+        '200':
+          description: Get run reliability
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunReliability'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/evaluation-runs/{runId}/calibration:
+    get:
+      operationId: getEvaluationRunCalibration
+      tags:
+        - Reliability
+      summary: Get judge calibration
+      description: Requires COMPLETED (otherwise 409). Unknown run returns 404. Uses the immutable scorecard and judge verdicts. Threshold suggestions do not modify the evaluation.
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+      responses:
+        '200':
+          description: Get judge calibration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunCalibration'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+  /v1/evaluation-runs/{runId}/results/{resultId}/annotations/{metricId}:
+    get:
+      operationId: getResultAnnotation
+      tags:
+        - Reliability
+      summary: Get a human annotation
+      description: Requires a COMPLETED run (otherwise 409). Unknown run, result or metric returns 404. Result must belong to run. Errored metrics may be annotated but are excluded from calibration. Missing annotation returns 404.
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/ResultId'
+        - name: metricId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+          description: Metric identifier in the result.
+      responses:
+        '200':
+          description: Get a human annotation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Annotation'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+    put:
+      operationId: setResultAnnotation
+      tags:
+        - Reliability
+      summary: Replace a human annotation
+      description: Requires a COMPLETED run (otherwise 409). Unknown run, result or metric returns 404. Result must belong to run. Errored metrics may be annotated but are excluded from calibration. At least one non-null passed or score is required (422). One current annotation per result and metric; last write wins.
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/ResultId'
+        - name: metricId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+          description: Metric identifier in the result.
+      responses:
+        '200':
+          description: Replace a human annotation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Annotation'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnnotationRequest'
+    delete:
+      operationId: deleteResultAnnotation
+      tags:
+        - Reliability
+      summary: Delete a human annotation
+      description: Requires a COMPLETED run (otherwise 409). Unknown run, result or metric returns 404. Result must belong to run. Errored metrics may be annotated but are excluded from calibration. Missing annotation returns 404.
+      parameters:
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/ResultId'
+        - name: metricId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+          description: Metric identifier in the result.
+      responses:
+        '204':
+          description: Delete a human annotation
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '409':
+          $ref: '#/components/responses/Conflict409'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
   /v1/evaluations:
     get:
       operationId: listEvaluations
@@ -1337,225 +1529,315 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Authentication using an OpenID Connect access token.
-  parameters:
-    Offset:
-      name: offset
-      in: query
-      description: Number of records to skip.
-      schema:
-        type: integer
-        minimum: 0
-        default: 0
-    Limit:
-      name: limit
-      in: query
-      description: Maximum records to return.
-      schema:
-        type: integer
-        minimum: 1
-        maximum: 100
-        default: 20
-    Order:
-      name: order
-      in: query
-      description: Direction applied to the selected sort field.
-      schema:
-        $ref: '#/components/schemas/SortOrder'
-    EvaluationSortBy:
-      name: sortBy
-      in: query
-      description: Field used to order evaluation suites.
-      schema:
-        $ref: '#/components/schemas/EvaluationSortBy'
-    EvaluationName:
-      name: name
-      in: query
-      description: Case-insensitive partial match on the evaluation name.
-      schema:
-        $ref: '#/components/schemas/EvaluationNameFilter'
-    TargetKindFilter:
-      name: targetKind
-      in: query
-      description: Return only evaluations with this target kind.
-      schema:
-        $ref: '#/components/schemas/TargetKind'
-    EvaluationId:
-      name: evaluationId
-      in: path
-      required: true
-      description: UUID of the evaluation.
-      schema:
-        $ref: '#/components/schemas/UUID'
-    EvaluationCaseSortBy:
-      name: sortBy
-      in: query
-      description: Field used to order evaluation cases.
-      schema:
-        $ref: '#/components/schemas/EvaluationCaseSortBy'
-    EvaluationCaseKindFilter:
-      name: kind
-      in: query
-      description: Return only cases of this kind.
-      schema:
-        $ref: '#/components/schemas/EvaluationCaseKind'
-    CaseId:
-      name: caseId
-      in: path
-      required: true
-      description: UUID of the evaluation case.
-      schema:
-        $ref: '#/components/schemas/UUID'
-    EvaluationRunSortBy:
-      name: sortBy
-      in: query
-      description: Field used to order evaluation runs.
-      schema:
-        $ref: '#/components/schemas/EvaluationRunSortBy'
-    EvaluationRunStatusFilter:
-      name: status
-      in: query
-      description: Return only runs in this lifecycle state.
-      schema:
-        $ref: '#/components/schemas/EvaluationRunStatus'
-    RunId:
-      name: runId
-      in: path
-      required: true
-      description: UUID of the evaluation run.
-      schema:
-        $ref: '#/components/schemas/UUID'
-    EvaluationResultSortBy:
-      name: sortBy
-      in: query
-      description: Field used to order evaluation results.
-      schema:
-        $ref: '#/components/schemas/EvaluationResultSortBy'
-    EvaluationResultPassedFilter:
-      name: passed
-      in: query
-      description: Return attempts where all metrics and trajectory constraints passed or failed.
-      schema:
-        $ref: '#/components/schemas/EvaluationResultPassedFilter'
-    EvaluationResultStatusFilter:
-      name: status
-      in: query
-      description: Return only result attempts with this outcome.
-      schema:
-        $ref: '#/components/schemas/EvaluationResultStatus'
-    EvaluationResultCaseIdFilter:
-      name: caseId
-      in: query
-      description: Return only result attempts for this evaluation case.
-      schema:
-        $ref: '#/components/schemas/UUID'
-    EvaluationResultMinScoreFilter:
-      name: minScore
-      in: query
-      description: Inclusive lower bound for the informational weighted aggregate score.
-      schema:
-        $ref: '#/components/schemas/EvaluationResultScore'
-    EvaluationResultMaxScoreFilter:
-      name: maxScore
-      in: query
-      description: Inclusive upper bound for the informational weighted aggregate score.
-      schema:
-        $ref: '#/components/schemas/EvaluationResultScore'
-    ResultId:
-      name: resultId
-      in: path
-      required: true
-      description: UUID of the evaluation result attempt.
-      schema:
-        $ref: '#/components/schemas/UUID'
-    BaselineRunId:
-      name: baselineRunId
-      in: query
-      description: Run used as the reference. When omitted, the baseline run of the evaluation is used; 422 is returned if the evaluation has no baseline.
-      schema:
-        $ref: '#/components/schemas/UUID'
-    ExperimentSortBy:
-      name: sortBy
-      in: query
-      description: Field used to sort experiments.
-      schema:
-        $ref: '#/components/schemas/ExperimentSortBy'
-    ExperimentEvaluationId:
-      name: evaluationId
-      in: query
-      description: Return only experiments of this evaluation.
-      schema:
-        $ref: '#/components/schemas/UUID'
-    ExperimentId:
-      name: experimentId
-      in: path
-      required: true
-      description: UUID of the experiment.
-      schema:
-        $ref: '#/components/schemas/UUID'
-    PromptSortBy:
-      name: sortBy
-      in: query
-      description: Field used to sort prompts.
-      schema:
-        $ref: '#/components/schemas/PromptSortBy'
-    PromptName:
-      name: name
-      in: query
-      description: Case-insensitive substring filter applied to prompt names.
-      schema:
-        type: string
-        minLength: 1
-        maxLength: 255
-        example: support
-    PromptId:
-      name: promptId
-      in: path
-      required: true
-      description: UUID of the prompt.
-      schema:
-        $ref: '#/components/schemas/UUID'
-    PromptVersionNumber:
-      name: version
-      in: path
-      required: true
-      description: Version number of the prompt.
-      schema:
-        type: integer
-        minimum: 1
-        example: 2
-    ProfileName:
-      name: profileName
-      in: path
-      required: true
-      description: Name of a provider profile configured in the service environment.
-      schema:
-        type: string
-        minLength: 1
-        maxLength: 100
-    TargetProfileKindFilter:
-      name: kind
-      in: query
-      description: Return only target profiles of this kind.
-      schema:
-        $ref: '#/components/schemas/TargetKind'
-    TargetKindPath:
-      name: targetKind
-      in: path
-      required: true
-      description: Kind of target profile.
-      schema:
-        $ref: '#/components/schemas/TargetKind'
-    RemotePromptId:
-      name: promptId
-      in: path
-      required: true
-      description: Identifier of a prompt in the provider of the target profile. A version suffix such as `.v2` selects that version. It must start with a letter or digit followed by letters, digits, `_`, `.`, `:` or `-`; other values are rejected with 422.
-      schema:
-        type: string
-        minLength: 1
-        maxLength: 255
-        example: support-agent
   schemas:
+    UUID:
+      type: string
+      format: uuid
+    ConfusionMatrix:
+      type: object
+      description: Human labels are ground truth; judge verdicts are predictions.
+      required:
+        - truePositive
+        - falsePositive
+        - trueNegative
+        - falseNegative
+      properties:
+        truePositive:
+          type: integer
+          minimum: 0
+          description: Human pass, judge pass.
+        falsePositive:
+          type: integer
+          minimum: 0
+          description: Human fail, judge pass.
+        trueNegative:
+          type: integer
+          minimum: 0
+          description: Human fail, judge fail.
+        falseNegative:
+          type: integer
+          minimum: 0
+          description: Human pass, judge fail.
+    MetricCalibration:
+      type: object
+      description: Calibration for one snapshotted metric. Score-only annotations contribute only to Spearman. Errored judge metrics are excluded, never labeled as failures.
+      required:
+        - metricId
+        - annotations
+        - labeledPairs
+        - scoredPairs
+        - excluded
+        - confusion
+        - agreement
+        - cohenKappa
+        - spearman
+        - suggestedThreshold
+        - suggestedAgreement
+      properties:
+        metricId:
+          type: string
+          minLength: 1
+          maxLength: 100
+        annotations:
+          type: integer
+          minimum: 0
+          description: Current annotations.
+        labeledPairs:
+          type: integer
+          minimum: 0
+          description: Pairs with explicit human label and scored judge verdict.
+        scoredPairs:
+          type: integer
+          minimum: 0
+          description: Pairs with human and judge scores.
+        excluded:
+          type: integer
+          minimum: 0
+          description: Annotations excluded because the judge metric has no score.
+        confusion:
+          $ref: '#/components/schemas/ConfusionMatrix'
+        agreement:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          nullable: true
+          description: Observed agreement; null without labeled pairs.
+        cohenKappa:
+          type: number
+          format: double
+          minimum: -1
+          maximum: 1
+          nullable: true
+          description: Cohen kappa; null without labels or when expected agreement is one.
+        spearman:
+          type: number
+          format: double
+          minimum: -1
+          maximum: 1
+          nullable: true
+          description: Spearman rank correlation with average ties; null with fewer than two scores or zero rank variance.
+        suggestedThreshold:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          nullable: true
+          description: Threshold maximizing agreement with explicit human labels using score >= threshold. Candidates are 0, 1, configured threshold, observed scores and their next representable float toward 1. Ties prefer nearest configured threshold then lowest. Null without labeled pairs. Advisory only; does not mutate the scorecard.
+        suggestedAgreement:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          nullable: true
+          description: Agreement at suggested threshold; null without labeled pairs.
+    EvaluationCalibration:
+      type: object
+      description: Calibration of the current evaluation scorecard using annotated COMPLETED runs with exactly the same snapshotted scorecard. Incompatible historical scorecards are excluded explicitly; runs without annotations are not included.
+      required:
+        - evaluationId
+        - runIds
+        - excludedRunIds
+        - metrics
+      properties:
+        evaluationId:
+          type: string
+          format: uuid
+        runIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Compatible annotated runs contributing evidence, ordered by UUID.
+        excludedRunIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Annotated runs excluded because their status or snapshotted scorecard is incompatible.
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/MetricCalibration'
+    ErrorDetails:
+      title: ErrorDetails
+      type: object
+      required:
+        - status
+        - title
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: |
+            URI reference identifying the problem type. When omitted, "about:blank" is assumed.
+          default: about:blank
+          example: /problems/invalid-request
+        status:
+          type: integer
+          format: int32
+          minimum: 100
+          maximum: 599
+          description: |
+            HTTP status code generated by the server for this occurrence of the problem.
+          example: 400
+        title:
+          type: string
+          maxLength: 1000
+          description: |
+            Short, human-readable summary of the problem type. It should remain stable across occurrences of the same problem.
+          example: Bad Request
+        detail:
+          type: string
+          maxLength: 5000
+          description: |
+            Human-readable explanation specific to this occurrence of the problem.
+          example: The request is invalid.
+        instance:
+          type: string
+          format: uri-reference
+          description: |
+            URI reference identifying this specific occurrence of the problem. It may be used to correlate the response with logs or traces.
+          example: /errors/01K5A8F7Q
+    CaseReliability:
+      type: object
+      description: Reliability of one case.
+      required:
+        - caseId
+        - attempts
+        - passed
+        - passAtK
+        - passHatK
+      properties:
+        caseId:
+          type: string
+          format: uuid
+        attempts:
+          type: integer
+          minimum: 0
+          description: Persisted attempts including ERROR.
+        passed:
+          type: integer
+          minimum: 0
+          description: PASSED attempts.
+        passAtK:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          nullable: false
+          description: Probability of at least one success in k draws without replacement.
+        passHatK:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          nullable: false
+          description: Probability of all successes in k draws without replacement.
+    RunReliability:
+      type: object
+      description: Reliability for a COMPLETED run. ERROR attempts count as failures; k greater than any case sample size is rejected (422). Cases ordered by UUID.
+      required:
+        - runId
+        - k
+        - passAtK
+        - passHatK
+        - cases
+      properties:
+        runId:
+          type: string
+          format: uuid
+        k:
+          type: integer
+          minimum: 1
+        passAtK:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          nullable: true
+          description: Equal-weight mean across cases; null for an empty run.
+        passHatK:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          nullable: true
+          description: Equal-weight mean across cases; null for an empty run.
+        cases:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseReliability'
+    RunCalibration:
+      type: object
+      description: Calibration for all metrics in snapshot order, including metrics without annotations. Uses only current annotations belonging to this run.
+      required:
+        - runId
+        - metrics
+      properties:
+        runId:
+          type: string
+          format: uuid
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/MetricCalibration'
+    Annotation:
+      type: object
+      description: Current human annotation for one result metric.
+      required:
+        - resultId
+        - metricId
+        - updatedAt
+        - passed
+        - score
+        - comment
+      properties:
+        resultId:
+          type: string
+          format: uuid
+        metricId:
+          type: string
+          minLength: 1
+          maxLength: 100
+        updatedAt:
+          type: string
+          format: date-time
+        passed:
+          type: boolean
+          nullable: true
+          description: Explicit human pass/fail label. Not inferred from score.
+        score:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          nullable: true
+          description: Human score, independently optional.
+        comment:
+          type: string
+          maxLength: 4000
+          nullable: true
+    AnnotationRequest:
+      type: object
+      description: At least one non-null passed or score is required. PUT replaces the previous annotation including omitted fields.
+      properties:
+        passed:
+          type: boolean
+          nullable: true
+          description: Explicit human pass/fail label. Not inferred from score.
+        score:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          nullable: true
+          description: Human score, independently optional.
+        comment:
+          type: string
+          maxLength: 4000
+          nullable: true
     SortOrder:
       title: SortOrder
       description: Direction applied to a collection's selected sort field.
@@ -1587,9 +1869,6 @@ components:
         - LITELLM
         - HTTP
         - AILLM_RUNTIME
-    UUID:
-      type: string
-      format: uuid
     ModelParameters:
       title: ModelParameters
       description: Sampling parameters sent with every target model call. Omitted values use the provider defaults.
@@ -1992,47 +2271,6 @@ components:
             $ref: '#/components/schemas/Evaluation'
         pagination:
           $ref: '#/components/schemas/Pagination'
-    ErrorDetails:
-      title: ErrorDetails
-      type: object
-      required:
-        - status
-        - title
-        - detail
-      properties:
-        type:
-          type: string
-          format: uri-reference
-          description: |
-            URI reference identifying the problem type. When omitted, "about:blank" is assumed.
-          default: about:blank
-          example: /problems/invalid-request
-        status:
-          type: integer
-          format: int32
-          minimum: 100
-          maximum: 599
-          description: |
-            HTTP status code generated by the server for this occurrence of the problem.
-          example: 400
-        title:
-          type: string
-          maxLength: 1000
-          description: |
-            Short, human-readable summary of the problem type. It should remain stable across occurrences of the same problem.
-          example: Bad Request
-        detail:
-          type: string
-          maxLength: 5000
-          description: |
-            Human-readable explanation specific to this occurrence of the problem.
-          example: The request is invalid.
-        instance:
-          type: string
-          format: uri-reference
-          description: |
-            URI reference identifying this specific occurrence of the problem. It may be used to correlate the response with logs or traces.
-          example: /errors/01K5A8F7Q
     CreateEvaluationRequest:
       type: object
       additionalProperties: false
@@ -4754,18 +4992,225 @@ components:
           maxItems: 20
           items:
             $ref: '#/components/schemas/HealthCheck'
+  parameters:
+    EvaluationId:
+      name: evaluationId
+      in: path
+      required: true
+      description: UUID of the evaluation.
+      schema:
+        $ref: '#/components/schemas/UUID'
+    RunId:
+      name: runId
+      in: path
+      required: true
+      description: UUID of the evaluation run.
+      schema:
+        $ref: '#/components/schemas/UUID'
+    ResultId:
+      name: resultId
+      in: path
+      required: true
+      description: UUID of the evaluation result attempt.
+      schema:
+        $ref: '#/components/schemas/UUID'
+    Offset:
+      name: offset
+      in: query
+      description: Number of records to skip.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Limit:
+      name: limit
+      in: query
+      description: Maximum records to return.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Order:
+      name: order
+      in: query
+      description: Direction applied to the selected sort field.
+      schema:
+        $ref: '#/components/schemas/SortOrder'
+    EvaluationSortBy:
+      name: sortBy
+      in: query
+      description: Field used to order evaluation suites.
+      schema:
+        $ref: '#/components/schemas/EvaluationSortBy'
+    EvaluationName:
+      name: name
+      in: query
+      description: Case-insensitive partial match on the evaluation name.
+      schema:
+        $ref: '#/components/schemas/EvaluationNameFilter'
+    TargetKindFilter:
+      name: targetKind
+      in: query
+      description: Return only evaluations with this target kind.
+      schema:
+        $ref: '#/components/schemas/TargetKind'
+    EvaluationCaseSortBy:
+      name: sortBy
+      in: query
+      description: Field used to order evaluation cases.
+      schema:
+        $ref: '#/components/schemas/EvaluationCaseSortBy'
+    EvaluationCaseKindFilter:
+      name: kind
+      in: query
+      description: Return only cases of this kind.
+      schema:
+        $ref: '#/components/schemas/EvaluationCaseKind'
+    CaseId:
+      name: caseId
+      in: path
+      required: true
+      description: UUID of the evaluation case.
+      schema:
+        $ref: '#/components/schemas/UUID'
+    EvaluationRunSortBy:
+      name: sortBy
+      in: query
+      description: Field used to order evaluation runs.
+      schema:
+        $ref: '#/components/schemas/EvaluationRunSortBy'
+    EvaluationRunStatusFilter:
+      name: status
+      in: query
+      description: Return only runs in this lifecycle state.
+      schema:
+        $ref: '#/components/schemas/EvaluationRunStatus'
+    EvaluationResultSortBy:
+      name: sortBy
+      in: query
+      description: Field used to order evaluation results.
+      schema:
+        $ref: '#/components/schemas/EvaluationResultSortBy'
+    EvaluationResultPassedFilter:
+      name: passed
+      in: query
+      description: Return attempts where all metrics and trajectory constraints passed or failed.
+      schema:
+        $ref: '#/components/schemas/EvaluationResultPassedFilter'
+    EvaluationResultStatusFilter:
+      name: status
+      in: query
+      description: Return only result attempts with this outcome.
+      schema:
+        $ref: '#/components/schemas/EvaluationResultStatus'
+    EvaluationResultCaseIdFilter:
+      name: caseId
+      in: query
+      description: Return only result attempts for this evaluation case.
+      schema:
+        $ref: '#/components/schemas/UUID'
+    EvaluationResultMinScoreFilter:
+      name: minScore
+      in: query
+      description: Inclusive lower bound for the informational weighted aggregate score.
+      schema:
+        $ref: '#/components/schemas/EvaluationResultScore'
+    EvaluationResultMaxScoreFilter:
+      name: maxScore
+      in: query
+      description: Inclusive upper bound for the informational weighted aggregate score.
+      schema:
+        $ref: '#/components/schemas/EvaluationResultScore'
+    BaselineRunId:
+      name: baselineRunId
+      in: query
+      description: Run used as the reference. When omitted, the baseline run of the evaluation is used; 422 is returned if the evaluation has no baseline.
+      schema:
+        $ref: '#/components/schemas/UUID'
+    ExperimentSortBy:
+      name: sortBy
+      in: query
+      description: Field used to sort experiments.
+      schema:
+        $ref: '#/components/schemas/ExperimentSortBy'
+    ExperimentEvaluationId:
+      name: evaluationId
+      in: query
+      description: Return only experiments of this evaluation.
+      schema:
+        $ref: '#/components/schemas/UUID'
+    ExperimentId:
+      name: experimentId
+      in: path
+      required: true
+      description: UUID of the experiment.
+      schema:
+        $ref: '#/components/schemas/UUID'
+    PromptSortBy:
+      name: sortBy
+      in: query
+      description: Field used to sort prompts.
+      schema:
+        $ref: '#/components/schemas/PromptSortBy'
+    PromptName:
+      name: name
+      in: query
+      description: Case-insensitive substring filter applied to prompt names.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        example: support
+    PromptId:
+      name: promptId
+      in: path
+      required: true
+      description: UUID of the prompt.
+      schema:
+        $ref: '#/components/schemas/UUID'
+    PromptVersionNumber:
+      name: version
+      in: path
+      required: true
+      description: Version number of the prompt.
+      schema:
+        type: integer
+        minimum: 1
+        example: 2
+    ProfileName:
+      name: profileName
+      in: path
+      required: true
+      description: Name of a provider profile configured in the service environment.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+    TargetProfileKindFilter:
+      name: kind
+      in: query
+      description: Return only target profiles of this kind.
+      schema:
+        $ref: '#/components/schemas/TargetKind'
+    TargetKindPath:
+      name: targetKind
+      in: path
+      required: true
+      description: Kind of target profile.
+      schema:
+        $ref: '#/components/schemas/TargetKind'
+    RemotePromptId:
+      name: promptId
+      in: path
+      required: true
+      description: Identifier of a prompt in the provider of the target profile. A version suffix such as `.v2` selects that version. It must start with a letter or digit followed by letters, digits, `_`, `.`, `:` or `-`; other values are rejected with 422.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        example: support-agent
   responses:
-    BadRequest400:
-      description: The request is invalid.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/ErrorDetails'
-          example:
-            type: /problems/bad-request
-            status: 400
-            title: Bad Request
-            detail: The request is invalid.
     Unauthorized401:
       description: Authentication is required or failed.
       content:
@@ -4777,6 +5222,17 @@ components:
             status: 401
             title: Unauthorized
             detail: Authentication is required or the credentials are invalid.
+    NotFound404:
+      description: The requested resource was not found.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorDetails'
+          example:
+            type: /problems/not-found
+            status: 404
+            title: Not Found
+            detail: The requested resource was not found.
     UnprocessableEntity422:
       description: The request is syntactically valid but violates a domain rule.
       content:
@@ -4799,28 +5255,6 @@ components:
             status: 500
             title: Internal Server Error
             detail: An unexpected server error occurred.
-    NotFound404:
-      description: The requested resource was not found.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/ErrorDetails'
-          example:
-            type: /problems/not-found
-            status: 404
-            title: Not Found
-            detail: The requested resource was not found.
-    BadGateway502:
-      description: An upstream dependency returned an invalid response.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/ErrorDetails'
-          example:
-            type: /problems/upstream-error
-            status: 502
-            title: Bad Gateway
-            detail: An upstream dependency returned an invalid response.
     Conflict409:
       description: The operation conflicts with the current state of the resource.
       content:
@@ -4832,3 +5266,25 @@ components:
             status: 409
             title: Conflict
             detail: The resource state conflicts with this operation.
+    BadRequest400:
+      description: The request is invalid.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorDetails'
+          example:
+            type: /problems/bad-request
+            status: 400
+            title: Bad Request
+            detail: The request is invalid.
+    BadGateway502:
+      description: An upstream dependency returned an invalid response.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorDetails'
+          example:
+            type: /problems/upstream-error
+            status: 502
+            title: Bad Gateway
+            detail: An upstream dependency returned an invalid response.

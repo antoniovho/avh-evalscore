@@ -392,7 +392,7 @@ Verify the generated package's source distribution and wheel with:
 uv build generated/avh_evalscore_server
 ```
 
-The pinned contract and generated server are `0.6.0`. Evaluations carry a
+The checked-in contract and generated server are `0.7.0` (local phase 6 bundle). Evaluations carry a
 `scorecard` instead of the former single `evaluator`; migration `0002` turns
 existing evaluations, run snapshots and results into single-metric scorecards
 (downgrade is refused once a scorecard has no judge or other than one Phase 1
@@ -473,3 +473,36 @@ the case detail columns. Invalid configurations are rejected without creating an
 evaluation. JWT validation and
 external availability/target/judge adapters are replaced only in the tests;
 no LiteLLM, DeepEval, AILLM Runtime, or JWKS service is contacted.
+
+
+### Phase 6: reliability and human calibration
+
+- `GET /v1/evaluation-runs/{runId}/reliability?k=2` returns case-level and equally
+  case-weighted pass@k / pass^k estimates, sampling without replacement. ERROR attempts
+  count as failures; `k` exceeding any case's persisted attempts returns 422.
+- `PUT`, `GET`, `DELETE /v1/evaluation-runs/{runId}/results/{resultId}/annotations/{metricId}`
+  manage one current annotation per metric. PUT replaces it atomically, including clearing
+  omitted fields. Supply `passed`, `score` (0–1), or both, and an optional comment.
+  Annotations do not change immutable results. All operations require a COMPLETED run.
+- `GET /v1/evaluation-runs/{runId}/calibration` reports confusion counts, observed
+  agreement, Cohen kappa, Spearman correlation with average tied ranks and a suggested
+  threshold per snapshotted metric. Explicit labels drive agreement; human scores drive
+  correlation. Errored judge metrics are counted as excluded. Undefined statistics are null.
+- `GET /v1/evaluations/{evaluationId}/calibration` aggregates annotated COMPLETED runs
+  with the same scorecard as the current evaluation. `excludedRunIds` makes incompatible
+  historical evidence visible. Change the evaluation scorecard and old evidence remains
+  accessible through run-level calibration.
+
+Threshold suggestions maximize agreement **on the annotated sample**, not on held-out data.
+They are advisory and never update the scorecard or gate policy. Ties prefer the candidate
+closest to the configured threshold, then the lower candidate. Candidates include 0, 1,
+the configured threshold and both representable sides of each observed score boundary.
+
+Apply migration `0007` before starting the new backend. `make demo && make seed` checks
+phase 6 using explicitly synthetic annotations copied from the judge, including replacement
+and deletion. Those demo labels demonstrate the workflow; they are not human validation.
+
+The checked-in 0.7.0 contract is bundled from app-devtools issue #95, with its local SHA-256
+pinned for generation. The release selector remains 0.6.0 until the owner publishes 0.7.0;
+do not run `contract-sync` during this transition (it would restore the released contract).
+Use `uv run generate-source --rest-server --api avh-evalscore-server` to regenerate locally.

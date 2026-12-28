@@ -5,7 +5,7 @@ info:
     name: Antonio Velasco Horcajada
   description: API for authoring and executing reproducible LLM evaluations.
   title: AVH Evalscore
-  version: 0.6.0
+  version: 0.7.0
 servers:
 - description: Local development server
   url: http://localhost:8080
@@ -20,6 +20,8 @@ tags:
   name: Experiments
 - description: "Run baselines, run-to-run comparisons and quality gates."
   name: Comparisons
+- description: "Run reliability, human annotations and judge calibration."
+  name: Reliability
 - description: Local registry of versioned prompt templates.
   name: Prompts
 - description: "Supported metrics, configured judge and target profiles, and remote\
@@ -28,6 +30,545 @@ tags:
 - description: Unauthenticated liveness and readiness probes.
   name: Health
 paths:
+  /v1/evaluations/{evaluationId}/calibration:
+    get:
+      description: Aggregate current human annotations from COMPLETED runs whose immutable
+        scorecard equals the current evaluation scorecard. Excluded historical run
+        IDs are returned explicitly. Unknown evaluation returns 404. No annotations
+        produces empty statistics for every configured metric. Suggestions never change
+        the scorecard.
+      operationId: getEvaluationCalibration
+      parameters:
+      - description: UUID of the evaluation.
+        explode: false
+        in: path
+        name: evaluationId
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluationCalibration"
+          description: Evaluation calibration
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: Get evaluation judge calibration
+      tags:
+      - Reliability
+  /v1/evaluation-runs/{runId}/reliability:
+    get:
+      description: Requires COMPLETED (otherwise 409). Unknown run returns 404. Errors
+        count as failures. No clamping of k; insufficient attempts return 422.
+      operationId: getEvaluationRunReliability
+      parameters:
+      - description: UUID of the evaluation run.
+        explode: false
+        in: path
+        name: runId
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+        style: simple
+      - description: Number of attempts sampled without replacement per case.
+        explode: true
+        in: query
+        name: k
+        required: false
+        schema:
+          default: 1
+          maximum: 100
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunReliability"
+          description: Get run reliability
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "409":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/conflict
+                status: 409
+                title: Conflict
+                detail: The resource state conflicts with this operation.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The operation conflicts with the current state of the resource.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: Get run reliability
+      tags:
+      - Reliability
+  /v1/evaluation-runs/{runId}/calibration:
+    get:
+      description: Requires COMPLETED (otherwise 409). Unknown run returns 404. Uses
+        the immutable scorecard and judge verdicts. Threshold suggestions do not modify
+        the evaluation.
+      operationId: getEvaluationRunCalibration
+      parameters:
+      - description: UUID of the evaluation run.
+        explode: false
+        in: path
+        name: runId
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunCalibration"
+          description: Get judge calibration
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "409":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/conflict
+                status: 409
+                title: Conflict
+                detail: The resource state conflicts with this operation.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The operation conflicts with the current state of the resource.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: Get judge calibration
+      tags:
+      - Reliability
+  /v1/evaluation-runs/{runId}/results/{resultId}/annotations/{metricId}:
+    delete:
+      description: "Requires a COMPLETED run (otherwise 409). Unknown run, result\
+        \ or metric returns 404. Result must belong to run. Errored metrics may be\
+        \ annotated but are excluded from calibration. Missing annotation returns\
+        \ 404."
+      operationId: deleteResultAnnotation
+      parameters:
+      - description: UUID of the evaluation run.
+        explode: false
+        in: path
+        name: runId
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+        style: simple
+      - description: UUID of the evaluation result attempt.
+        explode: false
+        in: path
+        name: resultId
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+        style: simple
+      - description: Metric identifier in the result.
+        explode: false
+        in: path
+        name: metricId
+        required: true
+        schema:
+          maxLength: 100
+          minLength: 1
+          type: string
+        style: simple
+      responses:
+        "204":
+          description: Delete a human annotation
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "409":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/conflict
+                status: 409
+                title: Conflict
+                detail: The resource state conflicts with this operation.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The operation conflicts with the current state of the resource.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: Delete a human annotation
+      tags:
+      - Reliability
+    get:
+      description: "Requires a COMPLETED run (otherwise 409). Unknown run, result\
+        \ or metric returns 404. Result must belong to run. Errored metrics may be\
+        \ annotated but are excluded from calibration. Missing annotation returns\
+        \ 404."
+      operationId: getResultAnnotation
+      parameters:
+      - description: UUID of the evaluation run.
+        explode: false
+        in: path
+        name: runId
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+        style: simple
+      - description: UUID of the evaluation result attempt.
+        explode: false
+        in: path
+        name: resultId
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+        style: simple
+      - description: Metric identifier in the result.
+        explode: false
+        in: path
+        name: metricId
+        required: true
+        schema:
+          maxLength: 100
+          minLength: 1
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Annotation"
+          description: Get a human annotation
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "409":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/conflict
+                status: 409
+                title: Conflict
+                detail: The resource state conflicts with this operation.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The operation conflicts with the current state of the resource.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: Get a human annotation
+      tags:
+      - Reliability
+    put:
+      description: "Requires a COMPLETED run (otherwise 409). Unknown run, result\
+        \ or metric returns 404. Result must belong to run. Errored metrics may be\
+        \ annotated but are excluded from calibration. At least one non-null passed\
+        \ or score is required (422). One current annotation per result and metric;\
+        \ last write wins."
+      operationId: setResultAnnotation
+      parameters:
+      - description: UUID of the evaluation run.
+        explode: false
+        in: path
+        name: runId
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+        style: simple
+      - description: UUID of the evaluation result attempt.
+        explode: false
+        in: path
+        name: resultId
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+        style: simple
+      - description: Metric identifier in the result.
+        explode: false
+        in: path
+        name: metricId
+        required: true
+        schema:
+          maxLength: 100
+          minLength: 1
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnotationRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Annotation"
+          description: Replace a human annotation
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/unauthorized
+                status: 401
+                title: Unauthorized
+                detail: Authentication is required or the credentials are invalid.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: Authentication is required or failed.
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/not-found
+                status: 404
+                title: Not Found
+                detail: The requested resource was not found.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The requested resource was not found.
+        "409":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/conflict
+                status: 409
+                title: Conflict
+                detail: The resource state conflicts with this operation.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The operation conflicts with the current state of the resource.
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/domain-validation
+                status: 422
+                title: Unprocessable Entity
+                detail: The request violates a domain rule.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: The request is syntactically valid but violates a domain rule.
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: /problems/internal-server-error
+                status: 500
+                title: Internal Server Error
+                detail: An unexpected server error occurred.
+              schema:
+                $ref: "#/components/schemas/ErrorDetails"
+          description: An unexpected server error occurred.
+      summary: Replace a human annotation
+      tags:
+      - Reliability
   /v1/evaluations:
     get:
       description: Returns a paginated list of evaluation definitions available for
@@ -3799,6 +4340,33 @@ paths:
       - Health
 components:
   parameters:
+    EvaluationId:
+      description: UUID of the evaluation.
+      explode: false
+      in: path
+      name: evaluationId
+      required: true
+      schema:
+        $ref: "#/components/schemas/UUID"
+      style: simple
+    RunId:
+      description: UUID of the evaluation run.
+      explode: false
+      in: path
+      name: runId
+      required: true
+      schema:
+        $ref: "#/components/schemas/UUID"
+      style: simple
+    ResultId:
+      description: UUID of the evaluation result attempt.
+      explode: false
+      in: path
+      name: resultId
+      required: true
+      schema:
+        $ref: "#/components/schemas/UUID"
+      style: simple
     Offset:
       description: Number of records to skip.
       explode: true
@@ -3858,15 +4426,6 @@ components:
       schema:
         $ref: "#/components/schemas/TargetKind"
       style: form
-    EvaluationId:
-      description: UUID of the evaluation.
-      explode: false
-      in: path
-      name: evaluationId
-      required: true
-      schema:
-        $ref: "#/components/schemas/UUID"
-      style: simple
     EvaluationCaseSortBy:
       description: Field used to order evaluation cases.
       explode: true
@@ -3912,15 +4471,6 @@ components:
       schema:
         $ref: "#/components/schemas/EvaluationRunStatus"
       style: form
-    RunId:
-      description: UUID of the evaluation run.
-      explode: false
-      in: path
-      name: runId
-      required: true
-      schema:
-        $ref: "#/components/schemas/UUID"
-      style: simple
     EvaluationResultSortBy:
       description: Field used to order evaluation results.
       explode: true
@@ -3978,15 +4528,6 @@ components:
       schema:
         $ref: "#/components/schemas/EvaluationResultScore"
       style: form
-    ResultId:
-      description: UUID of the evaluation result attempt.
-      explode: false
-      in: path
-      name: resultId
-      required: true
-      schema:
-        $ref: "#/components/schemas/UUID"
-      style: simple
     BaselineRunId:
       description: "Run used as the reference. When omitted, the baseline run of the\
         \ evaluation is used; 422 is returned if the evaluation has no baseline."
@@ -4110,17 +4651,6 @@ components:
         type: string
       style: simple
   responses:
-    BadRequest400:
-      content:
-        application/problem+json:
-          example:
-            type: /problems/bad-request
-            status: 400
-            title: Bad Request
-            detail: The request is invalid.
-          schema:
-            $ref: "#/components/schemas/ErrorDetails"
-      description: The request is invalid.
     Unauthorized401:
       content:
         application/problem+json:
@@ -4132,6 +4662,17 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorDetails"
       description: Authentication is required or failed.
+    NotFound404:
+      content:
+        application/problem+json:
+          example:
+            type: /problems/not-found
+            status: 404
+            title: Not Found
+            detail: The requested resource was not found.
+          schema:
+            $ref: "#/components/schemas/ErrorDetails"
+      description: The requested resource was not found.
     UnprocessableEntity422:
       content:
         application/problem+json:
@@ -4154,28 +4695,6 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorDetails"
       description: An unexpected server error occurred.
-    NotFound404:
-      content:
-        application/problem+json:
-          example:
-            type: /problems/not-found
-            status: 404
-            title: Not Found
-            detail: The requested resource was not found.
-          schema:
-            $ref: "#/components/schemas/ErrorDetails"
-      description: The requested resource was not found.
-    BadGateway502:
-      content:
-        application/problem+json:
-          example:
-            type: /problems/upstream-error
-            status: 502
-            title: Bad Gateway
-            detail: An upstream dependency returned an invalid response.
-          schema:
-            $ref: "#/components/schemas/ErrorDetails"
-      description: An upstream dependency returned an invalid response.
     Conflict409:
       content:
         application/problem+json:
@@ -4187,7 +4706,531 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorDetails"
       description: The operation conflicts with the current state of the resource.
+    BadRequest400:
+      content:
+        application/problem+json:
+          example:
+            type: /problems/bad-request
+            status: 400
+            title: Bad Request
+            detail: The request is invalid.
+          schema:
+            $ref: "#/components/schemas/ErrorDetails"
+      description: The request is invalid.
+    BadGateway502:
+      content:
+        application/problem+json:
+          example:
+            type: /problems/upstream-error
+            status: 502
+            title: Bad Gateway
+            detail: An upstream dependency returned an invalid response.
+          schema:
+            $ref: "#/components/schemas/ErrorDetails"
+      description: An upstream dependency returned an invalid response.
   schemas:
+    UUID:
+      format: uuid
+      title: id
+      type: string
+    ConfusionMatrix:
+      description: Human labels are ground truth; judge verdicts are predictions.
+      example:
+        truePositive: 0
+        falsePositive: 0
+        trueNegative: 0
+        falseNegative: 0
+      properties:
+        truePositive:
+          description: "Human pass, judge pass."
+          minimum: 0
+          title: truePositive
+          type: integer
+        falsePositive:
+          description: "Human fail, judge pass."
+          minimum: 0
+          title: falsePositive
+          type: integer
+        trueNegative:
+          description: "Human fail, judge fail."
+          minimum: 0
+          title: trueNegative
+          type: integer
+        falseNegative:
+          description: "Human pass, judge fail."
+          minimum: 0
+          title: falseNegative
+          type: integer
+      required:
+      - falseNegative
+      - falsePositive
+      - trueNegative
+      - truePositive
+      title: ConfusionMatrix
+      type: object
+    MetricCalibration:
+      description: "Calibration for one snapshotted metric. Score-only annotations\
+        \ contribute only to Spearman. Errored judge metrics are excluded, never labeled\
+        \ as failures."
+      example:
+        metricId: metricId
+        annotations: 0
+        labeledPairs: 0
+        scoredPairs: 0
+        excluded: 0
+        confusion:
+          truePositive: 0
+          falsePositive: 0
+          trueNegative: 0
+          falseNegative: 0
+        agreement: 0.3616076749251911
+        cohenKappa: -0.5945753953995356
+        spearman: -0.1708783940232128
+        suggestedThreshold: 0.7386281948385884
+        suggestedAgreement: 0.12315135367772556
+      properties:
+        metricId:
+          maxLength: 100
+          minLength: 1
+          title: metricId
+          type: string
+        annotations:
+          description: Current annotations.
+          minimum: 0
+          title: annotations
+          type: integer
+        labeledPairs:
+          description: Pairs with explicit human label and scored judge verdict.
+          minimum: 0
+          title: labeledPairs
+          type: integer
+        scoredPairs:
+          description: Pairs with human and judge scores.
+          minimum: 0
+          title: scoredPairs
+          type: integer
+        excluded:
+          description: Annotations excluded because the judge metric has no score.
+          minimum: 0
+          title: excluded
+          type: integer
+        confusion:
+          $ref: "#/components/schemas/ConfusionMatrix"
+        agreement:
+          description: Observed agreement; null without labeled pairs.
+          format: double
+          maximum: 1
+          minimum: 0
+          nullable: true
+          title: agreement
+          type: number
+        cohenKappa:
+          description: Cohen kappa; null without labels or when expected agreement
+            is one.
+          format: double
+          maximum: 1
+          minimum: -1
+          nullable: true
+          title: cohenKappa
+          type: number
+        spearman:
+          description: Spearman rank correlation with average ties; null with fewer
+            than two scores or zero rank variance.
+          format: double
+          maximum: 1
+          minimum: -1
+          nullable: true
+          title: spearman
+          type: number
+        suggestedThreshold:
+          description: "Threshold maximizing agreement with explicit human labels\
+            \ using score >= threshold. Candidates are 0, 1, configured threshold,\
+            \ observed scores and their next representable float toward 1. Ties prefer\
+            \ nearest configured threshold then lowest. Null without labeled pairs.\
+            \ Advisory only; does not mutate the scorecard."
+          format: double
+          maximum: 1
+          minimum: 0
+          nullable: true
+          title: suggestedThreshold
+          type: number
+        suggestedAgreement:
+          description: Agreement at suggested threshold; null without labeled pairs.
+          format: double
+          maximum: 1
+          minimum: 0
+          nullable: true
+          title: suggestedAgreement
+          type: number
+      required:
+      - agreement
+      - annotations
+      - cohenKappa
+      - confusion
+      - excluded
+      - labeledPairs
+      - metricId
+      - scoredPairs
+      - spearman
+      - suggestedAgreement
+      - suggestedThreshold
+      title: MetricCalibration
+      type: object
+    EvaluationCalibration:
+      description: Calibration of the current evaluation scorecard using annotated
+        COMPLETED runs with exactly the same snapshotted scorecard. Incompatible historical
+        scorecards are excluded explicitly; runs without annotations are not included.
+      example:
+        evaluationId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        runIds:
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        excludedRunIds:
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        - 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        metrics:
+        - metricId: metricId
+          annotations: 0
+          labeledPairs: 0
+          scoredPairs: 0
+          excluded: 0
+          confusion:
+            truePositive: 0
+            falsePositive: 0
+            trueNegative: 0
+            falseNegative: 0
+          agreement: 0.3616076749251911
+          cohenKappa: -0.5945753953995356
+          spearman: -0.1708783940232128
+          suggestedThreshold: 0.7386281948385884
+          suggestedAgreement: 0.12315135367772556
+        - metricId: metricId
+          annotations: 0
+          labeledPairs: 0
+          scoredPairs: 0
+          excluded: 0
+          confusion:
+            truePositive: 0
+            falsePositive: 0
+            trueNegative: 0
+            falseNegative: 0
+          agreement: 0.3616076749251911
+          cohenKappa: -0.5945753953995356
+          spearman: -0.1708783940232128
+          suggestedThreshold: 0.7386281948385884
+          suggestedAgreement: 0.12315135367772556
+      properties:
+        evaluationId:
+          format: uuid
+          title: evaluationId
+          type: string
+        runIds:
+          description: "Compatible annotated runs contributing evidence, ordered by\
+            \ UUID."
+          items:
+            format: uuid
+            type: string
+          title: runIds
+          type: array
+        excludedRunIds:
+          description: Annotated runs excluded because their status or snapshotted
+            scorecard is incompatible.
+          items:
+            format: uuid
+            type: string
+          title: excludedRunIds
+          type: array
+        metrics:
+          items:
+            $ref: "#/components/schemas/MetricCalibration"
+          title: metrics
+          type: array
+      required:
+      - evaluationId
+      - excludedRunIds
+      - metrics
+      - runIds
+      title: EvaluationCalibration
+      type: object
+    ErrorDetails:
+      properties:
+        type:
+          default: about:blank
+          description: |
+            URI reference identifying the problem type. When omitted, "about:blank" is assumed.
+          example: /problems/invalid-request
+          format: uri-reference
+          title: type
+          type: string
+        status:
+          description: |
+            HTTP status code generated by the server for this occurrence of the problem.
+          example: 400
+          format: int32
+          maximum: 599
+          minimum: 100
+          title: status
+          type: integer
+        title:
+          description: |
+            Short, human-readable summary of the problem type. It should remain stable across occurrences of the same problem.
+          example: Bad Request
+          maxLength: 1000
+          title: title
+          type: string
+        detail:
+          description: |
+            Human-readable explanation specific to this occurrence of the problem.
+          example: The request is invalid.
+          maxLength: 5000
+          title: detail
+          type: string
+        instance:
+          description: |
+            URI reference identifying this specific occurrence of the problem. It may be used to correlate the response with logs or traces.
+          example: /errors/01K5A8F7Q
+          format: uri-reference
+          title: instance
+          type: string
+      required:
+      - detail
+      - status
+      - title
+      title: ErrorDetails
+      type: object
+    CaseReliability:
+      description: Reliability of one case.
+      example:
+        caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        attempts: 0
+        passed: 0
+        passAtK: 0.23021358869347652
+        passHatK: 0.7061401241503109
+      properties:
+        caseId:
+          format: uuid
+          title: caseId
+          type: string
+        attempts:
+          description: Persisted attempts including ERROR.
+          minimum: 0
+          title: attempts
+          type: integer
+        passed:
+          description: PASSED attempts.
+          minimum: 0
+          title: passed
+          type: integer
+        passAtK:
+          description: Probability of at least one success in k draws without replacement.
+          format: double
+          maximum: 1
+          minimum: 0
+          nullable: false
+          title: passAtK
+          type: number
+        passHatK:
+          description: Probability of all successes in k draws without replacement.
+          format: double
+          maximum: 1
+          minimum: 0
+          nullable: false
+          title: passHatK
+          type: number
+      required:
+      - attempts
+      - caseId
+      - passAtK
+      - passHatK
+      - passed
+      title: CaseReliability
+      type: object
+    RunReliability:
+      description: Reliability for a COMPLETED run. ERROR attempts count as failures;
+        k greater than any case sample size is rejected (422). Cases ordered by UUID.
+      example:
+        runId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        k: 1
+        passAtK: 0.6027456183070403
+        passHatK: 0.14658129805029452
+        cases:
+        - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          attempts: 0
+          passed: 0
+          passAtK: 0.23021358869347652
+          passHatK: 0.7061401241503109
+        - caseId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          attempts: 0
+          passed: 0
+          passAtK: 0.23021358869347652
+          passHatK: 0.7061401241503109
+      properties:
+        runId:
+          format: uuid
+          title: runId
+          type: string
+        k:
+          minimum: 1
+          title: k
+          type: integer
+        passAtK:
+          description: Equal-weight mean across cases; null for an empty run.
+          format: double
+          maximum: 1
+          minimum: 0
+          nullable: true
+          title: passAtK
+          type: number
+        passHatK:
+          description: Equal-weight mean across cases; null for an empty run.
+          format: double
+          maximum: 1
+          minimum: 0
+          nullable: true
+          title: passHatK
+          type: number
+        cases:
+          items:
+            $ref: "#/components/schemas/CaseReliability"
+          title: cases
+          type: array
+      required:
+      - cases
+      - k
+      - passAtK
+      - passHatK
+      - runId
+      title: RunReliability
+      type: object
+    RunCalibration:
+      description: "Calibration for all metrics in snapshot order, including metrics\
+        \ without annotations. Uses only current annotations belonging to this run."
+      example:
+        runId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        metrics:
+        - metricId: metricId
+          annotations: 0
+          labeledPairs: 0
+          scoredPairs: 0
+          excluded: 0
+          confusion:
+            truePositive: 0
+            falsePositive: 0
+            trueNegative: 0
+            falseNegative: 0
+          agreement: 0.3616076749251911
+          cohenKappa: -0.5945753953995356
+          spearman: -0.1708783940232128
+          suggestedThreshold: 0.7386281948385884
+          suggestedAgreement: 0.12315135367772556
+        - metricId: metricId
+          annotations: 0
+          labeledPairs: 0
+          scoredPairs: 0
+          excluded: 0
+          confusion:
+            truePositive: 0
+            falsePositive: 0
+            trueNegative: 0
+            falseNegative: 0
+          agreement: 0.3616076749251911
+          cohenKappa: -0.5945753953995356
+          spearman: -0.1708783940232128
+          suggestedThreshold: 0.7386281948385884
+          suggestedAgreement: 0.12315135367772556
+      properties:
+        runId:
+          format: uuid
+          title: runId
+          type: string
+        metrics:
+          items:
+            $ref: "#/components/schemas/MetricCalibration"
+          title: metrics
+          type: array
+      required:
+      - metrics
+      - runId
+      title: RunCalibration
+      type: object
+    Annotation:
+      description: Current human annotation for one result metric.
+      example:
+        resultId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        metricId: metricId
+        updatedAt: 2000-01-23T04:56:07.000+00:00
+        passed: true
+        score: 0.08008281904610115
+        comment: comment
+      properties:
+        resultId:
+          format: uuid
+          title: resultId
+          type: string
+        metricId:
+          maxLength: 100
+          minLength: 1
+          title: metricId
+          type: string
+        updatedAt:
+          format: date-time
+          title: updatedAt
+          type: string
+        passed:
+          description: Explicit human pass/fail label. Not inferred from score.
+          nullable: true
+          title: passed
+          type: boolean
+        score:
+          description: "Human score, independently optional."
+          format: double
+          maximum: 1
+          minimum: 0
+          nullable: true
+          title: score
+          type: number
+        comment:
+          maxLength: 4000
+          nullable: true
+          title: comment
+          type: string
+      required:
+      - comment
+      - metricId
+      - passed
+      - resultId
+      - score
+      - updatedAt
+      title: Annotation
+      type: object
+    AnnotationRequest:
+      description: At least one non-null passed or score is required. PUT replaces
+        the previous annotation including omitted fields.
+      example:
+        passed: true
+        score: 0.08008281904610115
+        comment: comment
+      properties:
+        passed:
+          description: Explicit human pass/fail label. Not inferred from score.
+          nullable: true
+          title: passed
+          type: boolean
+        score:
+          description: "Human score, independently optional."
+          format: double
+          maximum: 1
+          minimum: 0
+          nullable: true
+          title: score
+          type: number
+        comment:
+          maxLength: 4000
+          nullable: true
+          title: comment
+          type: string
+      title: AnnotationRequest
+      type: object
     SortOrder:
       default: DESC
       description: Direction applied to a collection's selected sort field.
@@ -4219,10 +5262,6 @@ components:
       - HTTP
       - AILLM_RUNTIME
       title: TargetKind
-      type: string
-    UUID:
-      format: uuid
-      title: id
       type: string
     ModelParameters:
       additionalProperties: false
@@ -5876,52 +6915,6 @@ components:
       - data
       - pagination
       title: EvaluationListResponse
-      type: object
-    ErrorDetails:
-      properties:
-        type:
-          default: about:blank
-          description: |
-            URI reference identifying the problem type. When omitted, "about:blank" is assumed.
-          example: /problems/invalid-request
-          format: uri-reference
-          title: type
-          type: string
-        status:
-          description: |
-            HTTP status code generated by the server for this occurrence of the problem.
-          example: 400
-          format: int32
-          maximum: 599
-          minimum: 100
-          title: status
-          type: integer
-        title:
-          description: |
-            Short, human-readable summary of the problem type. It should remain stable across occurrences of the same problem.
-          example: Bad Request
-          maxLength: 1000
-          title: title
-          type: string
-        detail:
-          description: |
-            Human-readable explanation specific to this occurrence of the problem.
-          example: The request is invalid.
-          maxLength: 5000
-          title: detail
-          type: string
-        instance:
-          description: |
-            URI reference identifying this specific occurrence of the problem. It may be used to correlate the response with logs or traces.
-          example: /errors/01K5A8F7Q
-          format: uri-reference
-          title: instance
-          type: string
-      required:
-      - detail
-      - status
-      - title
-      title: ErrorDetails
       type: object
     CreateEvaluationRequest:
       additionalProperties: false

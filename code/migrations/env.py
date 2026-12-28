@@ -32,6 +32,7 @@ from evalscore.infrastructure.adapters.output.experiments.persistence.dtos impor
 from evalscore.infrastructure.adapters.output.prompts.persistence.dtos import (  # noqa: F401
     prompt_dto,
 )
+from evalscore.infrastructure.adapters.output.reliability.persistence.dtos import annotation_dto  # noqa: F401
 
 
 def _run_migrations(connection: Connection) -> None:

@@ -15,6 +15,18 @@ jobs:
   build:
     name: Build and analyze
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: evalscore
+          POSTGRES_PASSWORD: integration
+          POSTGRES_DB: evalscore_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U evalscore -d evalscore_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,6 +43,9 @@ jobs:
         working-directory: code
 
       - name: Run tests with coverage
+        env:
+          EVALSCORE_RUN_DB_INTEGRATION: "1"
+          EVALSCORE_INTEGRATION_DATABASE_URL: postgresql+asyncpg://evalscore:integration@127.0.0.1:5432/evalscore_test
         run: make coverage
         working-directory: code
 

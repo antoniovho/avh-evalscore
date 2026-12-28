@@ -24,6 +24,9 @@ from evalscore.application.ports.output.persistence.experiments.experiment_repos
 from evalscore.application.ports.output.persistence.prompts.prompt_repository_port import (
     PromptRepositoryPort,
 )
+from evalscore.application.ports.output.persistence.reliability.annotation_repository_port import (
+    AnnotationRepositoryPort,
+)
 from evalscore.application.ports.output.providers.arena_judge_port import ArenaJudgePort
 from evalscore.application.ports.output.providers.evaluation_availability_port import (
     EvaluationAvailabilityPort,
@@ -115,6 +118,12 @@ from evalscore.infrastructure.adapters.output.providers.litellm.target_invoker_a
 from evalscore.infrastructure.adapters.output.providers.target_invoker_resolver_adapter import (
     ProviderTargetInvokerResolverAdapter,
 )
+from evalscore.infrastructure.adapters.output.reliability.persistence.annotation_persistence_adapter import (  # noqa: E501
+    AnnotationPersistenceAdapter,
+)
+from evalscore.infrastructure.adapters.output.reliability.persistence.repositories.annotation_repository import (  # noqa: E501
+    AnnotationRepository,
+)
 from evalscore.infrastructure.adapters.output.system.system import (
     SystemClock,
     UUID4IdentifierGenerator,
@@ -132,6 +141,8 @@ class DatabaseModule(Module):
         self.bind(DatabaseHealthPort, to_class=PostgresHealthAdapter)
         self.bind(EvaluationRepository)
         self.bind(EvaluationRunRepository)
+        self.bind(AnnotationRepository)
+        self.bind(AnnotationRepositoryPort, to_class=AnnotationPersistenceAdapter)
         self.bind(PromptRepository)
         self.bind(PromptRepositoryPort, to_class=PromptPersistenceAdapter)
         self.bind(EvaluationBaselineRepository)
