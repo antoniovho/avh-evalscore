@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: AVH Evalscore
   description: API for authoring and executing reproducible LLM evaluations.
-  version: 0.7.0
+  version: 0.8.0
   contact:
     name: Antonio Velasco Horcajada
     email: avelasco.horcajada@knowmadmood.com
@@ -12,6 +12,8 @@ servers:
 security:
   - bearerAuth: []
 tags:
+  - name: Prompt Optimizations
+    description: Durable GEPA jobs and candidate experiments.
   - name: Evaluations
     description: Evaluation suite and case authoring.
   - name: Evaluation Runs
@@ -1528,6 +1530,151 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
+  /v1/prompt-optimizations:
+    get:
+      operationId: listPromptOptimizations
+      tags:
+        - Prompt Optimizations
+      summary: List prompt optimizations
+      description: Returns jobs ordered by creation time and UUID, with offset pagination.
+      responses:
+        '200':
+          description: List prompt optimizations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromptOptimizationListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+      parameters:
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Order'
+        - name: evaluationId
+          in: query
+          schema:
+            type: string
+            format: uuid
+          description: Filter by evaluation UUID.
+    post:
+      operationId: createPromptOptimization
+      tags:
+        - Prompt Optimizations
+      summary: Queue prompt optimization
+      description: Queues GEPA using immutable snapshots from a COMPLETED run with a LOCAL prompt and a scorecard judge. At least two distinct cases must have a failed selected metric without metric errors. ERROR-only cases are excluded. Selected metric IDs must exist in the source scorecard. No provider calls occur during the HTTP request. The job has a 30-minute deadline. Candidates preserve template variables and are atomically stored as versions of a new LOCAL prompt with OPTIMIZER origin; existing prompts and evaluations are unchanged. GEPA may retain the base prompt, reported by changedFromBase=false. A failed job publishes no candidates. Credentials and provider error bodies are never exposed. Returns 422 for incompatible source evidence.
+      responses:
+        '202':
+          description: Queue prompt optimization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromptOptimization'
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePromptOptimizationRequest'
+  /v1/prompt-optimizations/{optimizationId}:
+    get:
+      operationId: getPromptOptimization
+      tags:
+        - Prompt Optimizations
+      summary: Get prompt optimization
+      description: Get prompt optimization
+      responses:
+        '200':
+          description: Get prompt optimization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromptOptimization'
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+      parameters:
+        - name: optimizationId
+          in: path
+          required: true
+          description: UUID of the prompt optimization.
+          schema:
+            type: string
+            format: uuid
+  /v1/prompt-optimizations/{optimizationId}/experiments:
+    post:
+      operationId: createOptimizationExperiment
+      tags:
+        - Prompt Optimizations
+      summary: Compare base prompt and candidates
+      description: Schedules a new experiment from a COMPLETED optimization, using the original full case and evaluation snapshots. The baseline uses the original pinned prompt; each candidate uses an OPTIMIZER version. Current evaluation edits do not affect the experiment. Repeated requests create separate experiments. Returns 422 unless the job completed with candidates.
+      responses:
+        '202':
+          description: Compare base prompt and candidates
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Experiment'
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+        '400':
+          $ref: '#/components/responses/BadRequest400'
+        '401':
+          $ref: '#/components/responses/Unauthorized401'
+        '404':
+          $ref: '#/components/responses/NotFound404'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity422'
+        '500':
+          $ref: '#/components/responses/InternalServerError500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOptimizationExperimentRequest'
+      parameters:
+        - name: optimizationId
+          in: path
+          required: true
+          description: UUID of the prompt optimization.
+          schema:
+            type: string
+            format: uuid
 components:
   securitySchemes:
     bearerAuth:
@@ -5004,6 +5151,157 @@ components:
           maxItems: 20
           items:
             $ref: '#/components/schemas/HealthCheck'
+    PromptOptimizationCandidate:
+      type: object
+      additionalProperties: false
+      required:
+        - promptRef
+        - changedFromBase
+      properties:
+        promptRef:
+          $ref: '#/components/schemas/PromptRef'
+        changedFromBase:
+          type: boolean
+          description: False when GEPA retained the original prompt; improvement is not guaranteed.
+    PromptOptimization:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - evaluationId
+        - sourceRunId
+        - status
+        - algorithm
+        - metricIds
+        - trainingCaseIds
+        - basePromptRef
+        - iterations
+        - maxCandidates
+        - randomSeed
+        - candidates
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        evaluationId:
+          type: string
+          format: uuid
+        sourceRunId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - PENDING
+            - RUNNING
+            - COMPLETED
+            - FAILED
+        algorithm:
+          type: string
+          enum:
+            - GEPA
+        metricIds:
+          type: array
+          items:
+            type: string
+        trainingCaseIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        basePromptRef:
+          $ref: '#/components/schemas/PromptRef'
+        iterations:
+          type: integer
+          minimum: 1
+          maximum: 10
+          default: 3
+        maxCandidates:
+          type: integer
+          minimum: 1
+          maximum: 5
+          default: 3
+        randomSeed:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
+        candidates:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/PromptOptimizationCandidate'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        error:
+          type: string
+          nullable: true
+    PromptOptimizationListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - pagination
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PromptOptimization'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+    CreatePromptOptimizationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - sourceRunId
+      properties:
+        sourceRunId:
+          type: string
+          format: uuid
+        metricIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: string
+            maxLength: 100
+        iterations:
+          type: integer
+          minimum: 1
+          maximum: 10
+          default: 3
+        maxCandidates:
+          type: integer
+          minimum: 1
+          maximum: 5
+          default: 3
+        randomSeed:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
+    CreateOptimizationExperimentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        repetitions:
+          type: integer
+          minimum: 1
+          maximum: 10
+          default: 1
   parameters:
     EvaluationId:
       name: evaluationId
