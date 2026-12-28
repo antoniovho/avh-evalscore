@@ -49,8 +49,10 @@ class PromptOptimizationsController(BasePromptOptimizationsApi):
         return PromptOptimizationRestMapper.to_page(await self._list.execute(query))
 
     async def create_optimization_experiment(
-        self, optimizationId, create_optimization_experiment_request
-    ):  # NOSONAR
+        self,
+        optimizationId,  # NOSONAR
+        create_optimization_experiment_request,
+    ):
         command = PromptOptimizationRestMapper.to_experiment_command(
             optimizationId, create_optimization_experiment_request
         )
