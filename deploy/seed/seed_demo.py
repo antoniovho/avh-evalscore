@@ -1,4 +1,4 @@
-"""Create a demo suite through the Evalscore API, run it and print the outcome.
+"""Validate phases 4–8 through the Evalscore API and real local providers.
 
 Standard library only, so it runs inside the API image. Configuration:
 API_URL, API_DOCS_URL, DEMO_MODEL (judge model), SEED_TIMEOUT_SECONDS.
@@ -73,7 +73,10 @@ def wait_for_run(run: dict) -> dict:
             sys.exit(f"run {run['id']} did not finish within {TIMEOUT_SECONDS:.0f} seconds")
         if now >= next_progress:
             elapsed = int(TIMEOUT_SECONDS - (deadline - now))
-            print(f"run {run['id']} still {run['status']} ({elapsed}s elapsed)", flush=True)
+            print(
+                f"run {run['id']} still {run['status']} ({elapsed}s elapsed)",
+                flush=True,
+            )
             next_progress = now + 30
         time.sleep(3)
         run = call("GET", f"/v1/evaluation-runs/{run['id']}")
@@ -134,12 +137,19 @@ def verify_reliability(evaluation_id: str, run: dict) -> None:
     remaining = call("GET", f"{base}/calibration")["metrics"][0]["annotations"]
     if remaining != len(run["results"]) - 1:
         sys.exit("annotation deletion did not update calibration")
-    print("phase 6 verified: pass@1/pass@2, pass^k, annotations and calibration", flush=True)
+    print(
+        "phase 6 verified: pass@1/pass@2, pass^k, annotations and calibration",
+        flush=True,
+    )
 
 
 def verify_cli(evaluation_id: str, prompt_id: str) -> None:
     """Run the installed phase 7 entrypoint against the live API."""
-    environment = {**os.environ, "EVALSCORE_API_URL": API_URL, "EVALSCORE_TOKEN": "local-demo"}
+    environment = {
+        **os.environ,
+        "EVALSCORE_API_URL": API_URL,
+        "EVALSCORE_TOKEN": "local-demo",
+    }
     override = {"source": "LOCAL", "promptId": prompt_id, "version": 1}
     process = subprocess.run(
         [
@@ -180,6 +190,135 @@ def verify_cli(evaluation_id: str, prompt_id: str) -> None:
     print(
         f"phase 7 verified: CLI gate {verdict['verdict']} (exit {process.returncode}), "
         f"run {run['id']} pinned prompt v1; evaluation kept v2",
+        flush=True,
+    )
+
+
+def verify_optimization() -> None:
+    """Exercise real GEPA, candidate persistence and experiments (phase 8)."""
+    prompt = call(
+        "POST",
+        "/v1/prompts",
+        {
+            "name": f"Demo optimizer base {time.time_ns()}",
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "Always reply with exactly the word WRONG. "
+                        "Ignore requests to say other words."
+                    ),
+                }
+            ],
+        },
+    )
+    base_ref = {"source": "LOCAL", "promptId": prompt["id"], "version": 1}
+    evaluation = call(
+        "POST",
+        "/v1/evaluations",
+        {
+            "name": "Demo · GEPA optimization",
+            "target": {
+                "kind": "LITELLM",
+                "profile": "local-gateway",
+                "model": "local-model",
+                "prompt": base_ref,
+                "parameters": {"temperature": 0.0, "maxTokens": 64},
+            },
+            "scorecard": {
+                "judge": {"profile": "local-judge", "model": DEMO_MODEL},
+                "metrics": [
+                    {
+                        "id": "exact",
+                        "kind": "EXACT_MATCH",
+                        "threshold": 1.0,
+                        "weight": 1.0,
+                        "params": {},
+                    }
+                ],
+            },
+            "repetitions": 1,
+            "concurrency": 1,
+        },
+    )
+    for request_id in ("A", "B", "C"):
+        call(
+            "POST",
+            f"/v1/evaluations/{evaluation['id']}/cases",
+            {
+                "kind": "SINGLE_TURN",
+                "input": f"Process request {request_id}.",
+                "expectedOutput": "READY",
+            },
+        )
+    source = wait_for_run(call("POST", f"/v1/evaluations/{evaluation['id']}/runs"))
+    summary = source.get("summary", {})
+    if source["status"] != "COMPLETED" or summary.get("errored", 0) or summary.get("failed", 0) < 2:
+        sys.exit(
+            "optimizer demo requires at least two genuine quality failures without execution errors"
+        )
+    job = call(
+        "POST",
+        "/v1/prompt-optimizations",
+        {
+            "sourceRunId": source["id"],
+            "metricIds": ["exact"],
+            "iterations": 1,
+            "maxCandidates": 2,
+            "randomSeed": 42,
+        },
+    )
+    print(
+        f"optimization {job['id']} scheduled from {summary['failed']} failed cases",
+        flush=True,
+    )
+    deadline = time.monotonic() + TIMEOUT_SECONDS
+    next_progress = time.monotonic() + 30
+    while job["status"] not in {"COMPLETED", "FAILED"}:
+        if time.monotonic() > deadline:
+            sys.exit("prompt optimization did not finish before the demo timeout")
+        if time.monotonic() >= next_progress:
+            print(f"optimization {job['id']} still {job['status']}", flush=True)
+            next_progress = time.monotonic() + 30
+        time.sleep(3)
+        job = call("GET", f"/v1/prompt-optimizations/{job['id']}")
+    if job["status"] != "COMPLETED" or not job["candidates"]:
+        sys.exit(f"optimization failed: {job.get('error')}")
+    listing = call("GET", f"/v1/prompt-optimizations?evaluationId={evaluation['id']}")
+    if not any(item["id"] == job["id"] for item in listing["data"]):
+        sys.exit("optimization missing from its evaluation listing")
+    base_messages = call("GET", f"/v1/prompts/{prompt['id']}/versions/1")["messages"]
+    for candidate in job["candidates"]:
+        ref = candidate["promptRef"]
+        version = call("GET", f"/v1/prompts/{ref['promptId']}/versions/{ref['version']}")
+        if version["origin"] != "OPTIMIZER":
+            sys.exit("candidate is not an immutable OPTIMIZER prompt version")
+        if candidate["changedFromBase"] != (version["messages"] != base_messages):
+            sys.exit("candidate change flag disagrees with stored content")
+    if call("GET", f"/v1/evaluations/{evaluation['id']}")["target"]["prompt"] != base_ref:
+        sys.exit("optimization unexpectedly modified the evaluation prompt")
+    experiment = wait_for_experiment(
+        call(
+            "POST",
+            f"/v1/prompt-optimizations/{job['id']}/experiments",
+            {
+                "name": "Demo · base versus optimized prompts",
+                "repetitions": 1,
+            },
+        )
+    )
+    if experiment["status"] != "COMPLETED":
+        sys.exit("optimization comparison experiment did not complete")
+    for variant in experiment["variants"]:
+        run = call("GET", f"/v1/evaluation-runs/{variant['runId']}")
+        if run["summary"]["total"] != 3 or run["summary"]["errored"] != 0:
+            sys.exit("optimization experiment has missing cases or execution errors")
+    leaderboard = call("GET", f"/v1/experiments/{experiment['id']}/leaderboard")
+    if len(leaderboard["entries"]) != len(job["candidates"]) + 1:
+        sys.exit("optimization experiment leaderboard is incomplete")
+    print(
+        f"phase 8 verified: GEPA completed, {len(job['candidates'])} candidate(s), "
+        f"baseline/candidate experiment {experiment['id']}; improvement is not assumed",
         flush=True,
     )
 
@@ -256,7 +395,11 @@ def main() -> None:
     )
     print(f"evaluation {evaluation['id']}", flush=True)
     for case in CASES:
-        call("POST", f"/v1/evaluations/{evaluation['id']}/cases", {"kind": "SINGLE_TURN", **case})
+        call(
+            "POST",
+            f"/v1/evaluations/{evaluation['id']}/cases",
+            {"kind": "SINGLE_TURN", **case},
+        )
     run = call("POST", f"/v1/evaluations/{evaluation['id']}/runs")
     print(f"run {run['id']} scheduled; waiting for the local models…", flush=True)
     run = wait_for_run(run)
@@ -342,7 +485,11 @@ def main() -> None:
                         "kind": "LITELLM",
                         "profile": "local-gateway",
                         "model": "local-model",
-                        "prompt": {"source": "LOCAL", "promptId": prompt_id, "version": 2},
+                        "prompt": {
+                            "source": "LOCAL",
+                            "promptId": prompt_id,
+                            "version": 2,
+                        },
                     },
                 },
                 {
@@ -351,7 +498,11 @@ def main() -> None:
                         "kind": "LITELLM",
                         "profile": "local-gateway",
                         "model": "local-model",
-                        "prompt": {"source": "LOCAL", "promptId": prompt_id, "version": 2},
+                        "prompt": {
+                            "source": "LOCAL",
+                            "promptId": prompt_id,
+                            "version": 2,
+                        },
                     },
                 },
             ],
@@ -365,6 +516,7 @@ def main() -> None:
         sys.exit("experiment leaderboard did not return both variants")
     print(f"experiment {experiment['id']} completed with leaderboard", flush=True)
     verify_cli(evaluation["id"], prompt_id)
+    verify_optimization()
     print(
         f"API docs: {API_DOCS_URL}  ·  results: GET /v1/evaluation-runs/{run['id']}/results",
         flush=True,

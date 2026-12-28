@@ -502,10 +502,9 @@ Apply migration `0007` before starting the new backend. `make demo && make seed`
 phase 6 using explicitly synthetic annotations copied from the judge, including replacement
 and deletion. Those demo labels demonstrate the workflow; they are not human validation.
 
-The checked-in 0.7.0 contract is bundled from app-devtools issue #95, with its local SHA-256
-pinned for generation. The release selector remains 0.6.0 until the owner publishes 0.7.0;
-do not run `contract-sync` during this transition (it would restore the released contract).
-Use `uv run generate-source --rest-server --api avh-evalscore-server` to regenerate locally.
+Phase 6 introduced the 0.7.0 contract extensions. They are included in the current local
+0.8.0 bundle; see the phase 8 section for release sequencing and local generation.
+
 
 
 ### Phase 7: CI gating CLI
@@ -545,6 +544,67 @@ GitHub Actions example using repository variables/secrets and safely quoted inpu
 The demo invokes the installed CLI against the running API and verifies a prompt-v1 run
 while the evaluation keeps prompt v2.
 
-Phase 7 extends the same local 0.7.0 contract on top of phase 6. Merge the contract PRs
-in dependency order before publishing the single combined 0.7.0 release and updating
-its TOML selector/hash. Do not run contract-sync before that release exists.
+Phase 7 extends the phase 6 contract. Both are included in the local 0.8.0 bundle used
+by phase 8; review the stacked PRs in dependency order before publishing that release.
+
+### Phase 8: prompt optimization
+
+Apply migration `0008` before starting the API. Its supervised worker processes durable
+GEPA jobs independently of evaluation runs and experiment arenas.
+
+Create a job with `POST /v1/prompt-optimizations`:
+
+```json
+{
+  "sourceRunId": "COMPLETED_RUN_UUID",
+  "metricIds": ["accuracy"],
+  "iterations": 3,
+  "maxCandidates": 3,
+  "randomSeed": 42
+}
+```
+
+The completed source run supplies the immutable evaluation, full dataset, target,
+scorecard and LOCAL prompt snapshot. At least two distinct cases must have a failed
+selected metric; provider errors alone are not optimization examples. Omit `metricIds`
+to select the whole scorecard. A scorecard judge is required even for deterministic
+metrics: GEPA uses that configured judge for reflection and mutation, with no default
+OpenAI model. Remote registry prompts must first be imported as LOCAL messages so the
+optimizer does not guess the remote template's rendering semantics.
+
+Poll `GET /v1/prompt-optimizations/{id}` for PENDING → RUNNING → COMPLETED/FAILED. List
+jobs with `GET /v1/prompt-optimizations?evaluationId=...`, using offset/limit/order.
+Iterations are bounded to 1–10, candidates to 1–5 and execution to 30 minutes. An expired
+claim can be recovered after 31 minutes; stale workers cannot publish results. Shutdown,
+timeout and provider errors produce safe terminal failures. Credentials and provider
+error bodies are not included in the response.
+
+Candidates are published atomically as immutable versions of a new LOCAL prompt with
+`origin=OPTIMIZER`. The original prompt and evaluation are unchanged. Invalid mutations
+that alter template variables are not invoked or published. If no valid alternative
+survives, the base prompt is retained with `changedFromBase=false`. GEPA proposes up to
+`maxCandidates` distinct candidates; an improvement is never assumed or auto-promoted.
+
+Compare the candidates with `POST /v1/prompt-optimizations/{id}/experiments`:
+
+```json
+{"name": "Base versus GEPA candidates", "repetitions": 1}
+```
+
+This schedules a baseline and one run per candidate using the **original full dataset
+and scorecard**, including cases outside the failed-case training subset. Later edits
+to the shared evaluation do not affect the experiment. Read its standard leaderboard
+when complete. Repeated POSTs create separate experiments. Use held-out cases for an
+independent generalization assessment; the original dataset is not a holdout set.
+
+`make demo && make seed` now also creates a deliberately failing exact-match suite,
+runs real GEPA through Ollama/LiteLLM, checks candidate origins and change flags, verifies
+that the evaluation kept its base prompt, then waits for the candidate experiment and
+its leaderboard. Quality FAIL is valid evidence; execution ERROR fails the demo.
+
+The checked-in bundle is the local **0.8.0** contract from app-devtools PR #100, stacked
+on #98 and #96. The TOML release selector intentionally remains **0.6.0** with the local
+bundle checksum. Regenerate with `uv run generate-source --rest-server --api
+avh-evalscore-server`; do not run `contract-sync` during this transition. After merging
+contracts in order 6 → 7 → 8, publish 0.8.0 and update the release selector/hash. Backend
+PRs follow the same dependency order; no merge or release is performed by this change.
