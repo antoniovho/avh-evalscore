@@ -39,9 +39,9 @@ generator-command = "npx --yes @openapitools/openapi-generator-cli@2.41.0"
 generator-version = "7.27.0"
 
 [tool.openapi-contracts.contracts.avh-evalscore]
-# Source: local app-devtools GH-95 contract for phase 6 (release pending).
-# Bundled with Redocly 2.53.3; generation verifies the local file's checksum.
-version = "0.6.0"
+# Source: app-devtools release avh-evalscore-api-v0.7.0 (phase 6).
+# Bundled with Redocly 2.53.3; generation verifies the released artifact checksum.
+version = "0.7.0"
 repository = "antoniovho/app-devtools"
 tag = "avh-evalscore-api-v{version}"
 artifact = "avh-evalscore-api-{version}.yml"
