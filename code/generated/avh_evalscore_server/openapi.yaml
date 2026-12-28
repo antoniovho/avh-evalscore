@@ -21200,10 +21200,11 @@ components:
         sessionId:
           maxLength: 255
           minLength: 1
+          nullable: true
           title: sessionId
           type: string
         output:
-          minLength: 1
+          description: Final textual response; empty when none was produced.
           title: output
           type: string
         trace:

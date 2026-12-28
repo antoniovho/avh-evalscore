@@ -22,7 +22,7 @@ from pydantic import model_serializer
 
 
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
 from avh_evalscore_server.models.evaluation_trace import EvaluationTrace
@@ -37,7 +37,7 @@ class NormalizedTraceImport(BaseModel):
     """ # noqa: E501
     trace_id: Annotated[str, Field(min_length=1, strict=True, max_length=255)] = Field(alias="traceId")
     session_id: Optional[Annotated[str, Field(min_length=1, strict=True, max_length=255)]] = Field(default=None, alias="sessionId")
-    output: Annotated[str, Field(min_length=1, strict=True)]
+    output: StrictStr = Field(description="Final textual response; empty when none was produced.")
     trace: EvaluationTrace
     __properties: ClassVar[List[str]] = ["traceId", "sessionId", "output", "trace"]
 
@@ -45,8 +45,6 @@ class NormalizedTraceImport(BaseModel):
     def serialize_http_fields(self, handler, info):
         """Omit absent non-nullable properties, preserving explicitly nullable values."""
         data = handler(self)
-        if self.session_id is None:
-            data.pop("sessionId" if info.by_alias else "session_id", None)
         return data
 
 
@@ -90,6 +88,11 @@ class NormalizedTraceImport(BaseModel):
         # override the default output from pydantic by calling `to_dict()` of trace
         if self.trace:
             _dict['trace'] = self.trace.to_dict()
+        # set to None if session_id (nullable) is None
+        # and model_fields_set contains the field
+        if self.session_id is None and "session_id" in self.model_fields_set:
+            _dict['sessionId'] = None
+
         return _dict
 
     @classmethod

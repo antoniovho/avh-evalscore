@@ -43,6 +43,16 @@ def test_normalized_roundtrip_and_retry():
     assert parse(payload)[0] == trace
 
 
+def test_normalized_failed_trace_without_session_roundtrips():
+    trace = parse([a_logging_event(session_id=None, status="failure", response=None)])[0]
+    payload = ImportedTraceRestMapper.to_trace(trace)
+    payload.pop("id")
+    payload.pop("createdAt")
+    assert payload["output"] == ""
+    assert payload["sessionId"] is None
+    assert parse(payload)[0] == trace
+
+
 @pytest.mark.parametrize(
     "changes",
     [

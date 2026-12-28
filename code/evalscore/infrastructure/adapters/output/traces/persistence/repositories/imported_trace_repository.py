@@ -34,7 +34,10 @@ class ImportedTraceRepository:
                     )
                     .on_conflict_do_nothing(index_elements=["id"])
                 )
-                result.append(await session.get(ImportedTraceRecord, record.id))
+                stored = await session.execute(
+                    select(ImportedTraceRecord).where(ImportedTraceRecord.id == record.id)
+                )
+                result.append(stored.scalar_one())
         by_id = {item.id: item for item in result}
         return [by_id[record.id] for record in records]
 
