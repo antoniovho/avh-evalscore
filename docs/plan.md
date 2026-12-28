@@ -375,7 +375,7 @@ inmutable con SHA-256; la generación sigue siendo reproducible sin editar archi
 | 5 | `contract-v060` + `back-experiments` | Experimentos, leaderboard (IC, pass@k, Pareto, Elo con ArenaGEval, significancia), confusión de tools | ✅ contrato app-devtools#94 publicado + backend #61 |
 | 5 | `back-comparison-gate` | Baseline, comparación de runs, GatePolicy (incluida la política para intentos `ERROR`) | ✅ implementación y regresiones completas en backend #62 |
 | 6 | `contract-v070` + `back-reliability` | pass@k/pass^k, anotaciones, calibración y umbral sugerido | ✅ implementada y validada; contrato app-devtools#96, backend #66, pendientes de revisión/merge |
-| 7 | `ci-gating-cli` | CLI `evalscore gate` + ejemplo de GitHub Action | ⏳ |
+| 7 | `ci-gating-cli` | CLI `evalscore gate` + ejemplo de GitHub Action | ✅ implementada y validada; backend #68 sobre #66, contrato app-devtools#98 sobre #96; pendientes de revisión/merge |
 | 8 | `contract-v080` + `back-optimizer` | Jobs de PromptOptimizer (GEPA) → candidatos → experimento | ⏳ |
 | 9 | `contract-v090` + `back-trace-import` | `POST /v1/traces` (StandardLoggingPayload) + trace-runs | ⏳ |
 | W1 | `web-scaffold` | Stack, layout, tema, auth OIDC/dev, config runtime, cliente orval, Docker, CI | ⏳ |
@@ -436,3 +436,28 @@ El frontend avanza en paralelo a cada fase backend una vez publicada su release 
 - Verificación conjunta: 1178 tests unitarios/integración pasan; cobertura global 98,26%.
   CI ejecuta toda la integración y Sonar incluye PostgreSQL en el informe de cobertura.
   No se ha mergeado ninguna rama ni publicado una release.
+
+
+### Fase 7: CLI para CI (2026-12-27)
+
+- Entry point `evalscore gate --evaluation UUID [--prompt-ref JSON] --wait`, instalado por
+  el paquete. Usa EVALSCORE_API_URL/EVALSCORE_TOKEN; verifica que exista GatePolicy antes
+  de ejecutar, espera con timeout/poll configurables y devuelve el veredicto REST en JSON.
+- Códigos: 0 PASS (o solo encolado si se omite --wait), 1 FAIL/run fallido/cancelado,
+  2 error de entrada/HTTP/transporte, 3 timeout, 130 interrupción. Un timeout/interrupción
+  no cancela implícitamente el run durable. No imprime tokens ni cuerpos de error del API.
+- POST de runs acepta un promptRef opcional LOCAL/LITELLM, fijado únicamente en el
+  snapshot. La evaluación original no cambia; se preservan POST sin cuerpo o con {}.
+  Los tests HTTP verifican versiones locales/remotas, referencias inválidas y targets
+  incompatibles. Tests unitarios cubren PASS/FAIL, polling, timeout y errores.
+- Ejemplo de workflow en docs/examples/evalscore-gate.yml con inputs pasados por variables
+  de entorno y argumentos entrecomillados. YAML y sintaxis Bash comprobados.
+- Suite conjunta de ambas fases: 1218 tests pasan, más un test posterior de URL inválida;
+  cobertura conjunta medida del backend: 98,28%. Ruff y generación reproducible validados.
+- seed_demo.py invoca el CLI instalado contra la API real y verifica que el nuevo run
+  usa prompt v1 mientras la evaluación conserva v2. Un FAIL de calidad es válido si su
+  código de salida es 1 y coincide con REST; los ERROR de ejecución siguen haciendo fallar
+  la demo. Las etiquetas de calibración de demo son sintéticas, no evaluación humana.
+- PRs dependientes: revisar/mergear fase 6 antes de fase 7 en cada repositorio. Los dos
+  cambios de contrato componen una única 0.7.0 local; publicar la release tras ambos merges
+  y actualizar selección/hash del TOML. No se ha hecho ningún merge ni release.

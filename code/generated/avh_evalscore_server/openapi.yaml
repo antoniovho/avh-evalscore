@@ -1794,8 +1794,13 @@ paths:
       tags:
       - Evaluation Runs
     post:
-      description: Captures the current evaluation definition and schedules it for
-        asynchronous processing.
+      description: "Captures the current evaluation definition and schedules it for\
+        \ asynchronous processing. An optional promptRef overrides the prompt only\
+        \ in this run's snapshot and is resolved and pinned before scheduling. The\
+        \ evaluation is never modified. The override requires a LITELLM target (422\
+        \ otherwise); unknown LOCAL prompts/versions or missing template variables\
+        \ return 422 and provider failures return 502. Without an override, existing\
+        \ bodyless scheduling is unchanged."
       operationId: scheduleEvaluationRun
       parameters:
       - description: UUID of the evaluation.
@@ -1806,6 +1811,12 @@ paths:
         schema:
           $ref: "#/components/schemas/UUID"
         style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleEvaluationRunRequest"
+        required: false
       responses:
         "202":
           content:
@@ -10997,6 +11008,20 @@ components:
       - data
       - pagination
       title: EvaluationRunListResponse
+      type: object
+    ScheduleEvaluationRunRequest:
+      description: Optional per-run overrides. Omitting the body or sending an empty
+        object preserves the current evaluation definition. Overrides never update
+        the shared evaluation or any previous run.
+      example:
+        promptRef:
+          source: LOCAL
+          promptId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+          version: 2
+      properties:
+        promptRef:
+          $ref: "#/components/schemas/PromptRef"
+      title: ScheduleEvaluationRunRequest
       type: object
     EvaluationBaseline:
       additionalProperties: false

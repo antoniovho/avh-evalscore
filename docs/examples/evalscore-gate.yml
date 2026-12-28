@@ -1,0 +1,46 @@
+# Example workflow for this repository. Copy into .github/workflows to enable it.
+# Configure repository variable EVALSCORE_API_URL and secret EVALSCORE_TOKEN.
+name: Evalscore quality gate
+on:
+  workflow_dispatch:
+    inputs:
+      evaluation:
+        description: Evaluation UUID with an existing gate policy
+        required: true
+        type: string
+      prompt_ref:
+        description: Optional PromptRef JSON override for this run
+        required: false
+        type: string
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.10.6'
+      - name: Install CLI
+        working-directory: code
+        run: uv sync --locked
+      - name: Evaluate quality gate
+        working-directory: code
+        env:
+          EVALSCORE_API_URL: ${{ vars.EVALSCORE_API_URL }}
+          EVALSCORE_TOKEN: ${{ secrets.EVALSCORE_TOKEN }}
+          EVALUATION_ID: ${{ inputs.evaluation }}
+          PROMPT_REF: ${{ inputs.prompt_ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(gate --evaluation "$EVALUATION_ID" --wait --timeout 600)
+          if [[ -n "$PROMPT_REF" ]]; then
+            args+=(--prompt-ref "$PROMPT_REF")
+          fi
+          uv run --locked evalscore "${args[@]}"

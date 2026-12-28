@@ -631,3 +631,23 @@ def _a_processor(
         cancellations or InMemoryEvaluationRunCancellationRegistry(),
         CountingIdentifiers(),
     )
+
+
+async def test_when_run_overrides_prompt_expect_snapshot_only_change():
+    repository = InMemoryEvaluationRepository()
+    original = _an_evaluation(repetitions=1)
+    original.target = replace(
+        original.target, prompt=PromptRef(PromptSource.LOCAL, str(PROMPT_ID), 2)
+    )
+    await repository.save(original)
+    prompts = InMemoryPromptRepository()
+    await a_stored_prompt(prompts, versions=2)
+    runs = InMemoryEvaluationRunRepository()
+    use_case = ScheduleEvaluationRunUseCase(
+        repository, runs, FixedClock(), SequenceIdentifiers([RUN_ID]), a_prompt_resolver(prompts)
+    )
+    requested = PromptRef(PromptSource.LOCAL, str(PROMPT_ID), 1)
+    run = await use_case.execute(EVALUATION_ID, requested)
+    assert run.prompt_snapshot.version == 1
+    assert run.snapshot.target.prompt == requested
+    assert (await repository.find_by_id(EVALUATION_ID)).target.prompt.version == 2

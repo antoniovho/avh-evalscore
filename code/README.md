@@ -392,7 +392,7 @@ Verify the generated package's source distribution and wheel with:
 uv build generated/avh_evalscore_server
 ```
 
-The checked-in contract and generated server are `0.7.0` (local phase 6 bundle). Evaluations carry a
+The checked-in contract and generated server are `0.7.0` (local phases 6–7 bundle). Evaluations carry a
 `scorecard` instead of the former single `evaluator`; migration `0002` turns
 existing evaluations, run snapshots and results into single-metric scorecards
 (downgrade is refused once a scorecard has no judge or other than one Phase 1
@@ -506,3 +506,45 @@ The checked-in 0.7.0 contract is bundled from app-devtools issue #95, with its l
 pinned for generation. The release selector remains 0.6.0 until the owner publishes 0.7.0;
 do not run `contract-sync` during this transition (it would restore the released contract).
 Use `uv run generate-source --rest-server --api avh-evalscore-server` to regenerate locally.
+
+
+### Phase 7: CI gating CLI
+
+Install with `uv sync --locked` from `code/`. Configure `EVALSCORE_API_URL` (defaults to
+`http://localhost:8080`) and `EVALSCORE_TOKEN` in the environment. The evaluation must have
+an existing gate policy; the CLI checks for it before scheduling a run.
+
+```bash
+uv run --locked evalscore gate --evaluation EVALUATION_UUID --wait --timeout 600
+uv run --locked evalscore gate --evaluation EVALUATION_UUID --wait \
+  --prompt-ref '{"source":"LOCAL","promptId":"PROMPT_UUID","version":1}'
+```
+
+`--prompt-ref` accepts the contract's PromptRef JSON (`LOCAL` or `LITELLM`). It overrides
+only the new run's prompt; the service resolves and pins its version before scheduling.
+The shared evaluation remains unchanged. Overrides require a LITELLM target.
+
+With `--wait`, stdout contains the REST gate verdict as JSON. Exit codes:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Gate PASS, or run accepted when `--wait` was omitted |
+| 1 | Gate FAIL, or run FAILED/CANCELLED |
+| 2 | Invalid CLI input, missing token, HTTP/transport error or malformed response |
+| 3 | Waiting or request timeout |
+| 130 | Interrupted locally |
+
+Always use `--wait` in CI. Without it, `gateChecked: false` explicitly marks scheduling
+success only. Errors go to stderr; API error bodies and authentication tokens are not
+printed. The REST policy defines the verdict, including its SKIPPED checks. Timeout or
+interruption does not cancel an already accepted durable run.
+
+The total budget defaults to 600 seconds and polling to 2 seconds; both are configurable
+with `--timeout` and `--poll-interval`. See `../docs/examples/evalscore-gate.yml` for a
+GitHub Actions example using repository variables/secrets and safely quoted input values.
+The demo invokes the installed CLI against the running API and verifies a prompt-v1 run
+while the evaluation keeps prompt v2.
+
+Phase 7 extends the same local 0.7.0 contract on top of phase 6. Merge the contract PRs
+in dependency order before publishing the single combined 0.7.0 release and updating
+its TOML selector/hash. Do not run contract-sync before that release exists.

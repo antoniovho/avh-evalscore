@@ -22,6 +22,9 @@ dependencies = [
   "alembic>=1.14,<2.0",
 ]
 
+[project.scripts]
+evalscore = "evalscore.infrastructure.adapters.input.cli.gate:main"
+
 [project.optional-dependencies]
 dev = [
   "mutmut>=3.3,<4.0",
@@ -45,7 +48,7 @@ version = "0.7.0"
 repository = "antoniovho/app-devtools"
 tag = "avh-evalscore-api-v{version}"
 artifact = "avh-evalscore-api-{version}.yml"
-sha256 = "814e2bab14815840647c0a061486119a377bed81e35d432ccf317fa393715e78"
+sha256 = "8d18eb09f205f50cb20a8b0aa40615dd3088188de924ebdabf9669d8dc199d36"
 output = "contracts/open_api/avh-evalscore-api.yml"
 
 [tool.openapi-contracts.generators.rest.server.avh-evalscore-server]

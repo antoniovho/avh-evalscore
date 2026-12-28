@@ -91,8 +91,13 @@ class EvaluationRunsController(BaseEvaluationRunsApi):
     async def schedule_evaluation_run(
         self,
         evaluationId: UUID,  # NOSONAR
+        schedule_evaluation_run_request=None,
     ):
-        evaluation_run = await self._schedule_run.execute(evaluationId)
+        reference = EvaluationRunRestMapper.to_prompt_override(schedule_evaluation_run_request)
+        if reference is None:
+            evaluation_run = await self._schedule_run.execute(evaluationId)
+        else:
+            evaluation_run = await self._schedule_run.execute(evaluationId, reference)
         return EvaluationRunRestMapper.to_evaluation_run(evaluation_run)
 
     async def get_evaluation_run(

@@ -39,6 +39,7 @@ from avh_evalscore_server.models.evaluation_run import EvaluationRun
 from avh_evalscore_server.models.evaluation_run_list_response import EvaluationRunListResponse
 from avh_evalscore_server.models.evaluation_run_sort_by import EvaluationRunSortBy
 from avh_evalscore_server.models.evaluation_run_status import EvaluationRunStatus
+from avh_evalscore_server.models.schedule_evaluation_run_request import ScheduleEvaluationRunRequest
 from avh_evalscore_server.models.sort_order import SortOrder
 from avh_evalscore_server.security_api import get_token_bearerAuth
 
@@ -228,15 +229,16 @@ async def list_evaluation_runs(
 async def schedule_evaluation_run(
     evaluationId: Annotated[Annotated[UUID, Field()], Field(description="UUID of the evaluation.")]
  = Path(..., description="UUID of the evaluation."),
+    schedule_evaluation_run_request: Optional[ScheduleEvaluationRunRequest] = Body(None, description=""),
     token_bearerAuth: TokenModel = Security(
         get_token_bearerAuth
     ),
 ) -> EvaluationRun:
-    """Captures the current evaluation definition and schedules it for asynchronous processing."""
+    """Captures the current evaluation definition and schedules it for asynchronous processing. An optional promptRef overrides the prompt only in this run&#39;s snapshot and is resolved and pinned before scheduling. The evaluation is never modified. The override requires a LITELLM target (422 otherwise); unknown LOCAL prompts/versions or missing template variables return 422 and provider failures return 502. Without an override, existing bodyless scheduling is unchanged."""
     
     if not BaseEvaluationRunsApi.subclasses:
         raise HTTPException(status_code=500, detail="Not implemented")
-    return await BaseEvaluationRunsApi.subclasses[0]().schedule_evaluation_run(evaluationId)
+    return await BaseEvaluationRunsApi.subclasses[0]().schedule_evaluation_run(evaluationId, schedule_evaluation_run_request)
 
 @router.get(
     "/v1/evaluation-runs/{runId}",
