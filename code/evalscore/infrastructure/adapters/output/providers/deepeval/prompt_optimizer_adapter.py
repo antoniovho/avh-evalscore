@@ -7,10 +7,11 @@ from typing import Any
 from uuid import UUID
 
 from deepeval.dataset import Golden
+from deepeval.evaluate.configs import AsyncConfig
 from deepeval.metrics import BaseMetric
 from deepeval.optimizer import PromptOptimizer
 from deepeval.optimizer.algorithms import GEPA
-from deepeval.optimizer.configs import AsyncConfig, DisplayConfig
+from deepeval.optimizer.configs import DisplayConfig
 from deepeval.prompt import Prompt
 from deepeval.prompt.api import PromptMessage as DeepEvalPromptMessage
 
@@ -41,7 +42,7 @@ class _ScorecardMetric(BaseMetric):
     preserves the shared evidence without copying clients or mutable judge instances.
     """
 
-    def __init__(self, read: Callable) -> None:
+    def __init__(self, read: Callable[[str, str], tuple[float, bool, str]]) -> None:
         self.read = read
         self.threshold = 0.5
         self.async_mode = True
@@ -51,14 +52,17 @@ class _ScorecardMetric(BaseMetric):
         self.evaluation_model = "evalscore-scorecard"
 
     def measure(self, test_case, *args, **kwargs) -> float:
-        self.score, self.success, self.reason = self.read(test_case.input, test_case.actual_output)
-        return self.score
+        score, success, reason = self.read(test_case.input, test_case.actual_output)
+        self.score = score
+        self.success = success
+        self.reason = reason
+        return score
 
     async def a_measure(self, test_case, *args, **kwargs) -> float:
         return self.measure(test_case)
 
     def is_successful(self) -> bool:
-        return self.success
+        return bool(self.success)
 
     @property
     def __name__(self) -> str:
@@ -136,7 +140,10 @@ class DeepEvalPromptOptimizerAdapter(PromptOptimizerPort):
     async def _score_candidate(
         self, context: _OptimizationContext, messages: tuple[PromptMessage, ...], golden: Golden
     ) -> str:
-        case = context.cases[UUID(golden.additional_metadata["case_id"])]
+        metadata = golden.additional_metadata
+        if metadata is None or "case_id" not in metadata:
+            raise ValueError("GEPA golden is missing the Evalscore case identifier")
+        case = context.cases[UUID(metadata["case_id"])]
         snapshot = replace(
             context.source.prompt_snapshot,
             messages=messages,
@@ -156,7 +163,7 @@ class DeepEvalPromptOptimizerAdapter(PromptOptimizerPort):
             result.score
             if result.trajectory_check is None or result.trajectory_check.passed
             else 0.0,
-            result.passed,
+            bool(result.passed),
             "\n".join(
                 f"{m.metric_id}: score={m.score}, passed={m.passed}; {m.reasoning or ''}"
                 for m in result.metric_scores
@@ -200,7 +207,7 @@ class DeepEvalPromptOptimizerAdapter(PromptOptimizerPort):
             optimizer_model=model,
             algorithm=algorithm,
             async_config=AsyncConfig(run_async=True, max_concurrent=1),
-            display_config=DisplayConfig(show_indicator=False),
+            display_config=DisplayConfig(show_indicator=False, announce_ties=False),
         )
         return optimizer, algorithm
 
@@ -211,6 +218,7 @@ class DeepEvalPromptOptimizerAdapter(PromptOptimizerPort):
                 input=_input_for_case(case),
                 expected_output=case.expected_output,
                 additional_metadata={"case_id": str(case.identifier)},
+                multimodal=False,
             )
             for case in cases.values()
         ]
