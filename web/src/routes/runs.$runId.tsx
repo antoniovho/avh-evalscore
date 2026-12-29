@@ -93,6 +93,11 @@ function RunWorkspace({ runId }: { runId: string }) {
             </button>
           )}
           {run.status === "COMPLETED" && (
+            <Link to="/runs/$runId/compare" params={{ runId }} className="button">
+              Compare run
+            </Link>
+          )}
+          {run.status === "COMPLETED" && (
             <button
               type="button"
               className="button"

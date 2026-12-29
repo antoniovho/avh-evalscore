@@ -11,10 +11,14 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as EvaluationsRouteImport } from './routes/evaluations'
+import { Route as ExperimentsRouteImport } from './routes/experiments'
 import { Route as MetricsRouteImport } from './routes/metrics'
 import { Route as EvaluationsEvaluationIdRouteImport } from './routes/evaluations_.$evaluationId'
 import { Route as EvaluationsNewRouteImport } from './routes/evaluations_.new'
+import { Route as ExperimentsExperimentIdRouteImport } from './routes/experiments_.$experimentId'
+import { Route as ExperimentsNewRouteImport } from './routes/experiments_.new'
 import { Route as RunsRunIdRouteImport } from './routes/runs.$runId'
+import { Route as RunsRunIdCompareRouteImport } from './routes/runs.$runId_.compare'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -24,6 +28,11 @@ const IndexRoute = IndexRouteImport.update({
 const EvaluationsRoute = EvaluationsRouteImport.update({
   id: '/evaluations',
   path: '/evaluations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExperimentsRoute = ExperimentsRouteImport.update({
+  id: '/experiments',
+  path: '/experiments',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MetricsRoute = MetricsRouteImport.update({
@@ -41,71 +50,114 @@ const EvaluationsNewRoute = EvaluationsNewRouteImport.update({
   path: '/evaluations/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExperimentsExperimentIdRoute = ExperimentsExperimentIdRouteImport.update({
+  id: '/experiments_/$experimentId',
+  path: '/experiments/$experimentId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExperimentsNewRoute = ExperimentsNewRouteImport.update({
+  id: '/experiments_/new',
+  path: '/experiments/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RunsRunIdRoute = RunsRunIdRouteImport.update({
   id: '/runs/$runId',
   path: '/runs/$runId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RunsRunIdCompareRoute = RunsRunIdCompareRouteImport.update({
+  id: '/runs/$runId_/compare',
+  path: '/runs/$runId/compare',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/evaluations': typeof EvaluationsRoute
+  '/experiments': typeof ExperimentsRoute
   '/metrics': typeof MetricsRoute
   '/evaluations/$evaluationId': typeof EvaluationsEvaluationIdRoute
   '/evaluations/new': typeof EvaluationsNewRoute
+  '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
+  '/experiments/new': typeof ExperimentsNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
+  '/runs/$runId/compare': typeof RunsRunIdCompareRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/evaluations': typeof EvaluationsRoute
+  '/experiments': typeof ExperimentsRoute
   '/metrics': typeof MetricsRoute
   '/evaluations/$evaluationId': typeof EvaluationsEvaluationIdRoute
   '/evaluations/new': typeof EvaluationsNewRoute
+  '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
+  '/experiments/new': typeof ExperimentsNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
+  '/runs/$runId/compare': typeof RunsRunIdCompareRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/evaluations': typeof EvaluationsRoute
+  '/experiments': typeof ExperimentsRoute
   '/metrics': typeof MetricsRoute
   '/evaluations_/$evaluationId': typeof EvaluationsEvaluationIdRoute
   '/evaluations_/new': typeof EvaluationsNewRoute
+  '/experiments_/$experimentId': typeof ExperimentsExperimentIdRoute
+  '/experiments_/new': typeof ExperimentsNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
+  '/runs/$runId_/compare': typeof RunsRunIdCompareRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/evaluations'
+    | '/experiments'
     | '/metrics'
     | '/evaluations/$evaluationId'
     | '/evaluations/new'
+    | '/experiments/$experimentId'
+    | '/experiments/new'
     | '/runs/$runId'
+    | '/runs/$runId/compare'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/evaluations'
+    | '/experiments'
     | '/metrics'
     | '/evaluations/$evaluationId'
     | '/evaluations/new'
+    | '/experiments/$experimentId'
+    | '/experiments/new'
     | '/runs/$runId'
+    | '/runs/$runId/compare'
   id:
     | '__root__'
     | '/'
     | '/evaluations'
+    | '/experiments'
     | '/metrics'
     | '/evaluations_/$evaluationId'
     | '/evaluations_/new'
+    | '/experiments_/$experimentId'
+    | '/experiments_/new'
     | '/runs/$runId'
+    | '/runs/$runId_/compare'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   EvaluationsRoute: typeof EvaluationsRoute
+  ExperimentsRoute: typeof ExperimentsRoute
   MetricsRoute: typeof MetricsRoute
   EvaluationsEvaluationIdRoute: typeof EvaluationsEvaluationIdRoute
   EvaluationsNewRoute: typeof EvaluationsNewRoute
+  ExperimentsExperimentIdRoute: typeof ExperimentsExperimentIdRoute
+  ExperimentsNewRoute: typeof ExperimentsNewRoute
   RunsRunIdRoute: typeof RunsRunIdRoute
+  RunsRunIdCompareRoute: typeof RunsRunIdCompareRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -122,6 +174,13 @@ declare module '@tanstack/react-router' {
       path: '/evaluations'
       fullPath: '/evaluations'
       preLoaderRoute: typeof EvaluationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/experiments': {
+      id: '/experiments'
+      path: '/experiments'
+      fullPath: '/experiments'
+      preLoaderRoute: typeof ExperimentsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/metrics': {
@@ -145,11 +204,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EvaluationsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/experiments_/$experimentId': {
+      id: '/experiments_/$experimentId'
+      path: '/experiments/$experimentId'
+      fullPath: '/experiments/$experimentId'
+      preLoaderRoute: typeof ExperimentsExperimentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/experiments_/new': {
+      id: '/experiments_/new'
+      path: '/experiments/new'
+      fullPath: '/experiments/new'
+      preLoaderRoute: typeof ExperimentsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/runs/$runId': {
       id: '/runs/$runId'
       path: '/runs/$runId'
       fullPath: '/runs/$runId'
       preLoaderRoute: typeof RunsRunIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/runs/$runId_/compare': {
+      id: '/runs/$runId_/compare'
+      path: '/runs/$runId/compare'
+      fullPath: '/runs/$runId/compare'
+      preLoaderRoute: typeof RunsRunIdCompareRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -158,10 +238,14 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   EvaluationsRoute: EvaluationsRoute,
+  ExperimentsRoute: ExperimentsRoute,
   MetricsRoute: MetricsRoute,
   EvaluationsEvaluationIdRoute: EvaluationsEvaluationIdRoute,
   EvaluationsNewRoute: EvaluationsNewRoute,
+  ExperimentsExperimentIdRoute: ExperimentsExperimentIdRoute,
+  ExperimentsNewRoute: ExperimentsNewRoute,
   RunsRunIdRoute: RunsRunIdRoute,
+  RunsRunIdCompareRoute: RunsRunIdCompareRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
