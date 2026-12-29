@@ -328,8 +328,9 @@ integraciones dotprompt/Langfuse).
   no garantizan la calidad del juez de 1.5B para cualquier entrada.
 - `code/resources/compose` conserva el Compose de PostgreSQL para el flujo de desarrollo Python
   backend. `make down` detiene el stack raíz; `make clean` borra además sus volúmenes.
-- Pendiente para fases posteriores: `web/Dockerfile`, el servicio `web`, el build/release de
-  imágenes a GHCR y el CI web (lint, typecheck, test y build).
+- W1 incorpora `web/Dockerfile` (Nginx sin privilegios), el perfil Compose `web` con
+  `make web` y CI web (lint, typecheck, tests, navegador y build de imagen).
+  Sigue pendiente publicar imágenes a GHCR.
 - **CI gating**: CLI `evalscore gate --evaluation <id> [--prompt-ref …] --wait` (entrypoint en
   el paquete) que lanza el run, espera y sale con código ≠0 si el gate falla. Se acompaña de un
   ejemplo de GitHub Action.
@@ -378,7 +379,7 @@ inmutable con SHA-256; la generación sigue siendo reproducible sin editar archi
 | 7 | `ci-gating-cli` | CLI `evalscore gate` + ejemplo de GitHub Action | ✅ implementada y validada; backend #68 sobre #66, contrato app-devtools#98 sobre #96; pendientes de revisión/merge |
 | 8 | `contract-v080` + `back-optimizer` | Jobs de PromptOptimizer (GEPA) → candidatos → experimento | ✅ implementación y demo verificadas; contrato app-devtools#100, backend #70 sobre fase 7; 1.278 tests pasan y cobertura 98,35% |
 | 9 | `contract-v090` + `back-trace-import` | `POST /v1/traces` (StandardLoggingPayload) + trace-runs | ✅ implementada y validada; contrato app-devtools#102, backend #72; pendientes de revisión/merge |
-| W1 | `web-scaffold` | Stack, layout, tema, auth OIDC/dev, config runtime, cliente orval, Docker, CI | ⏳ |
+| W1 | `web-scaffold` | Stack, layout, tema, auth OIDC/dev, config runtime, cliente orval, Docker, CI | ✅ implementada y validada; issue #73, rama `feature/GH-73-web-foundation`; pendiente de revisión/merge |
 | W2 | `web-evaluations` | Suites, casos, editor de scorecard, runs, resultados (estado `ERROR` y `summary`), visor de traza (previews + `/trace`) y auditoría | ⏳ |
 | W3 | `web-experiments` | Experimentos, leaderboard, Pareto, Elo, heatmap y comparación de runs | ⏳ |
 | W4 | `web-prompts` | Registro, diff de versiones y optimizador | ⏳ |
@@ -387,6 +388,17 @@ inmutable con SHA-256; la generación sigue siendo reproducible sin editar archi
 | — | `docs` | READMEs (raíz, code, web, contrato) y guía de uso | ⏳ |
 
 El frontend avanza en paralelo a cada fase backend una vez publicada su release de contrato.
+
+W1 (2026-12-29): frontend en el mismo repositorio, cliente generado desde el contrato
+oficial 0.9.0 con SHA-256 verificado, resumen con datos reales, evaluaciones paginadas
+y catálogo de métricas filtrable. Pasan 18 pruebas unitarias/de componentes y 16 pruebas
+de navegador (Chromium escritorio/móvil), además de lint, TypeScript strict y build.
+Imagen Nginx construida y probada contra la API local: 30 evaluaciones y 35 métricas,
+sin errores de consola ni desbordamiento de página en móvil. Configuración OIDC y
+sesión/cierre de sesión comprobadas con fixtures; la integración con un proveedor OIDC
+real requiere configurar su issuer y cliente. Los componentes de formularios/tablas
+avanzadas, gráficos y editores se incorporarán con las pantallas W2–W6; W1 no implementa
+la creación ni ejecución de evaluaciones. [Guía del frontend](../web/README.md).
 
 ## 6. Notas y riesgos
 - **APIs privadas de DeepEval** (`_trace_dict`) → aisladas en el adaptador, con tests de
