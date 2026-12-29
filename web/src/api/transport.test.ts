@@ -12,6 +12,38 @@ afterEach(() => {
 });
 beforeEach(() => configureTransport("http://localhost/api/", () => "test-token"));
 describe("API transport", () => {
+  it("returns a raw response for JSONL downloads without parsing them as JSON", async () => {
+    const content = '{"kind":"SINGLE_TURN","input":"A"}\n{"kind":"SINGLE_TURN","input":"B"}\n';
+    server.use(
+      http.get(
+        "http://localhost/api/export",
+        () => new HttpResponse(content, { headers: { "Content-Type": "application/x-ndjson" } }),
+      ),
+    );
+    const response = await request<Response>("/export", { responseType: "response" });
+    expect(await response.text()).toBe(content);
+  });
+  it("shows public client-validation details but hides server internals", async () => {
+    server.use(
+      http.post("http://localhost/api/case", () =>
+        HttpResponse.json(
+          { detail: "Expected output is required by EXACT_MATCH" },
+          { status: 422 },
+        ),
+      ),
+    );
+    await expect(request("/case", { method: "POST" })).rejects.toThrow(
+      "Expected output is required",
+    );
+    server.use(
+      http.post("http://localhost/api/case", () =>
+        HttpResponse.json({ detail: "private server traceback" }, { status: 500 }),
+      ),
+    );
+    await expect(request("/case", { method: "POST" })).rejects.not.toThrow(
+      "private server traceback",
+    );
+  });
   it("prefixes requests and forwards the bearer token without cookies", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     server.use(

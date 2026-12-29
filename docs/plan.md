@@ -380,7 +380,7 @@ inmutable con SHA-256; la generación sigue siendo reproducible sin editar archi
 | 8 | `contract-v080` + `back-optimizer` | Jobs de PromptOptimizer (GEPA) → candidatos → experimento | ✅ implementación y demo verificadas; contrato app-devtools#100, backend #70 sobre fase 7; 1.278 tests pasan y cobertura 98,35% |
 | 9 | `contract-v090` + `back-trace-import` | `POST /v1/traces` (StandardLoggingPayload) + trace-runs | ✅ implementada y validada; contrato app-devtools#102, backend #72; pendientes de revisión/merge |
 | W1 | `web-scaffold` | Stack, layout, tema, auth OIDC/dev, config runtime, cliente orval, Docker, CI | ✅ implementada y validada; issue #73, rama `feature/GH-73-web-foundation`; pendiente de revisión/merge |
-| W2 | `web-evaluations` | Suites, casos, editor de scorecard, runs, resultados (estado `ERROR` y `summary`), visor de traza (previews + `/trace`) y auditoría | ⏳ |
+| W2 | `web-evaluations` | Suites, casos, editor de scorecard, runs, resultados (estado `ERROR` y `summary`), visor de traza (previews + `/trace`) y auditoría | ✅ implementada y validada; issue #75, rama `feature/GH-75-web-evaluations`; pendiente de revisión/merge |
 | W3 | `web-experiments` | Experimentos, leaderboard, Pareto, Elo, heatmap y comparación de runs | ⏳ |
 | W4 | `web-prompts` | Registro, diff de versiones y optimizador | ⏳ |
 | W5 | `web-reliability` | Anotación y calibración | ⏳ |
@@ -399,6 +399,17 @@ sesión/cierre de sesión comprobadas con fixtures; la integración con un prove
 real requiere configurar su issuer y cliente. Los componentes de formularios/tablas
 avanzadas, gráficos y editores se incorporarán con las pantallas W2–W6; W1 no implementa
 la creación ni ejecución de evaluaciones. [Guía del frontend](../web/README.md).
+
+W2 (2026-12-29): creación/edición de suites y scorecards con catálogo, casos de los
+tres tipos, importación/exportación JSONL validada, ejecución de suite/caso, cancelación,
+polling, historial, baseline, pass@k/pass^k y resultados filtrables. Visor de evidencia
+con traza completa, waterfall y auditoría; valores desconocidos y errores diferenciados.
+Pasan 34 tests unitarios y 24 pruebas de navegador escritorio/móvil, lint, tipos y build.
+Generación reproducible sin cambios en el cliente oficial 0.9.0. Demo real con API,
+PostgreSQL, LiteLLM y modelo local: edición, roundtrip JSONL, dos intentos completados
+sin errores técnicos, baseline configurado/eliminado, trazas e interfaz móvil.
+La referencia esperada se etiqueta como caso actual, no como snapshot inmutable.
+El script opt-in `WEB_SMOKE_WRITE=1 pnpm test:live` conserva los datos sintéticos.
 
 ## 6. Notas y riesgos
 - **APIs privadas de DeepEval** (`_trace_dict`) → aisladas en el adaptador, con tests de

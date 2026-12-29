@@ -1,10 +1,16 @@
 # Evalscore web
 
-Frontend W1 lives beside the backend in this repository. It provides a responsive
-workspace, light/dark theme, a read-only evaluation list with server pagination,
-and a searchable metric catalog. Counts come from the API; no demo data is bundled
-into the application. Authoring, execution, results and the remaining workspaces
-belong to W2–W6 in [the plan](../docs/plan.md).
+The frontend lives beside the backend in this repository. W1 and W2 provide a
+responsive workspace, light/dark theme, evaluation and scorecard authoring,
+single-turn/multi-turn/trajectory cases, JSONL import/export, execution and
+cancellation, result filtering, complete traces and decision evidence. Run history
+includes pass-rate trends and baseline management. Counts come from the API; no
+demo data is bundled into the application. See [the plan](../docs/plan.md) for W3–W6.
+
+Unknown scores and costs remain unknown; errors are distinct from failed metrics.
+The evidence drawer labels expected output as the current case reference because
+that endpoint does not expose an immutable case snapshot. Evaluation and prompt
+snapshots shown on the run page are the persisted snapshots.
 
 ## Run locally
 
@@ -90,6 +96,8 @@ Transport tests use MSW. Browser tests intercept only test requests and cover
 API-backed rendering, pagination, search, empty/error/retry states, responsive
 navigation, persistent theme, invalid configuration, the OIDC sign-in barrier and
 authenticated session/local sign-out behavior.
+W2 tests cover suite/case authoring, JSONL validation and downloads, run polling,
+error results, cancellation, full trace inspection and baseline removal.
 The backend integration suite stays in `code/`; these tests do not call paid models.
 An actual OIDC deployment still needs its issuer/client configuration validated
 against that environment.
@@ -97,3 +105,19 @@ against that environment.
 The `Verify web frontend` workflow also builds the unprivileged Nginx image and
 validates both Compose profiles. Generated files are excluded from formatting;
 application code remains linted and type-checked.
+
+For an opt-in smoke against the local demo stack (API, database, LiteLLM and local
+model running, plus the built web image):
+
+```bash
+WEB_SMOKE_WRITE=1 pnpm test:live
+```
+
+This creates persistent synthetic suites/cases/runs, invokes `local-gateway` /
+`local-model`, round-trips JSONL, sets/clears the baseline and checks desktop/mobile
+evidence. It prints the created URLs and saves screenshots under `/tmp/evalscore-w2-*`.
+Override `WEB_SMOKE_ORIGIN`, `WEB_SMOKE_PROFILE` and `WEB_SMOKE_MODEL` for a different
+local setup. Normal CI browser tests use fixtures and do not invoke models.
+
+Nginx permits inline styles for CodeMirror and Recharts runtime rendering; scripts
+remain restricted to the same origin by the Content Security Policy.
