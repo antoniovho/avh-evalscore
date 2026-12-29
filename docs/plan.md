@@ -381,7 +381,7 @@ inmutable con SHA-256; la generación sigue siendo reproducible sin editar archi
 | 9 | `contract-v090` + `back-trace-import` | `POST /v1/traces` (StandardLoggingPayload) + trace-runs | ✅ implementada y validada; contrato app-devtools#102, backend #72; pendientes de revisión/merge |
 | W1 | `web-scaffold` | Stack, layout, tema, auth OIDC/dev, config runtime, cliente orval, Docker, CI | ✅ implementada y validada; issue #73, rama `feature/GH-73-web-foundation`; pendiente de revisión/merge |
 | W2 | `web-evaluations` | Suites, casos, editor de scorecard, runs, resultados (estado `ERROR` y `summary`), visor de traza (previews + `/trace`) y auditoría | ✅ implementada y validada; issue #75, rama `feature/GH-75-web-evaluations`; pendiente de revisión/merge |
-| W3 | `web-experiments` | Experimentos, leaderboard, Pareto, Elo, heatmap y comparación de runs | ⏳ |
+| W3 | `web-experiments` | Experimentos, leaderboard, Pareto, Elo, heatmap y comparación de runs | ✅ implementada y validada; issue #78, rama `feature/GH-78-web-experiments` dependiente de W2; pendiente de revisión/merge |
 | W4 | `web-prompts` | Registro, diff de versiones y optimizador | ⏳ |
 | W5 | `web-reliability` | Anotación y calibración | ⏳ |
 | W6 | `web-traces` | Trazas importadas + evaluar | ⏳ |
@@ -410,6 +410,19 @@ PostgreSQL, LiteLLM y modelo local: edición, roundtrip JSONL, dos intentos comp
 sin errores técnicos, baseline configurado/eliminado, trazas e interfaz móvil.
 La referencia esperada se etiqueta como caso actual, no como snapshot inmutable.
 El script opt-in `WEB_SMOKE_WRITE=1 pnpm test:live` conserva los datos sintéticos.
+
+W3 (2026-12-29): asistente de experimentos con selección paginada de suite, variantes
+con modelo/prompt/parámetros, baseline, repeticiones y arena opcional. Revisión del
+número de ejecuciones antes de crear; progreso con polling. Leaderboard con IC,
+pass@k/pass^k, Elo y origen SCORE/ARENA; gráfico Pareto calidad/coste/latencia,
+heatmap paginado con carga completa de intentos y matriz de confusión de tools.
+Comparaciones con baseline configurado o explícito, deltas, regresiones, significancia
+y veredicto/checks del gate. Pasan 41 tests unitarios y 30 pruebas de navegador,
+lint, tipos y build. Demo local real: dos variantes completadas sin errores técnicos,
+leaderboard, heatmap, baseline y comparación con gate; escritorio y móvil.
+Arena correcta/fallida, costes conocidos y confusión de herramientas tienen fixtures
+deterministas de navegador. `WEB_SMOKE_WRITE=1 pnpm test:live:experiments` reproduce
+el flujo real y conserva los datos. Contrato oficial 0.9.0, sin cambios de backend.
 
 ## 6. Notas y riesgos
 - **APIs privadas de DeepEval** (`_trace_dict`) → aisladas en el adaptador, con tests de
