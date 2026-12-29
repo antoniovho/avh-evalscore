@@ -2,10 +2,13 @@
 COMPOSE ?= docker compose
 DEMO = $(COMPOSE) --profile demo
 
-.PHONY: up demo db seed logs ps down clean verify
+.PHONY: up web demo db seed logs ps down clean verify
 
 up: ## Postgres, migrations and the API on http://localhost:8080
 	$(COMPOSE) up -d --build --wait
+
+web: ## API + frontend workspace on http://localhost:5173
+	$(COMPOSE) --profile web up -d --build --wait
 
 demo: ## up + Ollama (model pull on first run) and the LiteLLM proxy
 	$(DEMO) up -d --build --wait
@@ -26,10 +29,10 @@ ps:
 	$(DEMO) ps -a
 
 down:
-	$(DEMO) down
+	$(DEMO) --profile web down
 
 clean: ## Stop and delete local data (database and downloaded models)
-	$(DEMO) down --volumes
+	$(DEMO) --profile web down --volumes
 
 verify:
 	$(MAKE) -C code verify

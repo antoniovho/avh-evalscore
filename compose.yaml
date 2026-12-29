@@ -11,6 +11,16 @@ x-database: &database
   DATABASE_PASSWORD: admin
 
 services:
+  web:
+    image: avh-evalscore-web:local
+    build: ./web
+    profiles: [web]
+    ports:
+      - "127.0.0.1:${WEB_PORT:-5173}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+
   postgres:
     image: postgres:15.20
     environment:
