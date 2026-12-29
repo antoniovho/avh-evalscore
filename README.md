@@ -8,6 +8,11 @@ The OpenAPI source is at
 
 ## Local stack
 
+The React frontend lives in [`web/`](web/README.md), in the same repository as the
+backend. Run `make web` and open <http://localhost:5173> for the W1 workspace:
+evaluation overview, paginated evaluation library and searchable metric catalog.
+Authoring and execution screens will follow in W2–W6.
+
 Docker Compose starts PostgreSQL, applies migrations and serves the API:
 
 ```bash
