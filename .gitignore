@@ -19,3 +19,10 @@ code/contracts/*
 code/contracts/open_api/*
 !code/contracts/open_api/avh-evalscore-api.yml
 .vscode/
+node_modules/
+web/coverage/
+web/playwright-report/
+web/test-results/
+web/.tanstack/
+!web/contracts/
+!web/contracts/openapi.yml
