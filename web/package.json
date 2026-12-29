@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:live": "node scripts/smoke-local.mjs",
+    "test:live:experiments": "node scripts/smoke-experiments.mjs",
     "contract:sync": "node scripts/contract-sync.mjs",
     "contract:verify": "node scripts/contract-sync.mjs --verify",
     "api:generate": "pnpm contract:verify && orval",
