@@ -34,7 +34,7 @@ dev = [
   "pytest-mock>=3.14,<4.0",
   "ruff>=0.9,<1.0",
   "openapi-contract-toolkit @ https://github.com/antoniovho/openapi-contract-toolkit/releases/download/v0.4.0/openapi_contract_toolkit-0.4.0-py3-none-any.whl#sha256=7c2453147e64b04c4595a13f43a378611f2f4700ab64ca1fa0badde107230d2b",
-  "openapi-schema-validator>=0.6,<0.7",
+  "openapi-schema-validator>=0.6,<0.10",
 ]
 
 [tool.openapi-contracts]
