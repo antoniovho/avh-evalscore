@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import type { Evaluation } from "../api/generated/models";
 
 export function EvaluationTable({ evaluations }: { evaluations: Evaluation[] }) {
@@ -5,9 +6,7 @@ export function EvaluationTable({ evaluations }: { evaluations: Evaluation[] }) 
     return (
       <div className="data-state">
         <strong>No evaluations yet</strong>
-        <p>
-          Create your first evaluation through the API or run the demo to populate this workspace.
-        </p>
+        <p>Create your first evaluation to define its target and scorecard.</p>
       </div>
     );
   return (
@@ -26,7 +25,13 @@ export function EvaluationTable({ evaluations }: { evaluations: Evaluation[] }) 
           {evaluations.map((evaluation) => (
             <tr key={evaluation.id}>
               <td>
-                <span className="table-title">{evaluation.name}</span>
+                <Link
+                  className="table-title text-link"
+                  to="/evaluations/$evaluationId"
+                  params={{ evaluationId: evaluation.id }}
+                >
+                  {evaluation.name}
+                </Link>
                 <small>{evaluation.description || evaluation.id}</small>
               </td>
               <td>

@@ -12,6 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as EvaluationsRouteImport } from './routes/evaluations'
 import { Route as MetricsRouteImport } from './routes/metrics'
+import { Route as EvaluationsEvaluationIdRouteImport } from './routes/evaluations_.$evaluationId'
+import { Route as EvaluationsNewRouteImport } from './routes/evaluations_.new'
+import { Route as RunsRunIdRouteImport } from './routes/runs.$runId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +31,81 @@ const MetricsRoute = MetricsRouteImport.update({
   path: '/metrics',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EvaluationsEvaluationIdRoute = EvaluationsEvaluationIdRouteImport.update({
+  id: '/evaluations_/$evaluationId',
+  path: '/evaluations/$evaluationId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EvaluationsNewRoute = EvaluationsNewRouteImport.update({
+  id: '/evaluations_/new',
+  path: '/evaluations/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RunsRunIdRoute = RunsRunIdRouteImport.update({
+  id: '/runs/$runId',
+  path: '/runs/$runId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/evaluations': typeof EvaluationsRoute
   '/metrics': typeof MetricsRoute
+  '/evaluations/$evaluationId': typeof EvaluationsEvaluationIdRoute
+  '/evaluations/new': typeof EvaluationsNewRoute
+  '/runs/$runId': typeof RunsRunIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/evaluations': typeof EvaluationsRoute
   '/metrics': typeof MetricsRoute
+  '/evaluations/$evaluationId': typeof EvaluationsEvaluationIdRoute
+  '/evaluations/new': typeof EvaluationsNewRoute
+  '/runs/$runId': typeof RunsRunIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/evaluations': typeof EvaluationsRoute
   '/metrics': typeof MetricsRoute
+  '/evaluations_/$evaluationId': typeof EvaluationsEvaluationIdRoute
+  '/evaluations_/new': typeof EvaluationsNewRoute
+  '/runs/$runId': typeof RunsRunIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/evaluations' | '/metrics'
+  fullPaths:
+    | '/'
+    | '/evaluations'
+    | '/metrics'
+    | '/evaluations/$evaluationId'
+    | '/evaluations/new'
+    | '/runs/$runId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/evaluations' | '/metrics'
-  id: '__root__' | '/' | '/evaluations' | '/metrics'
+  to:
+    | '/'
+    | '/evaluations'
+    | '/metrics'
+    | '/evaluations/$evaluationId'
+    | '/evaluations/new'
+    | '/runs/$runId'
+  id:
+    | '__root__'
+    | '/'
+    | '/evaluations'
+    | '/metrics'
+    | '/evaluations_/$evaluationId'
+    | '/evaluations_/new'
+    | '/runs/$runId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   EvaluationsRoute: typeof EvaluationsRoute
   MetricsRoute: typeof MetricsRoute
+  EvaluationsEvaluationIdRoute: typeof EvaluationsEvaluationIdRoute
+  EvaluationsNewRoute: typeof EvaluationsNewRoute
+  RunsRunIdRoute: typeof RunsRunIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +131,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MetricsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/evaluations_/$evaluationId': {
+      id: '/evaluations_/$evaluationId'
+      path: '/evaluations/$evaluationId'
+      fullPath: '/evaluations/$evaluationId'
+      preLoaderRoute: typeof EvaluationsEvaluationIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/evaluations_/new': {
+      id: '/evaluations_/new'
+      path: '/evaluations/new'
+      fullPath: '/evaluations/new'
+      preLoaderRoute: typeof EvaluationsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/runs/$runId': {
+      id: '/runs/$runId'
+      path: '/runs/$runId'
+      fullPath: '/runs/$runId'
+      preLoaderRoute: typeof RunsRunIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +159,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   EvaluationsRoute: EvaluationsRoute,
   MetricsRoute: MetricsRoute,
+  EvaluationsEvaluationIdRoute: EvaluationsEvaluationIdRoute,
+  EvaluationsNewRoute: EvaluationsNewRoute,
+  RunsRunIdRoute: RunsRunIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
