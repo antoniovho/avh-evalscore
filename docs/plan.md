@@ -424,6 +424,24 @@ Arena correcta/fallida, costes conocidos y confusión de herramientas tienen fix
 deterministas de navegador. `WEB_SMOKE_WRITE=1 pnpm test:live:experiments` reproduce
 el flujo real y conserva los datos. Contrato oficial 0.9.0, sin cambios de backend.
 
+W4 (2026-12-30): registro LOCAL con creación, versiones inmutables paginadas,
+contenido de la primera versión, procedencia y diff posicional de roles/contenido.
+El editor parte de la versión seleccionada, mantiene identidad estable de mensajes,
+valida límites y variables como el backend y bloquea envíos duplicados.
+Catálogo LiteLLM por perfil en solo lectura, incluyendo disponibilidad y plantillas
+no expuestas. Optimizador con preflight del run COMPLETED/LOCAL, selección de métricas,
+iteraciones/candidatos/semilla, jobs paginados, progreso y errores. Inspección de
+candidatos frente al baseline y creación de experimento con **todos** los candidatos
+(comportamiento del contrato 0.9.0), repeticiones configurables y enlace al resultado.
+Se corrige también W3: estadísticas ausentes no etiquetan un candidato como baseline.
+Verificación: 44 tests unitarios y 44 pruebas de navegador escritorio/móvil, lint,
+tipos y build. Demo local real completa: creación/versionado, catálogo remoto,
+run de origen, GEPA, candidato persistido y experimento de dos variantes sin errores
+técnicos. El candidato real quedó sin cambios, mostrado explícitamente; la prueba
+no afirma una mejora de calidad. `WEB_SMOKE_WRITE=1 pnpm test:live:prompts` reproduce
+el flujo, conserva datos y guarda capturas. No requiere cambios de contrato/backend.
+PR #81 depende de #79; no se ha realizado ningún merge ni release.
+
 ## 6. Notas y riesgos
 - **APIs privadas de DeepEval** (`_trace_dict`) → aisladas en el adaptador, con tests de
   contrato y deepeval fijado a una minor (4.3). La semántica de las métricas puede cambiar entre
