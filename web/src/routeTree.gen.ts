@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as EvaluationsRouteImport } from './routes/evaluations'
 import { Route as ExperimentsRouteImport } from './routes/experiments'
 import { Route as MetricsRouteImport } from './routes/metrics'
+import { Route as PromptOptimizationsRouteImport } from './routes/prompt-optimizations'
 import { Route as PromptsRouteImport } from './routes/prompts'
 import { Route as EvaluationsEvaluationIdRouteImport } from './routes/evaluations_.$evaluationId'
 import { Route as EvaluationsNewRouteImport } from './routes/evaluations_.new'
@@ -41,6 +42,11 @@ const ExperimentsRoute = ExperimentsRouteImport.update({
 const MetricsRoute = MetricsRouteImport.update({
   id: '/metrics',
   path: '/metrics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PromptOptimizationsRoute = PromptOptimizationsRouteImport.update({
+  id: '/prompt-optimizations',
+  path: '/prompt-optimizations',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PromptsRoute = PromptsRouteImport.update({
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/evaluations': typeof EvaluationsRoute
   '/experiments': typeof ExperimentsRoute
   '/metrics': typeof MetricsRoute
+  '/prompt-optimizations': typeof PromptOptimizationsRoute
   '/prompts': typeof PromptsRoute
   '/evaluations/$evaluationId': typeof EvaluationsEvaluationIdRoute
   '/evaluations/new': typeof EvaluationsNewRoute
@@ -109,6 +116,7 @@ export interface FileRoutesByTo {
   '/evaluations': typeof EvaluationsRoute
   '/experiments': typeof ExperimentsRoute
   '/metrics': typeof MetricsRoute
+  '/prompt-optimizations': typeof PromptOptimizationsRoute
   '/prompts': typeof PromptsRoute
   '/evaluations/$evaluationId': typeof EvaluationsEvaluationIdRoute
   '/evaluations/new': typeof EvaluationsNewRoute
@@ -125,6 +133,7 @@ export interface FileRoutesById {
   '/evaluations': typeof EvaluationsRoute
   '/experiments': typeof ExperimentsRoute
   '/metrics': typeof MetricsRoute
+  '/prompt-optimizations': typeof PromptOptimizationsRoute
   '/prompts': typeof PromptsRoute
   '/evaluations_/$evaluationId': typeof EvaluationsEvaluationIdRoute
   '/evaluations_/new': typeof EvaluationsNewRoute
@@ -142,6 +151,7 @@ export interface FileRouteTypes {
     | '/evaluations'
     | '/experiments'
     | '/metrics'
+    | '/prompt-optimizations'
     | '/prompts'
     | '/evaluations/$evaluationId'
     | '/evaluations/new'
@@ -157,6 +167,7 @@ export interface FileRouteTypes {
     | '/evaluations'
     | '/experiments'
     | '/metrics'
+    | '/prompt-optimizations'
     | '/prompts'
     | '/evaluations/$evaluationId'
     | '/evaluations/new'
@@ -172,6 +183,7 @@ export interface FileRouteTypes {
     | '/evaluations'
     | '/experiments'
     | '/metrics'
+    | '/prompt-optimizations'
     | '/prompts'
     | '/evaluations_/$evaluationId'
     | '/evaluations_/new'
@@ -188,6 +200,7 @@ export interface RootRouteChildren {
   EvaluationsRoute: typeof EvaluationsRoute
   ExperimentsRoute: typeof ExperimentsRoute
   MetricsRoute: typeof MetricsRoute
+  PromptOptimizationsRoute: typeof PromptOptimizationsRoute
   PromptsRoute: typeof PromptsRoute
   EvaluationsEvaluationIdRoute: typeof EvaluationsEvaluationIdRoute
   EvaluationsNewRoute: typeof EvaluationsNewRoute
@@ -227,6 +240,13 @@ declare module '@tanstack/react-router' {
       path: '/metrics'
       fullPath: '/metrics'
       preLoaderRoute: typeof MetricsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prompt-optimizations': {
+      id: '/prompt-optimizations'
+      path: '/prompt-optimizations'
+      fullPath: '/prompt-optimizations'
+      preLoaderRoute: typeof PromptOptimizationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/prompts': {
@@ -300,6 +320,7 @@ const rootRouteChildren: RootRouteChildren = {
   EvaluationsRoute: EvaluationsRoute,
   ExperimentsRoute: ExperimentsRoute,
   MetricsRoute: MetricsRoute,
+  PromptOptimizationsRoute: PromptOptimizationsRoute,
   PromptsRoute: PromptsRoute,
   EvaluationsEvaluationIdRoute: EvaluationsEvaluationIdRoute,
   EvaluationsNewRoute: EvaluationsNewRoute,

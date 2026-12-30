@@ -382,7 +382,7 @@ inmutable con SHA-256; la generación sigue siendo reproducible sin editar archi
 | W1 | `web-scaffold` | Stack, layout, tema, auth OIDC/dev, config runtime, cliente orval, Docker, CI | ✅ implementada y validada; issue #73, rama `feature/GH-73-web-foundation`; pendiente de revisión/merge |
 | W2 | `web-evaluations` | Suites, casos, editor de scorecard, runs, resultados (estado `ERROR` y `summary`), visor de traza (previews + `/trace`) y auditoría | ✅ implementada y validada; issue #75, rama `feature/GH-75-web-evaluations`; pendiente de revisión/merge |
 | W3 | `web-experiments` | Experimentos, leaderboard, Pareto, Elo, heatmap y comparación de runs | ✅ implementada y validada; issue #78, rama `feature/GH-78-web-experiments` dependiente de W2; pendiente de revisión/merge |
-| W4 | `web-prompts` | Registro, diff de versiones y optimizador | ⏳ implementación iniciada; issue #80, rama `feature/GH-80-web-prompts` dependiente de W3 |
+| W4 | `web-prompts` | Registro, diff de versiones y optimizador | ✅ implementada y validada; issue #80, PR #81, rama `feature/GH-80-web-prompts` dependiente de W3; pendiente de revisión/merge |
 | W5 | `web-reliability` | Anotación y calibración | ⏳ |
 | W6 | `web-traces` | Trazas importadas + evaluar | ⏳ |
 | — | `docs` | READMEs (raíz, code, web, contrato) y guía de uso | ⏳ |

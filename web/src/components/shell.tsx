@@ -68,6 +68,10 @@ export function Shell() {
             <FileText size={18} />
             Prompts
           </Link>
+          <Link to="/prompt-optimizations" onClick={() => setMenuOpen(false)}>
+            <FileText size={18} />
+            Optimizations
+          </Link>
         </nav>
         <div className="sidebar-note">
           <span className="small-dot" />
