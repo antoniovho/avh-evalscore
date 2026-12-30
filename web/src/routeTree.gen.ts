@@ -15,6 +15,7 @@ import { Route as ExperimentsRouteImport } from './routes/experiments'
 import { Route as MetricsRouteImport } from './routes/metrics'
 import { Route as PromptOptimizationsRouteImport } from './routes/prompt-optimizations'
 import { Route as PromptsRouteImport } from './routes/prompts'
+import { Route as TracesRouteImport } from './routes/traces'
 import { Route as EvaluationsEvaluationIdRouteImport } from './routes/evaluations_.$evaluationId'
 import { Route as EvaluationsNewRouteImport } from './routes/evaluations_.new'
 import { Route as ExperimentsExperimentIdRouteImport } from './routes/experiments_.$experimentId'
@@ -22,6 +23,7 @@ import { Route as ExperimentsNewRouteImport } from './routes/experiments_.new'
 import { Route as PromptsPromptIdRouteImport } from './routes/prompts_.$promptId'
 import { Route as PromptsNewRouteImport } from './routes/prompts_.new'
 import { Route as RunsRunIdRouteImport } from './routes/runs.$runId'
+import { Route as TracesTraceIdRouteImport } from './routes/traces_.$traceId'
 import { Route as EvaluationsEvaluationIdCalibrationRouteImport } from './routes/evaluations_.$evaluationId_.calibration'
 import { Route as RunsRunIdCalibrationRouteImport } from './routes/runs.$runId_.calibration'
 import { Route as RunsRunIdCompareRouteImport } from './routes/runs.$runId_.compare'
@@ -54,6 +56,11 @@ const PromptOptimizationsRoute = PromptOptimizationsRouteImport.update({
 const PromptsRoute = PromptsRouteImport.update({
   id: '/prompts',
   path: '/prompts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TracesRoute = TracesRouteImport.update({
+  id: '/traces',
+  path: '/traces',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EvaluationsEvaluationIdRoute = EvaluationsEvaluationIdRouteImport.update({
@@ -91,6 +98,11 @@ const RunsRunIdRoute = RunsRunIdRouteImport.update({
   path: '/runs/$runId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TracesTraceIdRoute = TracesTraceIdRouteImport.update({
+  id: '/traces_/$traceId',
+  path: '/traces/$traceId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EvaluationsEvaluationIdCalibrationRoute =
   EvaluationsEvaluationIdCalibrationRouteImport.update({
     id: '/evaluations_/$evaluationId_/calibration',
@@ -115,6 +127,7 @@ export interface FileRoutesByFullPath {
   '/metrics': typeof MetricsRoute
   '/prompt-optimizations': typeof PromptOptimizationsRoute
   '/prompts': typeof PromptsRoute
+  '/traces': typeof TracesRoute
   '/evaluations/$evaluationId': typeof EvaluationsEvaluationIdRoute
   '/evaluations/new': typeof EvaluationsNewRoute
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
@@ -122,6 +135,7 @@ export interface FileRoutesByFullPath {
   '/prompts/$promptId': typeof PromptsPromptIdRoute
   '/prompts/new': typeof PromptsNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
+  '/traces/$traceId': typeof TracesTraceIdRoute
   '/evaluations/$evaluationId/calibration': typeof EvaluationsEvaluationIdCalibrationRoute
   '/runs/$runId/calibration': typeof RunsRunIdCalibrationRoute
   '/runs/$runId/compare': typeof RunsRunIdCompareRoute
@@ -133,6 +147,7 @@ export interface FileRoutesByTo {
   '/metrics': typeof MetricsRoute
   '/prompt-optimizations': typeof PromptOptimizationsRoute
   '/prompts': typeof PromptsRoute
+  '/traces': typeof TracesRoute
   '/evaluations/$evaluationId': typeof EvaluationsEvaluationIdRoute
   '/evaluations/new': typeof EvaluationsNewRoute
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
@@ -140,6 +155,7 @@ export interface FileRoutesByTo {
   '/prompts/$promptId': typeof PromptsPromptIdRoute
   '/prompts/new': typeof PromptsNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
+  '/traces/$traceId': typeof TracesTraceIdRoute
   '/evaluations/$evaluationId/calibration': typeof EvaluationsEvaluationIdCalibrationRoute
   '/runs/$runId/calibration': typeof RunsRunIdCalibrationRoute
   '/runs/$runId/compare': typeof RunsRunIdCompareRoute
@@ -152,6 +168,7 @@ export interface FileRoutesById {
   '/metrics': typeof MetricsRoute
   '/prompt-optimizations': typeof PromptOptimizationsRoute
   '/prompts': typeof PromptsRoute
+  '/traces': typeof TracesRoute
   '/evaluations_/$evaluationId': typeof EvaluationsEvaluationIdRoute
   '/evaluations_/new': typeof EvaluationsNewRoute
   '/experiments_/$experimentId': typeof ExperimentsExperimentIdRoute
@@ -159,6 +176,7 @@ export interface FileRoutesById {
   '/prompts_/$promptId': typeof PromptsPromptIdRoute
   '/prompts_/new': typeof PromptsNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
+  '/traces_/$traceId': typeof TracesTraceIdRoute
   '/evaluations_/$evaluationId_/calibration': typeof EvaluationsEvaluationIdCalibrationRoute
   '/runs/$runId_/calibration': typeof RunsRunIdCalibrationRoute
   '/runs/$runId_/compare': typeof RunsRunIdCompareRoute
@@ -172,6 +190,7 @@ export interface FileRouteTypes {
     | '/metrics'
     | '/prompt-optimizations'
     | '/prompts'
+    | '/traces'
     | '/evaluations/$evaluationId'
     | '/evaluations/new'
     | '/experiments/$experimentId'
@@ -179,6 +198,7 @@ export interface FileRouteTypes {
     | '/prompts/$promptId'
     | '/prompts/new'
     | '/runs/$runId'
+    | '/traces/$traceId'
     | '/evaluations/$evaluationId/calibration'
     | '/runs/$runId/calibration'
     | '/runs/$runId/compare'
@@ -190,6 +210,7 @@ export interface FileRouteTypes {
     | '/metrics'
     | '/prompt-optimizations'
     | '/prompts'
+    | '/traces'
     | '/evaluations/$evaluationId'
     | '/evaluations/new'
     | '/experiments/$experimentId'
@@ -197,6 +218,7 @@ export interface FileRouteTypes {
     | '/prompts/$promptId'
     | '/prompts/new'
     | '/runs/$runId'
+    | '/traces/$traceId'
     | '/evaluations/$evaluationId/calibration'
     | '/runs/$runId/calibration'
     | '/runs/$runId/compare'
@@ -208,6 +230,7 @@ export interface FileRouteTypes {
     | '/metrics'
     | '/prompt-optimizations'
     | '/prompts'
+    | '/traces'
     | '/evaluations_/$evaluationId'
     | '/evaluations_/new'
     | '/experiments_/$experimentId'
@@ -215,6 +238,7 @@ export interface FileRouteTypes {
     | '/prompts_/$promptId'
     | '/prompts_/new'
     | '/runs/$runId'
+    | '/traces_/$traceId'
     | '/evaluations_/$evaluationId_/calibration'
     | '/runs/$runId_/calibration'
     | '/runs/$runId_/compare'
@@ -227,6 +251,7 @@ export interface RootRouteChildren {
   MetricsRoute: typeof MetricsRoute
   PromptOptimizationsRoute: typeof PromptOptimizationsRoute
   PromptsRoute: typeof PromptsRoute
+  TracesRoute: typeof TracesRoute
   EvaluationsEvaluationIdRoute: typeof EvaluationsEvaluationIdRoute
   EvaluationsNewRoute: typeof EvaluationsNewRoute
   ExperimentsExperimentIdRoute: typeof ExperimentsExperimentIdRoute
@@ -234,6 +259,7 @@ export interface RootRouteChildren {
   PromptsPromptIdRoute: typeof PromptsPromptIdRoute
   PromptsNewRoute: typeof PromptsNewRoute
   RunsRunIdRoute: typeof RunsRunIdRoute
+  TracesTraceIdRoute: typeof TracesTraceIdRoute
   EvaluationsEvaluationIdCalibrationRoute: typeof EvaluationsEvaluationIdCalibrationRoute
   RunsRunIdCalibrationRoute: typeof RunsRunIdCalibrationRoute
   RunsRunIdCompareRoute: typeof RunsRunIdCompareRoute
@@ -281,6 +307,13 @@ declare module '@tanstack/react-router' {
       path: '/prompts'
       fullPath: '/prompts'
       preLoaderRoute: typeof PromptsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/traces': {
+      id: '/traces'
+      path: '/traces'
+      fullPath: '/traces'
+      preLoaderRoute: typeof TracesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/evaluations_/$evaluationId': {
@@ -332,6 +365,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RunsRunIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/traces_/$traceId': {
+      id: '/traces_/$traceId'
+      path: '/traces/$traceId'
+      fullPath: '/traces/$traceId'
+      preLoaderRoute: typeof TracesTraceIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/evaluations_/$evaluationId_/calibration': {
       id: '/evaluations_/$evaluationId_/calibration'
       path: '/evaluations/$evaluationId/calibration'
@@ -363,6 +403,7 @@ const rootRouteChildren: RootRouteChildren = {
   MetricsRoute: MetricsRoute,
   PromptOptimizationsRoute: PromptOptimizationsRoute,
   PromptsRoute: PromptsRoute,
+  TracesRoute: TracesRoute,
   EvaluationsEvaluationIdRoute: EvaluationsEvaluationIdRoute,
   EvaluationsNewRoute: EvaluationsNewRoute,
   ExperimentsExperimentIdRoute: ExperimentsExperimentIdRoute,
@@ -370,6 +411,7 @@ const rootRouteChildren: RootRouteChildren = {
   PromptsPromptIdRoute: PromptsPromptIdRoute,
   PromptsNewRoute: PromptsNewRoute,
   RunsRunIdRoute: RunsRunIdRoute,
+  TracesTraceIdRoute: TracesTraceIdRoute,
   EvaluationsEvaluationIdCalibrationRoute:
     EvaluationsEvaluationIdCalibrationRoute,
   RunsRunIdCalibrationRoute: RunsRunIdCalibrationRoute,

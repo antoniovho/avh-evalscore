@@ -70,6 +70,11 @@ function RunWorkspace({ runId }: { runId: string }) {
         <div>
           <span className="eyebrow">EVALUATION RUN</span>
           <h1>Run {run.id.slice(0, 8)}</h1>
+          {run.executionMode === "IMPORTED" && (
+            <p className="notice">
+              IMPORTED · External evidence evaluated without invoking the target.
+            </p>
+          )}
           <p>
             <span className={`status status-${run.status.toLowerCase()}`}>{run.status}</span> ·{" "}
             {new Date(run.createdAt).toLocaleString()}
@@ -122,6 +127,19 @@ function RunWorkspace({ runId }: { runId: string }) {
           )}
         </div>
       </div>
+      {run.executionMode === "IMPORTED" && run.traceBindings && (
+        <details className="panel editor-form">
+          <summary>Imported evidence bindings</summary>
+          {run.traceBindings.map((binding) => (
+            <p key={binding.caseId}>
+              Case {binding.caseId} →{" "}
+              <Link to="/traces/$traceId" params={{ traceId: binding.traceId }}>
+                Snapshot {binding.traceId}
+              </Link>
+            </p>
+          ))}
+        </details>
+      )}
       {notice && (
         <p className="notice" role="status">
           {notice}
