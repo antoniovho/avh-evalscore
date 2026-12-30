@@ -13,10 +13,14 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as EvaluationsRouteImport } from './routes/evaluations'
 import { Route as ExperimentsRouteImport } from './routes/experiments'
 import { Route as MetricsRouteImport } from './routes/metrics'
+import { Route as PromptOptimizationsRouteImport } from './routes/prompt-optimizations'
+import { Route as PromptsRouteImport } from './routes/prompts'
 import { Route as EvaluationsEvaluationIdRouteImport } from './routes/evaluations_.$evaluationId'
 import { Route as EvaluationsNewRouteImport } from './routes/evaluations_.new'
 import { Route as ExperimentsExperimentIdRouteImport } from './routes/experiments_.$experimentId'
 import { Route as ExperimentsNewRouteImport } from './routes/experiments_.new'
+import { Route as PromptsPromptIdRouteImport } from './routes/prompts_.$promptId'
+import { Route as PromptsNewRouteImport } from './routes/prompts_.new'
 import { Route as RunsRunIdRouteImport } from './routes/runs.$runId'
 import { Route as RunsRunIdCompareRouteImport } from './routes/runs.$runId_.compare'
 
@@ -40,6 +44,16 @@ const MetricsRoute = MetricsRouteImport.update({
   path: '/metrics',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PromptOptimizationsRoute = PromptOptimizationsRouteImport.update({
+  id: '/prompt-optimizations',
+  path: '/prompt-optimizations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PromptsRoute = PromptsRouteImport.update({
+  id: '/prompts',
+  path: '/prompts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EvaluationsEvaluationIdRoute = EvaluationsEvaluationIdRouteImport.update({
   id: '/evaluations_/$evaluationId',
   path: '/evaluations/$evaluationId',
@@ -60,6 +74,16 @@ const ExperimentsNewRoute = ExperimentsNewRouteImport.update({
   path: '/experiments/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PromptsPromptIdRoute = PromptsPromptIdRouteImport.update({
+  id: '/prompts_/$promptId',
+  path: '/prompts/$promptId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PromptsNewRoute = PromptsNewRouteImport.update({
+  id: '/prompts_/new',
+  path: '/prompts/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RunsRunIdRoute = RunsRunIdRouteImport.update({
   id: '/runs/$runId',
   path: '/runs/$runId',
@@ -76,10 +100,14 @@ export interface FileRoutesByFullPath {
   '/evaluations': typeof EvaluationsRoute
   '/experiments': typeof ExperimentsRoute
   '/metrics': typeof MetricsRoute
+  '/prompt-optimizations': typeof PromptOptimizationsRoute
+  '/prompts': typeof PromptsRoute
   '/evaluations/$evaluationId': typeof EvaluationsEvaluationIdRoute
   '/evaluations/new': typeof EvaluationsNewRoute
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
+  '/prompts/$promptId': typeof PromptsPromptIdRoute
+  '/prompts/new': typeof PromptsNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
   '/runs/$runId/compare': typeof RunsRunIdCompareRoute
 }
@@ -88,10 +116,14 @@ export interface FileRoutesByTo {
   '/evaluations': typeof EvaluationsRoute
   '/experiments': typeof ExperimentsRoute
   '/metrics': typeof MetricsRoute
+  '/prompt-optimizations': typeof PromptOptimizationsRoute
+  '/prompts': typeof PromptsRoute
   '/evaluations/$evaluationId': typeof EvaluationsEvaluationIdRoute
   '/evaluations/new': typeof EvaluationsNewRoute
   '/experiments/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments/new': typeof ExperimentsNewRoute
+  '/prompts/$promptId': typeof PromptsPromptIdRoute
+  '/prompts/new': typeof PromptsNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
   '/runs/$runId/compare': typeof RunsRunIdCompareRoute
 }
@@ -101,10 +133,14 @@ export interface FileRoutesById {
   '/evaluations': typeof EvaluationsRoute
   '/experiments': typeof ExperimentsRoute
   '/metrics': typeof MetricsRoute
+  '/prompt-optimizations': typeof PromptOptimizationsRoute
+  '/prompts': typeof PromptsRoute
   '/evaluations_/$evaluationId': typeof EvaluationsEvaluationIdRoute
   '/evaluations_/new': typeof EvaluationsNewRoute
   '/experiments_/$experimentId': typeof ExperimentsExperimentIdRoute
   '/experiments_/new': typeof ExperimentsNewRoute
+  '/prompts_/$promptId': typeof PromptsPromptIdRoute
+  '/prompts_/new': typeof PromptsNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
   '/runs/$runId_/compare': typeof RunsRunIdCompareRoute
 }
@@ -115,10 +151,14 @@ export interface FileRouteTypes {
     | '/evaluations'
     | '/experiments'
     | '/metrics'
+    | '/prompt-optimizations'
+    | '/prompts'
     | '/evaluations/$evaluationId'
     | '/evaluations/new'
     | '/experiments/$experimentId'
     | '/experiments/new'
+    | '/prompts/$promptId'
+    | '/prompts/new'
     | '/runs/$runId'
     | '/runs/$runId/compare'
   fileRoutesByTo: FileRoutesByTo
@@ -127,10 +167,14 @@ export interface FileRouteTypes {
     | '/evaluations'
     | '/experiments'
     | '/metrics'
+    | '/prompt-optimizations'
+    | '/prompts'
     | '/evaluations/$evaluationId'
     | '/evaluations/new'
     | '/experiments/$experimentId'
     | '/experiments/new'
+    | '/prompts/$promptId'
+    | '/prompts/new'
     | '/runs/$runId'
     | '/runs/$runId/compare'
   id:
@@ -139,10 +183,14 @@ export interface FileRouteTypes {
     | '/evaluations'
     | '/experiments'
     | '/metrics'
+    | '/prompt-optimizations'
+    | '/prompts'
     | '/evaluations_/$evaluationId'
     | '/evaluations_/new'
     | '/experiments_/$experimentId'
     | '/experiments_/new'
+    | '/prompts_/$promptId'
+    | '/prompts_/new'
     | '/runs/$runId'
     | '/runs/$runId_/compare'
   fileRoutesById: FileRoutesById
@@ -152,10 +200,14 @@ export interface RootRouteChildren {
   EvaluationsRoute: typeof EvaluationsRoute
   ExperimentsRoute: typeof ExperimentsRoute
   MetricsRoute: typeof MetricsRoute
+  PromptOptimizationsRoute: typeof PromptOptimizationsRoute
+  PromptsRoute: typeof PromptsRoute
   EvaluationsEvaluationIdRoute: typeof EvaluationsEvaluationIdRoute
   EvaluationsNewRoute: typeof EvaluationsNewRoute
   ExperimentsExperimentIdRoute: typeof ExperimentsExperimentIdRoute
   ExperimentsNewRoute: typeof ExperimentsNewRoute
+  PromptsPromptIdRoute: typeof PromptsPromptIdRoute
+  PromptsNewRoute: typeof PromptsNewRoute
   RunsRunIdRoute: typeof RunsRunIdRoute
   RunsRunIdCompareRoute: typeof RunsRunIdCompareRoute
 }
@@ -190,6 +242,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MetricsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/prompt-optimizations': {
+      id: '/prompt-optimizations'
+      path: '/prompt-optimizations'
+      fullPath: '/prompt-optimizations'
+      preLoaderRoute: typeof PromptOptimizationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prompts': {
+      id: '/prompts'
+      path: '/prompts'
+      fullPath: '/prompts'
+      preLoaderRoute: typeof PromptsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/evaluations_/$evaluationId': {
       id: '/evaluations_/$evaluationId'
       path: '/evaluations/$evaluationId'
@@ -218,6 +284,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExperimentsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/prompts_/$promptId': {
+      id: '/prompts_/$promptId'
+      path: '/prompts/$promptId'
+      fullPath: '/prompts/$promptId'
+      preLoaderRoute: typeof PromptsPromptIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prompts_/new': {
+      id: '/prompts_/new'
+      path: '/prompts/new'
+      fullPath: '/prompts/new'
+      preLoaderRoute: typeof PromptsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/runs/$runId': {
       id: '/runs/$runId'
       path: '/runs/$runId'
@@ -240,10 +320,14 @@ const rootRouteChildren: RootRouteChildren = {
   EvaluationsRoute: EvaluationsRoute,
   ExperimentsRoute: ExperimentsRoute,
   MetricsRoute: MetricsRoute,
+  PromptOptimizationsRoute: PromptOptimizationsRoute,
+  PromptsRoute: PromptsRoute,
   EvaluationsEvaluationIdRoute: EvaluationsEvaluationIdRoute,
   EvaluationsNewRoute: EvaluationsNewRoute,
   ExperimentsExperimentIdRoute: ExperimentsExperimentIdRoute,
   ExperimentsNewRoute: ExperimentsNewRoute,
+  PromptsPromptIdRoute: PromptsPromptIdRoute,
+  PromptsNewRoute: PromptsNewRoute,
   RunsRunIdRoute: RunsRunIdRoute,
   RunsRunIdCompareRoute: RunsRunIdCompareRoute,
 }

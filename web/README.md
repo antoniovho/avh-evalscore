@@ -155,3 +155,34 @@ are additionally exercised with deterministic browser fixtures.
 
 Nginx permits inline styles for CodeMirror and Recharts runtime rendering; scripts
 remain restricted to the same origin by the Content Security Policy.
+
+## Prompts and optimization (W4)
+
+The LOCAL registry creates immutable versions with roles, template text, variables,
+notes and provenance. Version history is paginated; selecting a version displays
+its content, compares roles/text against its predecessor and initializes the new
+version editor. Saving never modifies an existing version. The LiteLLM registry
+is read only and reports provider availability and templates the provider hides.
+
+The optimization workspace checks a source run is COMPLETED with a LOCAL snapshot.
+Choose source metrics (empty selection uses all), iterations, maximum candidates
+and seed. Jobs have paginated history, progress and errors. Select a candidate to
+inspect its diff against the original baseline. **Create experiment evaluates the
+baseline and all candidates**, regardless of the candidate selected for inspection;
+this follows the 0.9.0 API. The resulting experiment links to the W3 leaderboard.
+Unchanged candidates are labelled explicitly and do not imply an improvement.
+
+```bash
+WEB_SMOKE_WRITE=1 pnpm test:live:prompts
+```
+
+Requires the local Compose demo and web services. This opt-in smoke creates a
+prompt and version through the UI, checks the remote catalog, seeds a suite with
+three deliberate quality failures, starts real GEPA through the UI, inspects the
+candidate diff and creates an experiment. It verifies all variants complete
+without technical errors and checks mobile layout. Data is retained; URLs are
+printed and screenshots saved under `/tmp/evalscore-w4-*`. The default timeout is
+15 minutes per asynchronous job (`WEB_SMOKE_TIMEOUT_MS`); model/profile overrides
+match the W3 smoke, with `DEMO_MODEL` selecting the local judge model.
+CI uses deterministic fixtures, including remote template detail, failed jobs,
+invalid source runs, double submissions, version pagination and draft retention.

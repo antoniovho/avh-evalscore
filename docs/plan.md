@@ -382,7 +382,7 @@ inmutable con SHA-256; la generación sigue siendo reproducible sin editar archi
 | W1 | `web-scaffold` | Stack, layout, tema, auth OIDC/dev, config runtime, cliente orval, Docker, CI | ✅ implementada y validada; issue #73, rama `feature/GH-73-web-foundation`; pendiente de revisión/merge |
 | W2 | `web-evaluations` | Suites, casos, editor de scorecard, runs, resultados (estado `ERROR` y `summary`), visor de traza (previews + `/trace`) y auditoría | ✅ implementada y validada; issue #75, rama `feature/GH-75-web-evaluations`; pendiente de revisión/merge |
 | W3 | `web-experiments` | Experimentos, leaderboard, Pareto, Elo, heatmap y comparación de runs | ✅ implementada y validada; issue #78, rama `feature/GH-78-web-experiments` dependiente de W2; pendiente de revisión/merge |
-| W4 | `web-prompts` | Registro, diff de versiones y optimizador | ⏳ |
+| W4 | `web-prompts` | Registro, diff de versiones y optimizador | ✅ implementada y validada; issue #80, PR #81, rama `feature/GH-80-web-prompts` dependiente de W3; pendiente de revisión/merge |
 | W5 | `web-reliability` | Anotación y calibración | ⏳ |
 | W6 | `web-traces` | Trazas importadas + evaluar | ⏳ |
 | — | `docs` | READMEs (raíz, code, web, contrato) y guía de uso | ⏳ |
@@ -423,6 +423,24 @@ leaderboard, heatmap, baseline y comparación con gate; escritorio y móvil.
 Arena correcta/fallida, costes conocidos y confusión de herramientas tienen fixtures
 deterministas de navegador. `WEB_SMOKE_WRITE=1 pnpm test:live:experiments` reproduce
 el flujo real y conserva los datos. Contrato oficial 0.9.0, sin cambios de backend.
+
+W4 (2026-12-30): registro LOCAL con creación, versiones inmutables paginadas,
+contenido de la primera versión, procedencia y diff posicional de roles/contenido.
+El editor parte de la versión seleccionada, mantiene identidad estable de mensajes,
+valida límites y variables como el backend y bloquea envíos duplicados.
+Catálogo LiteLLM por perfil en solo lectura, incluyendo disponibilidad y plantillas
+no expuestas. Optimizador con preflight del run COMPLETED/LOCAL, selección de métricas,
+iteraciones/candidatos/semilla, jobs paginados, progreso y errores. Inspección de
+candidatos frente al baseline y creación de experimento con **todos** los candidatos
+(comportamiento del contrato 0.9.0), repeticiones configurables y enlace al resultado.
+Se corrige también W3: estadísticas ausentes no etiquetan un candidato como baseline.
+Verificación: 44 tests unitarios y 44 pruebas de navegador escritorio/móvil, lint,
+tipos y build. Demo local real completa: creación/versionado, catálogo remoto,
+run de origen, GEPA, candidato persistido y experimento de dos variantes sin errores
+técnicos. El candidato real quedó sin cambios, mostrado explícitamente; la prueba
+no afirma una mejora de calidad. `WEB_SMOKE_WRITE=1 pnpm test:live:prompts` reproduce
+el flujo, conserva datos y guarda capturas. No requiere cambios de contrato/backend.
+PR #81 depende de #79; no se ha realizado ningún merge ni release.
 
 ## 6. Notas y riesgos
 - **APIs privadas de DeepEval** (`_trace_dict`) → aisladas en el adaptador, con tests de
