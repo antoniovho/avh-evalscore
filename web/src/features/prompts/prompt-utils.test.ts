@@ -2,6 +2,16 @@ import { describe, expect, it } from "vitest";
 import { diffMessages, variables } from "./prompt-utils";
 
 describe("prompt utilities", () => {
+  it("matches backend placeholder syntax and deduplicates in appearance order", () => {
+    expect(
+      variables([
+        {
+          role: "system",
+          content: "{{_id}} {{ name }} {{name}} {{a.b}} {{a-b}} {{1name}} {{name2}}",
+        },
+      ]),
+    ).toEqual(["_id", "name", "name2"]);
+  });
   it("extracts variables in first-seen order and marks changed messages", () => {
     const oldMessages = [{ role: "system" as const, content: "Hi {{name}}" }];
     const newMessages = [{ role: "system" as const, content: "Hi {{name}}, {{account}}" }];

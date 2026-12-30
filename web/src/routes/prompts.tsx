@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useListPrompts } from "../api/generated/client";
 import { DataState } from "../components/data-state";
 import { Pager } from "../components/pager";
+import { RemotePrompts } from "../features/prompts/remote-prompts";
 export const Route = createFileRoute("/prompts")({ component: Prompts });
 function Prompts() {
   const [offset, setOffset] = useState(0);
@@ -19,10 +20,12 @@ function Prompts() {
           Create prompt
         </Link>
       </div>
+      <RemotePrompts />
       <DataState pending={query.isPending} error={query.error} retry={() => void query.refetch()} />
       {query.data && (
         <section className="panel">
           <div className="table-scroll">
+            {!query.data.data.length && <p>No local prompts yet.</p>}
             <table>
               <caption className="sr-only">Prompt registry</caption>
               <thead>

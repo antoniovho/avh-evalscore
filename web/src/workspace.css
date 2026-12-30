@@ -6,6 +6,14 @@
   border: 1px solid var(--border);
   border-radius: 9px;
 }
+.editor-form > fieldset,
+.editor-form > form > fieldset {
+  display: grid;
+  gap: 18px;
+}
+.prompt-provenance {
+  overflow-wrap: anywhere;
+}
 fieldset {
   min-width: 0;
   border: 0;

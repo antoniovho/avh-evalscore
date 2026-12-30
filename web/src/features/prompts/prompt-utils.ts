@@ -12,7 +12,7 @@ export function diffMessages(left: PromptMessage[], right: PromptMessage[]) {
 export function variables(messages: PromptMessage[]) {
   const found: string[] = [];
   for (const message of messages)
-    for (const match of message.content.matchAll(/{{\s*([A-Za-z0-9_.-]+)\s*}}/g))
+    for (const match of message.content.matchAll(/{{\s*([A-Za-z_][A-Za-z0-9_]*)\s*}}/g))
       if (!found.includes(match[1])) found.push(match[1]);
   return found;
 }
