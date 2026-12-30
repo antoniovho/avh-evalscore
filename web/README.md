@@ -215,3 +215,33 @@ It checks mobile layout, prints URLs and saves `/tmp/evalscore-w5-*` screenshots
 Annotations are explicitly synthetic and must not be interpreted as independent
 human evidence. CI uses fixtures for invalid/failed saves, missing annotations,
 judge errors, active runs, null statistics, zero agreement and incompatible runs.
+
+## Imported traces and offline evaluation (W6)
+
+**Imported traces** browses stored snapshots with server-side trace/session filters
+and pagination. Detail pages expose final output, the execution waterfall and the
+complete stored snapshot. The external trace identifier and immutable snapshot UUID
+are distinct; case bindings always use the snapshot UUID.
+
+Import JSON accepts a normalized trace object or an array of StandardLoggingPayload
+events, validated against the generated contract (up to 100 events and 5 MiB).
+Equivalent retries reuse stored evidence. Importing does not invoke models.
+
+Select up to 100 snapshots across pages/filters, choose an evaluation, and bind
+each snapshot to a different existing case using the paginated case picker. Review
+the bindings and scorecard before scheduling. Trace runs use one attempt per case,
+pin the evidence and scorecard, and do not invoke the target. Judge-based metrics
+may still call their configured judge. Missing final text and recorded execution
+errors produce ERROR results, not quality failures. Run pages identify IMPORTED
+execution and link back to each source snapshot.
+
+```bash
+WEB_SMOKE_WRITE=1 pnpm test:live:traces
+```
+
+The opt-in local demo imports synthetic success/failure events through the UI,
+checks retry/normalized deduplication, filters and binds both snapshots, then
+evaluates them against an intentionally unavailable HTTP target using EXACT_MATCH.
+It verifies PASSED/ERROR results, source provenance and that the suite repetitions
+remain unchanged. No model calls are needed for this smoke. Data is retained;
+URLs are printed and screenshots saved under `/tmp/evalscore-w6-*`.
