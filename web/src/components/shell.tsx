@@ -2,6 +2,7 @@ import { Link, Outlet } from "@tanstack/react-router";
 import {
   Activity,
   ArrowUpRight,
+  FileText,
   FlaskConical,
   GitCompareArrows,
   LayoutDashboard,
@@ -62,6 +63,10 @@ export function Shell() {
           <Link to="/experiments" onClick={() => setMenuOpen(false)}>
             <GitCompareArrows size={18} />
             Experiments
+          </Link>
+          <Link to="/prompts" onClick={() => setMenuOpen(false)}>
+            <FileText size={18} />
+            Prompts
           </Link>
         </nav>
         <div className="sidebar-note">
