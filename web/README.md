@@ -186,3 +186,32 @@ printed and screenshots saved under `/tmp/evalscore-w4-*`. The default timeout i
 match the W3 smoke, with `DEMO_MODEL` selecting the local judge model.
 CI uses deterministic fixtures, including remote template detail, failed jobs,
 invalid source runs, double submissions, version pagination and draft retention.
+
+## Human annotations and calibration (W5)
+
+Open a completed run, inspect a result and select **Annotate metric**. A human pass/fail
+label and a score in [0, 1] are independently optional; at least one is required.
+Saving replaces the whole annotation, including cleared fields. Deletion requires
+confirmation. Judge results remain unchanged. Annotations on errored metrics are
+allowed but excluded from calibration because there is no judge score.
+
+**Run calibration** uses the run's current annotations. **Evaluation calibration**
+uses annotated completed runs with exactly the current scorecard, listing contributing
+and excluded runs. Both show agreement, Cohen kappa, Spearman correlation, counts,
+the confusion matrix (human reference, judge prediction) and an advisory threshold.
+Score-only annotations contribute to correlation, not label agreement. Unavailable
+statistics remain `—`; zero is displayed as zero. Threshold suggestions never
+change the scorecard or historical results automatically.
+
+```bash
+WEB_SMOKE_WRITE=1 pnpm test:live:reliability
+```
+
+This opt-in smoke creates its own suite and completed run using the local demo
+target. It saves and reloads a synthetic annotation through the UI, replaces it
+with a score-only assessment, checks run/evaluation calibration, changes the
+synthetic suite's scorecard to verify exclusion, then deletes the annotation.
+It checks mobile layout, prints URLs and saves `/tmp/evalscore-w5-*` screenshots.
+Annotations are explicitly synthetic and must not be interpreted as independent
+human evidence. CI uses fixtures for invalid/failed saves, missing annotations,
+judge errors, active runs, null statistics, zero agreement and incompatible runs.
