@@ -6,7 +6,9 @@ single-turn/multi-turn/trajectory cases, JSONL import/export, execution and
 cancellation, result filtering, complete traces and decision evidence. Run history
 includes pass-rate trends and baseline management. Counts come from the API; no
 demo data is bundled into the application. W3 adds experiments and run comparisons;
-see [the plan](../docs/plan.md) for the remaining workspaces.
+W4 adds prompts and optimization, W5 human annotations/calibration, and W6 imported
+traces and offline evaluation. See the [user guide](../docs/user-guide.md) for the
+complete workflow and [the plan](../docs/plan.md) for review status.
 
 Unknown scores and costs remain unknown; errors are distinct from failed metrics.
 The evidence drawer labels expected output as the current case reference because

@@ -5,6 +5,10 @@ them asynchronously. The source OpenAPI contract is maintained in the
 [`antoniovho/app-devtools`](https://github.com/antoniovho/app-devtools)
 repository, under `apis/avh-evalscore/rest`.
 
+The backend and web workspace currently consume published contract **0.9.0**.
+For UI workflows and local demos, see the [user guide](../docs/user-guide.md).
+Backend package version (`pyproject.toml`) and contract version are independent.
+
 The architecture keeps pure domain models in `domain/model/`, input and output ports
 in `application/ports/`, use-case implementations in `application/use_cases/`,
 and integrations in `infrastructure/adapters/`. No company framework is used.
@@ -502,8 +506,8 @@ Apply migration `0007` before starting the new backend. `make demo && make seed`
 phase 6 using explicitly synthetic annotations copied from the judge, including replacement
 and deletion. Those demo labels demonstrate the workflow; they are not human validation.
 
-Phase 6 introduced the 0.7.0 contract extensions. They are included in the current local
-0.8.0 bundle; see the phase 8 section for release sequencing and local generation.
+Phase 6 introduced the 0.7.0 extensions, included in the published 0.9.0 contract
+currently pinned by this project.
 
 
 
@@ -544,8 +548,8 @@ GitHub Actions example using repository variables/secrets and safely quoted inpu
 The demo invokes the installed CLI against the running API and verifies a prompt-v1 run
 while the evaluation keeps prompt v2.
 
-Phase 7 extends the phase 6 contract. Both are included in the local 0.8.0 bundle used
-by phase 8; review the stacked PRs in dependency order before publishing that release.
+Phase 7 extends the phase 6 contract. Both are included in the published 0.9.0
+contract currently pinned by this project.
 
 ### Phase 8: prompt optimization
 
@@ -602,8 +606,9 @@ runs real GEPA through Ollama/LiteLLM, checks candidate origins and change flags
 that the evaluation kept its base prompt, then waits for the candidate experiment and
 its leaderboard. Quality FAIL is valid evidence; execution ERROR fails the demo.
 
-The checked-in bundle is the local **0.8.0** contract from app-devtools PR #100, stacked
-on #98 and #96. The TOML release selector intentionally remains **0.6.0** with the local
-bundle checksum. Regenerate with `uv run generate-source --rest-server --api avh-evalscore-server`; do not run `contract-sync` during this transition. After merging
-contracts in order 6 → 7 → 8, publish 0.8.0 and update the release selector/hash. Backend
-PRs follow the same dependency order; no merge or release is performed by this change.
+The checked-in bundle comes from published **avh-evalscore-api-v0.9.0**; its version
+and SHA-256 are pinned in `pyproject.toml`. Use the contract synchronization commands
+above when adopting a release. A contract PR can still be tested before publication:
+generate from its locally bundled YAML with the corresponding checksum, without
+running `contract-sync` (which fetches the configured published release). Restore
+the published version/checksum together when the reviewed contract is released.
