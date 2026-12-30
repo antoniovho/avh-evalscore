@@ -157,7 +157,11 @@ export function Leaderboard({ data }: { data: LeaderboardData }) {
                     : " No significant difference detected."}
               </p>
             ) : (
-              <p>Baseline reference; no paired comparison.</p>
+              <p>
+                {entry.variant === data.baselineVariant
+                  ? "Baseline reference; no paired comparison."
+                  : "Paired comparison unavailable: baseline or candidate statistics are missing."}
+              </p>
             )}
             <div className="table-scroll">
               <table>
