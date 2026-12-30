@@ -76,6 +76,11 @@ function RunWorkspace({ runId }: { runId: string }) {
           </p>
         </div>
         <div className="actions">
+          {run.status === "COMPLETED" && (
+            <Link to="/runs/$runId/calibration" params={{ runId }} className="button">
+              Run calibration
+            </Link>
+          )}
           {active && (
             <button
               type="button"
@@ -246,6 +251,8 @@ function RunWorkspace({ runId }: { runId: string }) {
       </details>
       {selected && (
         <ResultDetail
+          key={selected.id}
+          canAnnotate={run.status === "COMPLETED"}
           result={selected}
           runId={runId}
           evaluationId={run.evaluationId}

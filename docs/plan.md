@@ -383,7 +383,7 @@ inmutable con SHA-256; la generación sigue siendo reproducible sin editar archi
 | W2 | `web-evaluations` | Suites, casos, editor de scorecard, runs, resultados (estado `ERROR` y `summary`), visor de traza (previews + `/trace`) y auditoría | ✅ implementada y validada; issue #75, rama `feature/GH-75-web-evaluations`; pendiente de revisión/merge |
 | W3 | `web-experiments` | Experimentos, leaderboard, Pareto, Elo, heatmap y comparación de runs | ✅ implementada y validada; issue #78, rama `feature/GH-78-web-experiments` dependiente de W2; pendiente de revisión/merge |
 | W4 | `web-prompts` | Registro, diff de versiones y optimizador | ✅ implementada y validada; issue #80, PR #81, rama `feature/GH-80-web-prompts` dependiente de W3; pendiente de revisión/merge |
-| W5 | `web-reliability` | Anotación y calibración | ⏳ |
+| W5 | `web-reliability` | Anotación y calibración | ✅ implementada y validada; issue #82, rama `feature/GH-82-web-reliability` dependiente de W4; pendiente de revisión/merge |
 | W6 | `web-traces` | Trazas importadas + evaluar | ⏳ |
 | — | `docs` | READMEs (raíz, code, web, contrato) y guía de uso | ⏳ |
 
@@ -441,6 +441,21 @@ técnicos. El candidato real quedó sin cambios, mostrado explícitamente; la pr
 no afirma una mejora de calidad. `WEB_SMOKE_WRITE=1 pnpm test:live:prompts` reproduce
 el flujo, conserva datos y guarda capturas. No requiere cambios de contrato/backend.
 PR #81 depende de #79; no se ha realizado ningún merge ni release.
+
+W5 (2026-12-30): anotaciones humanas por intento/métrica desde el detalle de resultados
+de runs COMPLETED. Alta, reemplazo y borrado con confirmación; etiqueta pass/fail y
+score independientes, conservación de cero/false y validación de comentario/límites.
+Los errores del juez pueden anotarse, pero quedan excluidos de calibración.
+Vistas por run y evaluación con acuerdo, Cohen κ, Spearman ρ, matriz de confusión
+(humano como referencia), pares/exclusiones y umbral sugerido solo informativo.
+La vista agregada enumera runs compatibles y excluidos por estado/scorecard, sin
+aplicar cambios automáticamente. Navegación desde suite/run y refresco tras anotaciones.
+Verificación: 51 tests unitarios, 52 pruebas de navegador escritorio/móvil, lint,
+tipos y build. Demo local real verificada: anotar, recargar, reemplazar por score-only,
+consultar calibración, excluir el run al cambiar el scorecard de la suite sintética
+y borrar la anotación. `WEB_SMOKE_WRITE=1 pnpm test:live:reliability` reproduce el flujo.
+Las anotaciones de demo son sintéticas, no evidencia humana independiente.
+Reutiliza contrato 0.9.0; no cambia backend/contrato ni publica releases.
 
 ## 6. Notas y riesgos
 - **APIs privadas de DeepEval** (`_trace_dict`) → aisladas en el adaptador, con tests de

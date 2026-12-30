@@ -22,6 +22,8 @@ import { Route as ExperimentsNewRouteImport } from './routes/experiments_.new'
 import { Route as PromptsPromptIdRouteImport } from './routes/prompts_.$promptId'
 import { Route as PromptsNewRouteImport } from './routes/prompts_.new'
 import { Route as RunsRunIdRouteImport } from './routes/runs.$runId'
+import { Route as EvaluationsEvaluationIdCalibrationRouteImport } from './routes/evaluations_.$evaluationId_.calibration'
+import { Route as RunsRunIdCalibrationRouteImport } from './routes/runs.$runId_.calibration'
 import { Route as RunsRunIdCompareRouteImport } from './routes/runs.$runId_.compare'
 
 const IndexRoute = IndexRouteImport.update({
@@ -89,6 +91,17 @@ const RunsRunIdRoute = RunsRunIdRouteImport.update({
   path: '/runs/$runId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EvaluationsEvaluationIdCalibrationRoute =
+  EvaluationsEvaluationIdCalibrationRouteImport.update({
+    id: '/evaluations_/$evaluationId_/calibration',
+    path: '/evaluations/$evaluationId/calibration',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const RunsRunIdCalibrationRoute = RunsRunIdCalibrationRouteImport.update({
+  id: '/runs/$runId_/calibration',
+  path: '/runs/$runId/calibration',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RunsRunIdCompareRoute = RunsRunIdCompareRouteImport.update({
   id: '/runs/$runId_/compare',
   path: '/runs/$runId/compare',
@@ -109,6 +122,8 @@ export interface FileRoutesByFullPath {
   '/prompts/$promptId': typeof PromptsPromptIdRoute
   '/prompts/new': typeof PromptsNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
+  '/evaluations/$evaluationId/calibration': typeof EvaluationsEvaluationIdCalibrationRoute
+  '/runs/$runId/calibration': typeof RunsRunIdCalibrationRoute
   '/runs/$runId/compare': typeof RunsRunIdCompareRoute
 }
 export interface FileRoutesByTo {
@@ -125,6 +140,8 @@ export interface FileRoutesByTo {
   '/prompts/$promptId': typeof PromptsPromptIdRoute
   '/prompts/new': typeof PromptsNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
+  '/evaluations/$evaluationId/calibration': typeof EvaluationsEvaluationIdCalibrationRoute
+  '/runs/$runId/calibration': typeof RunsRunIdCalibrationRoute
   '/runs/$runId/compare': typeof RunsRunIdCompareRoute
 }
 export interface FileRoutesById {
@@ -142,6 +159,8 @@ export interface FileRoutesById {
   '/prompts_/$promptId': typeof PromptsPromptIdRoute
   '/prompts_/new': typeof PromptsNewRoute
   '/runs/$runId': typeof RunsRunIdRoute
+  '/evaluations_/$evaluationId_/calibration': typeof EvaluationsEvaluationIdCalibrationRoute
+  '/runs/$runId_/calibration': typeof RunsRunIdCalibrationRoute
   '/runs/$runId_/compare': typeof RunsRunIdCompareRoute
 }
 export interface FileRouteTypes {
@@ -160,6 +179,8 @@ export interface FileRouteTypes {
     | '/prompts/$promptId'
     | '/prompts/new'
     | '/runs/$runId'
+    | '/evaluations/$evaluationId/calibration'
+    | '/runs/$runId/calibration'
     | '/runs/$runId/compare'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -176,6 +197,8 @@ export interface FileRouteTypes {
     | '/prompts/$promptId'
     | '/prompts/new'
     | '/runs/$runId'
+    | '/evaluations/$evaluationId/calibration'
+    | '/runs/$runId/calibration'
     | '/runs/$runId/compare'
   id:
     | '__root__'
@@ -192,6 +215,8 @@ export interface FileRouteTypes {
     | '/prompts_/$promptId'
     | '/prompts_/new'
     | '/runs/$runId'
+    | '/evaluations_/$evaluationId_/calibration'
+    | '/runs/$runId_/calibration'
     | '/runs/$runId_/compare'
   fileRoutesById: FileRoutesById
 }
@@ -209,6 +234,8 @@ export interface RootRouteChildren {
   PromptsPromptIdRoute: typeof PromptsPromptIdRoute
   PromptsNewRoute: typeof PromptsNewRoute
   RunsRunIdRoute: typeof RunsRunIdRoute
+  EvaluationsEvaluationIdCalibrationRoute: typeof EvaluationsEvaluationIdCalibrationRoute
+  RunsRunIdCalibrationRoute: typeof RunsRunIdCalibrationRoute
   RunsRunIdCompareRoute: typeof RunsRunIdCompareRoute
 }
 
@@ -305,6 +332,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RunsRunIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/evaluations_/$evaluationId_/calibration': {
+      id: '/evaluations_/$evaluationId_/calibration'
+      path: '/evaluations/$evaluationId/calibration'
+      fullPath: '/evaluations/$evaluationId/calibration'
+      preLoaderRoute: typeof EvaluationsEvaluationIdCalibrationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/runs/$runId_/calibration': {
+      id: '/runs/$runId_/calibration'
+      path: '/runs/$runId/calibration'
+      fullPath: '/runs/$runId/calibration'
+      preLoaderRoute: typeof RunsRunIdCalibrationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/runs/$runId_/compare': {
       id: '/runs/$runId_/compare'
       path: '/runs/$runId/compare'
@@ -329,6 +370,9 @@ const rootRouteChildren: RootRouteChildren = {
   PromptsPromptIdRoute: PromptsPromptIdRoute,
   PromptsNewRoute: PromptsNewRoute,
   RunsRunIdRoute: RunsRunIdRoute,
+  EvaluationsEvaluationIdCalibrationRoute:
+    EvaluationsEvaluationIdCalibrationRoute,
+  RunsRunIdCalibrationRoute: RunsRunIdCalibrationRoute,
   RunsRunIdCompareRoute: RunsRunIdCompareRoute,
 }
 export const routeTree = rootRouteImport

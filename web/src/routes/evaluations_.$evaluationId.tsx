@@ -47,6 +47,13 @@ function EvaluationWorkspace({ evaluationId }: { evaluationId: string }) {
           <h1>{evaluation.name}</h1>
           <p>{evaluation.description || evaluation.id}</p>
         </div>
+        <Link
+          className="button"
+          to="/evaluations/$evaluationId/calibration"
+          params={{ evaluationId }}
+        >
+          Evaluation calibration
+        </Link>
         <button
           type="button"
           className="button primary"

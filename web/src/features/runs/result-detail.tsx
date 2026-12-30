@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { useGetEvaluationCase, useGetEvaluationRunResultTrace } from "../../api/generated/client";
 import type { EvaluationResult } from "../../api/generated/models";
 import { DataState } from "../../components/data-state";
 import { Drawer } from "../../components/drawer";
+import { AnnotationEditor } from "../reliability/annotation-editor";
 import { money, percent } from "./format";
 import { TraceView } from "./trace-view";
 
@@ -10,12 +12,15 @@ export function ResultDetail({
   runId,
   evaluationId,
   onClose,
+  canAnnotate = false,
 }: {
   result: EvaluationResult;
   runId: string;
   evaluationId: string;
   onClose: () => void;
+  canAnnotate?: boolean;
 }) {
+  const [annotationMetric, setAnnotationMetric] = useState<string | null>(null);
   const evidence = useGetEvaluationRunResultTrace(runId, result.id);
   const caseQuery = useGetEvaluationCase(evaluationId, result.caseId);
   const decisions = result.metricScores.flatMap((metric) =>
@@ -68,8 +73,36 @@ export function ResultDetail({
             Score: {percent(metric.score)} · Judge cost: {money(metric.judgeCostUsd)}
           </p>
           <p>{metric.reasoning ?? metric.errorMessage ?? "No reasoning available"}</p>
+          {canAnnotate && (
+            <button
+              type="button"
+              className="button"
+              onClick={() =>
+                setAnnotationMetric(annotationMetric === metric.metricId ? null : metric.metricId)
+              }
+            >
+              Annotate {metric.metricId}
+            </button>
+          )}
+          {canAnnotate && annotationMetric === metric.metricId && (
+            <>
+              <p className="muted">
+                {metric.status === "ERROR"
+                  ? "This judge metric has no score and will be excluded from calibration."
+                  : "Review the evidence before recording your assessment."}
+              </p>
+              <AnnotationEditor
+                key={`${result.id}-${metric.metricId}`}
+                runId={runId}
+                resultId={result.id}
+                metricId={metric.metricId}
+                evaluationId={evaluationId}
+              />
+            </>
+          )}
         </section>
       ))}
+      {!canAnnotate && <p className="muted">Human annotations require a COMPLETED run.</p>}
       {result.trajectory && (
         <details>
           <summary>Trajectory checks</summary>
