@@ -324,3 +324,21 @@ test("failed arena remains visible while completed variant statistics can be ins
   await expect(page.getByRole("alert")).toContainText("Judge unavailable");
   await expect(page.getByText("FAILED", { exact: true })).toBeVisible();
 });
+
+test("missing candidate comparison is not labelled as the baseline", async ({ page }) => {
+  await workspace(page);
+  await page.route("**/leaderboard*", (route) =>
+    route.fulfill({
+      json: { ...board, entries: board.entries.map((entry) => ({ ...entry, comparison: null })) },
+    }),
+  );
+  await page.goto(`/experiments/${experimentId}`);
+  await expect(page.getByText("Baseline reference; no paired comparison.")).toHaveCount(1);
+  await page
+    .locator("summary")
+    .filter({ hasText: /^candidate$/ })
+    .click();
+  await expect(
+    page.getByText("Paired comparison unavailable: baseline or candidate statistics are missing."),
+  ).toBeVisible();
+});
