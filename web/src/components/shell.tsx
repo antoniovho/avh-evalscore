@@ -3,6 +3,7 @@ import {
   Activity,
   ArrowUpRight,
   FlaskConical,
+  GitCompareArrows,
   LayoutDashboard,
   Menu,
   Moon,
@@ -57,6 +58,10 @@ export function Shell() {
           <Link to="/metrics" onClick={() => setMenuOpen(false)}>
             <Activity size={18} />
             Metric catalog
+          </Link>
+          <Link to="/experiments" onClick={() => setMenuOpen(false)}>
+            <GitCompareArrows size={18} />
+            Experiments
           </Link>
         </nav>
         <div className="sidebar-note">

@@ -12,7 +12,9 @@ The React frontend lives in [`web/`](web/README.md), in the same repository as t
 backend. Run `make web` and open <http://localhost:5173> to author evaluations,
 cases and scorecards, import/export JSONL, execute runs and inspect results,
 traces and decision evidence. The workspace also includes run history, baselines
-and a searchable metric catalog.
+and a searchable metric catalog. Experiments compare named variants with
+leaderboards and trade-off charts; completed runs can be compared against a
+baseline with regression details and policy-gate verdicts.
 
 Docker Compose starts PostgreSQL, applies migrations and serves the API:
 

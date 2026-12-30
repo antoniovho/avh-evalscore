@@ -5,7 +5,8 @@ responsive workspace, light/dark theme, evaluation and scorecard authoring,
 single-turn/multi-turn/trajectory cases, JSONL import/export, execution and
 cancellation, result filtering, complete traces and decision evidence. Run history
 includes pass-rate trends and baseline management. Counts come from the API; no
-demo data is bundled into the application. See [the plan](../docs/plan.md) for W3–W6.
+demo data is bundled into the application. W3 adds experiments and run comparisons;
+see [the plan](../docs/plan.md) for the remaining workspaces.
 
 Unknown scores and costs remain unknown; errors are distinct from failed metrics.
 The evidence drawer labels expected output as the current case reference because
@@ -118,6 +119,39 @@ This creates persistent synthetic suites/cases/runs, invokes `local-gateway` /
 evidence. It prints the created URLs and saves screenshots under `/tmp/evalscore-w2-*`.
 Override `WEB_SMOKE_ORIGIN`, `WEB_SMOKE_PROFILE` and `WEB_SMOKE_MODEL` for a different
 local setup. Normal CI browser tests use fixtures and do not invoke models.
+
+## Experiments and comparisons (W3)
+
+The experiment wizard selects a suite, defines 2–10 uniquely named variants and
+reviews the workload before starting runs. Target options retain prompt references,
+parameters and simulated tools; edit their JSON to compare prompt versions or
+sampling settings. Model/profile discovery comes from the catalog. Optional arena
+uses the suite judge. The review estimates attempt counts, not a dollar price that
+the catalog does not provide.
+
+Terminal experiments expose the server leaderboard: confidence intervals, pass@k,
+pass^k, Elo (with SCORE/ARENA provenance), wins/losses/ties and Pareto membership.
+The scatter plot omits unknown dimensions instead of plotting them at zero. The
+case heatmap is loaded on demand, retrieves all result pages, and distinguishes
+missing evidence from errors and scored zeroes. Tool confusion includes missing
+and extra calls; its grid is bounded to 30 rows/columns with all nonzero counts
+available below it.
+
+Use **Compare run** on a completed run to choose another completed run from the
+same suite or its configured baseline. The comparison shows metric/case deltas,
+paired significance and the backend gate verdict/checks. Missing policies are
+explicitly identified; they do not imply a passing verdict.
+
+```bash
+WEB_SMOKE_WRITE=1 pnpm test:live:experiments
+```
+
+This opt-in local smoke seeds a synthetic suite and policy via the API, creates an
+experiment through the UI, checks two completed variants, loads the heatmap, sets
+a baseline and checks the comparison/gate on desktop and mobile. It preserves the
+data and prints the experiment/comparison URLs; screenshots go to
+`/tmp/evalscore-w3-*`. Arena success/failure, known-cost plots and tool confusion
+are additionally exercised with deterministic browser fixtures.
 
 Nginx permits inline styles for CodeMirror and Recharts runtime rendering; scripts
 remain restricted to the same origin by the Content Security Policy.

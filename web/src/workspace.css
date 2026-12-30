@@ -312,3 +312,45 @@ pre {
     font-size: 11px;
   }
 }
+/* Experiment and comparison workspaces share the existing panel/form system. */
+.variant-editor {
+  margin-block: 1rem;
+}
+.analysis-stack {
+  display: grid;
+  gap: 24px;
+  margin-top: 24px;
+  min-width: 0;
+}
+.case-heatmap {
+  margin-top: 24px;
+}
+.variant-links,
+.plot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.plot-legend {
+  font-size: 0.8rem;
+  margin-block: 1rem;
+}
+.chart-panel,
+.review-summary {
+  padding: 1.5rem;
+}
+.heat-present {
+  background: rgb(95 145 79 / 0.15);
+}
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.checkbox-label input {
+  width: auto;
+}
+.gate-verdict {
+  font-weight: 700;
+  font-size: 1.25rem;
+}
