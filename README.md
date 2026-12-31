@@ -7,7 +7,10 @@ The OpenAPI source is maintained in
 [`app-devtools/apis/avh-evalscore/rest`](https://github.com/antoniovho/app-devtools/tree/main/apis/avh-evalscore/rest).
 Backend and frontend consume the published **0.9.0** contract.
 
-Start with the [user guide](docs/user-guide.md) for the complete workspace workflow.
+Start with the [user guide](docs/user-guide.md) for the complete workspace workflow
+and real screenshots. See [startup instructions](docs/getting-started.md), the
+[60-endpoint API reference](docs/api/index.md) and an
+[executable backend walkthrough](docs/backend-walkthrough.md).
 Development details live in the [backend](code/README.md) and [frontend](web/README.md)
 READMEs; the [plan](docs/plan.md) records implementation phases and validation.
 
