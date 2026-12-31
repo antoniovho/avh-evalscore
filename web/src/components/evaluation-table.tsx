@@ -11,7 +11,7 @@ export function EvaluationTable({ evaluations }: { evaluations: Evaluation[] }) 
     );
   return (
     <div className="table-scroll">
-      <table>
+      <table className="evaluation-table">
         <caption className="sr-only">Evaluation suites</caption>
         <thead>
           <tr>
