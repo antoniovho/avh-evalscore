@@ -116,6 +116,12 @@ model running, plus the built web image):
 WEB_SMOKE_WRITE=1 pnpm test:live
 ```
 
+Run all five live workflows with `WEB_SMOKE_WRITE=1 pnpm test:live:all`.
+The runner stops on the first failure and waits 61 seconds between workflows:
+they share the development identity and its 120 requests/minute API limit.
+Start after other automated requests have finished. It retains synthetic data and
+uses the local model for the evaluation, experiment, prompt and calibration demos.
+
 This creates persistent synthetic suites/cases/runs, invokes `local-gateway` /
 `local-model`, round-trips JSONL, sets/clears the baseline and checks desktop/mobile
 evidence. It prints the created URLs and saves screenshots under `/tmp/evalscore-w2-*`.
