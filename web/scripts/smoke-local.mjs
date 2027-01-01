@@ -78,6 +78,21 @@ try {
   });
   assert.equal(run.summary.total, 2);
   assert.equal(run.summary.errored, 0);
+  assert.equal(run.results.length, 2);
+  const expectedPassed = run.results.filter((result) => result.output.trim() === "Hello").length;
+  assert.equal(run.summary.passed, expectedPassed);
+  assert.equal(run.summary.failed, 2 - expectedPassed);
+  for (const result of run.results) {
+    assert.equal(result.score, result.output.trim() === "Hello" ? 1 : 0);
+    assert.equal(result.status, result.output.trim() === "Hello" ? "PASSED" : "FAILED");
+  }
+  await expect(
+    page
+      .getByRole("region", { name: "Run summary" })
+      .locator("article")
+      .filter({ has: page.getByText("Pass rate", { exact: true }) })
+      .locator("strong"),
+  ).toHaveText(`${(expectedPassed * 50).toFixed(1)}%`);
   console.log("Completed run:", runUrl, JSON.stringify(run.summary));
   await page.getByRole("button", { name: "Set as baseline" }).click();
   await expect(page.getByText("This run is now the evaluation baseline.")).toBeVisible();

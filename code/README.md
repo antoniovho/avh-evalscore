@@ -8,6 +8,10 @@ repository, under `apis/avh-evalscore/rest`.
 The backend and web workspace currently consume published contract **0.9.0**.
 For UI workflows and local demos, see the [user guide](../docs/user-guide.md).
 Backend package version (`pyproject.toml`) and contract version are independent.
+For consumers: [startup](../docs/getting-started.md),
+[every endpoint with request/response examples](../docs/api/index.md),
+[model fields](../docs/api/schemas.md), and a
+[complete executable walkthrough](../docs/backend-walkthrough.md).
 
 The architecture keeps pure domain models in `domain/model/`, input and output ports
 in `application/ports/`, use-case implementations in `application/use_cases/`,

@@ -80,6 +80,22 @@ try {
   const report = await api("GET", `/evaluation-runs/${run.id}/calibration`);
   assert.equal(report.metrics[0].labeledPairs, 1);
   assert.equal(report.metrics[0].scoredPairs, 1);
+  const judgeMetric = first.metricScores.find((metric) => metric.metricId === "exact");
+  assert(judgeMetric, "The annotated metric must exist in the persisted result");
+  const agreement = judgeMetric.passed ? 0 : 1;
+  assert.equal(report.metrics[0].agreement, agreement);
+  assert.deepEqual(report.metrics[0].confusion, {
+    truePositive: 0,
+    falseNegative: 0,
+    falsePositive: judgeMetric.passed ? 1 : 0,
+    trueNegative: judgeMetric.passed ? 0 : 1,
+  });
+  await expect(
+    page
+      .locator(".summary-grid div")
+      .filter({ has: page.getByText("Agreement", { exact: true }) })
+      .locator("dd"),
+  ).toHaveText(`${(agreement * 100).toFixed(1)}%`);
   const aggregate = await api("GET", `/evaluations/${suite.id}/calibration`);
   assert.deepEqual(aggregate.runIds, [run.id]);
   await page.goto(`${origin}/evaluations/${suite.id}/calibration`);

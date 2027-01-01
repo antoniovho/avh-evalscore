@@ -64,13 +64,10 @@ response and one deliberate external failure, then evaluates both using exact-ma
 and an unavailable target profile. It also checks normalized ingestion, retry
 deduplication, filters, provenance and unchanged evaluation repetitions.
 
-The committed bundle is generated from the phase 9 contract branch and pinned by
-SHA-256. The release selector intentionally remains `0.8.0` until the contract is
-merged and `avh-evalscore-api-v0.9.0` is published. Then update the selector/hash,
-run `contract-sync` and `generate-source`, and verify generated parity and tests.
-Release the backend after that synchronization and the phase 9 merge, with green
-CI and a successful demo. Backend and contract versions are independent: choose
-the next backend version from its own published tags, not from the contract number.
-At this review the latest published backend tag is `v0.4.0`, while both the package
-and application already declare `0.6.0`. Publish `v0.6.0` after the checks above,
-unless another backend release lands first; no additional version bump is needed here.
+Backend and frontend consume the published **0.9.0** contract, pinned by SHA-256.
+See the [application guide](user-guide.md#trazas-importadas),
+[complete trace endpoint reference](api/traces.md) and
+[executable offline walkthrough](backend-walkthrough.md).
+Backend and contract versions are independent; publishing a new backend release
+requires reviewing its changes, CI and release workflow, not copying the contract
+version. No release or merge is performed by these examples.

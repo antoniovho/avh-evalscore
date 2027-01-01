@@ -120,6 +120,21 @@ try {
   assert.deepEqual(run.traceBindings, bindings);
   const results = await api("GET", `/evaluation-runs/${runId}/results`);
   assert.deepEqual(results.data.map((item) => item.status).sort(), ["ERROR", "PASSED"]);
+  assert.equal(run.summary.total, 2);
+  assert.equal(run.summary.passed, 1);
+  assert.equal(run.summary.failed, 0);
+  assert.equal(run.summary.errored, 1);
+  const summary = page.getByRole("region", { name: "Run summary" });
+  await expect(
+    summary
+      .locator("article")
+      .filter({ has: page.getByText("Pass rate", { exact: true }) })
+      .locator("strong"),
+  ).toHaveText("50.0%");
+  await expect(summary).toContainText("1 / 0 / 1");
+  const reliability = await api("GET", `/evaluation-runs/${runId}/reliability?k=1`);
+  assert.equal(reliability.passAtK, 0.5);
+  assert.equal(reliability.passHatK, 0.5);
   await page.getByText("Imported evidence bindings", { exact: true }).click();
   await page.getByRole("link", { name: `Snapshot ${traces[0].id}` }).click();
   await expect(

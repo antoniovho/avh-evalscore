@@ -617,3 +617,13 @@ sin cambios de esquema, generación, merges ni releases.
   del backend → validación final y merge del backend. Después, publicar v0.6.0 del backend
   (versión ya declarada; última release publicada v0.4.0), si no se publica otra antes.
   No se ha mergeado ni publicado ninguna release. Detalles en [trace-import.md](trace-import.md).
+
+
+Revisión y guía ampliada (2026-12-31, issue #88): se estabiliza la espera del
+leaderboard en navegador y se refuerzan las comprobaciones numéricas de las demos.
+El runner conjunto separa los flujos para respetar el límite de peticiones del usuario
+local. La guía incorpora capturas reales, arranque Docker/nativo, referencia de las
+60 operaciones del contrato 0.9.0 y sus 164 modelos, ejemplos validados y un recorrido
+API determinista ejecutado contra PostgreSQL. Revisión previa: 54 unitarios frontend,
+58 E2E, 1.100 unitarios backend, 211 integración y cinco demos reales aprobadas.
+Estos resultados no certifican proveedores externos ni un despliegue OIDC real.
