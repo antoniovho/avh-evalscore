@@ -6,7 +6,9 @@ single-turn/multi-turn/trajectory cases, JSONL import/export, execution and
 cancellation, result filtering, complete traces and decision evidence. Run history
 includes pass-rate trends and baseline management. Counts come from the API; no
 demo data is bundled into the application. W3 adds experiments and run comparisons;
-see [the plan](../docs/plan.md) for the remaining workspaces.
+W4 adds prompts and optimization, W5 human annotations/calibration, and W6 imported
+traces and offline evaluation. See the [user guide](../docs/user-guide.md) for the
+complete workflow and [the plan](../docs/plan.md) for review status.
 
 Unknown scores and costs remain unknown; errors are distinct from failed metrics.
 The evidence drawer labels expected output as the current case reference because
@@ -113,6 +115,12 @@ model running, plus the built web image):
 ```bash
 WEB_SMOKE_WRITE=1 pnpm test:live
 ```
+
+Run all five live workflows with `WEB_SMOKE_WRITE=1 pnpm test:live:all`.
+The runner stops on the first failure and waits 61 seconds between workflows:
+they share the development identity and its 120 requests/minute API limit.
+Start after other automated requests have finished. It retains synthetic data and
+uses the local model for the evaluation, experiment, prompt and calibration demos.
 
 This creates persistent synthetic suites/cases/runs, invokes `local-gateway` /
 `local-model`, round-trips JSONL, sets/clears the baseline and checks desktop/mobile

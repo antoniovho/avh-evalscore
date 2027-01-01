@@ -58,7 +58,7 @@ function Traces() {
       {query.data && (
         <section className="panel">
           <div className="table-scroll">
-            <table>
+            <table className="trace-table">
               <caption className="sr-only">Imported trace snapshots</caption>
               <thead>
                 <tr>

@@ -333,6 +333,14 @@ test("missing candidate comparison is not labelled as the baseline", async ({ pa
     }),
   );
   await page.goto(`/experiments/${experimentId}`);
+  await expect(page.getByRole("table", { name: "Variant leaderboard" })).toBeVisible({
+    timeout: 10000,
+  });
+  await page
+    .locator("summary")
+    .filter({ hasText: /^baseline$/ })
+    .click();
+  await expect(page.getByText("Baseline reference; no paired comparison.")).toBeVisible();
   await expect(page.getByText("Baseline reference; no paired comparison.")).toHaveCount(1);
   await page
     .locator("summary")

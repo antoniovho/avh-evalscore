@@ -87,6 +87,22 @@ async function workspace(page: Page, reject = false) {
   });
   return writes;
 }
+test("trace selection column stays compact", async ({ page }) => {
+  await workspace(page);
+  await page.goto("/traces");
+  const checkbox = page.getByRole("checkbox", { name: "Select external-1" });
+  await expect(checkbox).toBeVisible();
+  const table = page.getByRole("table", { name: "Imported trace snapshots" });
+  const selection = table.getByRole("columnheader", { name: "Select", exact: true });
+  const columnBounds = await selection.boundingBox();
+  const tableBounds = await table.boundingBox();
+  if (!columnBounds || !tableBounds) throw new Error("Trace table is not visible");
+  expect(columnBounds.width).toBeLessThan(96);
+  expect(columnBounds.width / tableBounds.width).toBeLessThan(0.25);
+  await checkbox.check();
+  await expect(checkbox).toBeChecked();
+});
+
 test("paginated selection persists across filters and binds distinct cases", async ({ page }) => {
   const writes = await workspace(page);
   await page.goto("/traces");
