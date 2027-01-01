@@ -3,8 +3,16 @@
 Contract-first Python service for authoring and executing reproducible LLM
 evaluations. It uses standalone Python libraries and exposes DeepEval `G_EVAL` adapters.
 
-The OpenAPI source is at
-`/home/avelascohorcajada/personal-knowmad/app-devtools/apis/avh-evalscore/rest`.
+The OpenAPI source is maintained in
+[`app-devtools/apis/avh-evalscore/rest`](https://github.com/antoniovho/app-devtools/tree/main/apis/avh-evalscore/rest).
+Backend and frontend consume the published **0.9.0** contract.
+
+Start with the [user guide](docs/user-guide.md) for the complete workspace workflow
+and real screenshots. See [startup instructions](docs/getting-started.md), the
+[60-endpoint API reference](docs/api/index.md) and an
+[executable backend walkthrough](docs/backend-walkthrough.md).
+Development details live in the [backend](code/README.md) and [frontend](web/README.md)
+READMEs; the [plan](docs/plan.md) records implementation phases and validation.
 
 ## Local stack
 
@@ -15,6 +23,9 @@ traces and decision evidence. The workspace also includes run history, baselines
 and a searchable metric catalog. Experiments compare named variants with
 leaderboards and trade-off charts; completed runs can be compared against a
 baseline with regression details and policy-gate verdicts.
+Prompts have immutable versions and optimizer candidates can be evaluated as an
+experiment. Human annotations feed run/evaluation calibration. Imported external
+traces can be evaluated against a scorecard without invoking the target.
 
 Docker Compose starts PostgreSQL, applies migrations and serves the API:
 
@@ -72,3 +83,8 @@ uv sync --extra dev
 make verify
 uv run uvicorn evalscore.main:create_application --factory --reload
 ```
+
+Root `make verify` checks the backend. Run `pnpm verify` and, after a successful
+build, `pnpm test:e2e` inside `web/` for the frontend. PostgreSQL integration tests
+require the explicit setup described in the backend README. Browser CI fixtures
+do not invoke models; opt-in live demos are listed in the user guide.

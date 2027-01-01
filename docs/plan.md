@@ -384,8 +384,8 @@ inmutable con SHA-256; la generación sigue siendo reproducible sin editar archi
 | W3 | `web-experiments` | Experimentos, leaderboard, Pareto, Elo, heatmap y comparación de runs | ✅ implementada y validada; issue #78, rama `feature/GH-78-web-experiments` dependiente de W2; pendiente de revisión/merge |
 | W4 | `web-prompts` | Registro, diff de versiones y optimizador | ✅ implementada y validada; issue #80, PR #81, rama `feature/GH-80-web-prompts` dependiente de W3; pendiente de revisión/merge |
 | W5 | `web-reliability` | Anotación y calibración | ✅ implementada y validada; issue #82, rama `feature/GH-82-web-reliability` dependiente de W4; pendiente de revisión/merge |
-| W6 | `web-traces` | Trazas importadas + evaluar | ⏳ |
-| — | `docs` | READMEs (raíz, code, web, contrato) y guía de uso | ⏳ |
+| W6 | `web-traces` | Trazas importadas + evaluar | ✅ implementada y validada; issue #84, rama `feature/GH-84-web-traces` dependiente de W5; pendiente de revisión/merge |
+| — | `docs` | READMEs (raíz, code, web, contrato) y guía de uso | ✅ redactada y comprobada; issue #86, rama `docs/GH-86-user-guide` dependiente de W6; contrato app-devtools#103; pendiente de revisión/merge |
 
 El frontend avanza en paralelo a cada fase backend una vez publicada su release de contrato.
 
@@ -456,6 +456,30 @@ consultar calibración, excluir el run al cambiar el scorecard de la suite sint�
 y borrar la anotación. `WEB_SMOKE_WRITE=1 pnpm test:live:reliability` reproduce el flujo.
 Las anotaciones de demo son sintéticas, no evidencia humana independiente.
 Reutiliza contrato 0.9.0; no cambia backend/contrato ni publica releases.
+
+W6 (2026-12-30): listado paginado de snapshots importados con filtros traceId/sessionId,
+detalle de output, waterfall y JSON persistido. Importación de objeto normalizado o
+batch StandardLoggingPayload con validación del contrato y límite de 5 MiB.
+Selección de hasta 100 snapshots entre páginas/filtros, elección paginada de suite
+y casos, validación de asociaciones únicas y revisión explícita antes de ejecutar.
+Runs IMPORTED con un intento por caso, scorecard/evidencia fijados y enlaces a los
+snapshots de origen. Se aclara que no se invoca el target, pero sí puede invocarse
+el juez; evidencia fallida o sin texto final genera ERROR, no fallo de calidad.
+Verificación: 54 tests unitarios, 58 pruebas de navegador escritorio/móvil, lint,
+tipos y build. Demo local real sin llamadas a modelos: importación por UI,
+deduplicación/reimportación normalizada, filtros, dos asociaciones y evaluación
+EXACT_MATCH con target HTTP inexistente. Run COMPLETED con resultados PASSED/ERROR,
+provenance conservada y repeticiones de la suite intactas. Comando reproducible:
+`WEB_SMOKE_WRITE=1 pnpm test:live:traces`. Reutiliza contrato 0.9.0; sin cambios de
+backend/contrato, merges ni releases.
+
+Documentación (2026-12-30): [guía de uso](user-guide.md) de W1–W6, comandos de
+arranque/verificación/demos y semántica de resultados, prompts, anotaciones y replay.
+READMEs raíz/backend/web actualizados al contrato publicado 0.9.0; retiradas las
+instrucciones transitorias que mantenían el selector en 0.6.0 con bundle local 0.8.0.
+README del contrato actualizado en su propia rama desde main (app-devtools#103).
+Enlaces relativos y correspondencia de comandos/scripts comprobados; solo documentación,
+sin cambios de esquema, generación, merges ni releases.
 
 ## 6. Notas y riesgos
 - **APIs privadas de DeepEval** (`_trace_dict`) → aisladas en el adaptador, con tests de
@@ -593,3 +617,13 @@ Reutiliza contrato 0.9.0; no cambia backend/contrato ni publica releases.
   del backend → validación final y merge del backend. Después, publicar v0.6.0 del backend
   (versión ya declarada; última release publicada v0.4.0), si no se publica otra antes.
   No se ha mergeado ni publicado ninguna release. Detalles en [trace-import.md](trace-import.md).
+
+
+Revisión y guía ampliada (2026-12-31, issue #88): se estabiliza la espera del
+leaderboard en navegador y se refuerzan las comprobaciones numéricas de las demos.
+El runner conjunto separa los flujos para respetar el límite de peticiones del usuario
+local. La guía incorpora capturas reales, arranque Docker/nativo, referencia de las
+60 operaciones del contrato 0.9.0 y sus 164 modelos, ejemplos validados y un recorrido
+API determinista ejecutado contra PostgreSQL. Revisión previa: 54 unitarios frontend,
+58 E2E, 1.100 unitarios backend, 211 integración y cinco demos reales aprobadas.
+Estos resultados no certifican proveedores externos ni un despliegue OIDC real.

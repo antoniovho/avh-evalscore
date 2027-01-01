@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useListEvaluations } from "../api/generated/client";
 import { DataState } from "../components/data-state";
 import { EvaluationTable } from "../components/evaluation-table";
+import { Pager } from "../components/pager";
 
 export const Route = createFileRoute("/evaluations")({ component: Evaluations });
 
@@ -47,33 +48,15 @@ function Evaluations() {
           retry={() => void query.refetch()}
         />
         {query.data && <EvaluationTable evaluations={query.data.data} />}
-        <div className="pagination">
-          <span>
-            {query.data
-              ? `${query.data.pagination.total} evaluations · Page ${Math.floor(offset / 10) + 1}`
-              : "Evaluation list"}
-          </span>
-          <div>
-            <button
-              type="button"
-              className="button"
-              disabled={offset === 0 || query.isFetching}
-              onClick={() => setOffset(Math.max(0, offset - 10))}
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              className="button"
-              disabled={
-                !query.data || offset + 10 >= query.data.pagination.total || query.isFetching
-              }
-              onClick={() => setOffset(offset + 10)}
-            >
-              Next
-            </button>
-          </div>
-        </div>
+        {query.data && (
+          <Pager
+            offset={offset}
+            total={query.data.pagination.total}
+            busy={query.isFetching}
+            onChange={setOffset}
+            itemLabel="evaluations"
+          />
+        )}
       </section>
     </>
   );

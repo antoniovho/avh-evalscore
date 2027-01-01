@@ -1,0 +1,2886 @@
+{
+  "getEvaluationCalibration": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "runIds": [],
+      "excludedRunIds": [],
+      "metrics": [
+        {
+          "metricId": "exact",
+          "annotations": 0,
+          "labeledPairs": 0,
+          "scoredPairs": 0,
+          "excluded": 0,
+          "confusion": {
+            "truePositive": 0,
+            "falsePositive": 0,
+            "trueNegative": 0,
+            "falseNegative": 0
+          },
+          "agreement": null,
+          "cohenKappa": null,
+          "spearman": null,
+          "suggestedThreshold": null,
+          "suggestedAgreement": null
+        }
+      ]
+    }
+  },
+  "getEvaluationRunReliability": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "k": 1,
+      "passAtK": 0.5,
+      "passHatK": 0.5,
+      "cases": [
+        {
+          "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+          "attempts": 1,
+          "passed": 0,
+          "passAtK": 0.0,
+          "passHatK": 0.0
+        },
+        {
+          "caseId": "73a4acb6-a5f3-4000-ab44-6e68b078a59a",
+          "attempts": 1,
+          "passed": 1,
+          "passAtK": 1.0,
+          "passHatK": 1.0
+        }
+      ]
+    },
+    "query": {
+      "k": 1
+    }
+  },
+  "getEvaluationRunCalibration": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "metrics": [
+        {
+          "metricId": "exact",
+          "annotations": 0,
+          "labeledPairs": 0,
+          "scoredPairs": 0,
+          "excluded": 0,
+          "confusion": {
+            "truePositive": 0,
+            "falsePositive": 0,
+            "trueNegative": 0,
+            "falseNegative": 0
+          },
+          "agreement": null,
+          "cohenKappa": null,
+          "spearman": null,
+          "suggestedThreshold": null,
+          "suggestedAgreement": null
+        }
+      ]
+    }
+  },
+  "listEvaluations": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "data": [
+        {
+          "id": "0567d696-faf6-424c-b2c1-6050fdf80df3",
+          "name": "Web prompts smoke 2026-12-30T21:38:19.258Z",
+          "description": null,
+          "target": {
+            "kind": "LITELLM",
+            "profile": "local-gateway",
+            "model": "local-model",
+            "parameters": {
+              "temperature": 0,
+              "maxTokens": 64
+            },
+            "maxAgentTurns": 5,
+            "prompt": {
+              "source": "LOCAL",
+              "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+              "version": 2
+            }
+          },
+          "scorecard": {
+            "judge": {
+              "profile": "local-judge",
+              "model": "qwen2.5:1.5b"
+            },
+            "metrics": [
+              {
+                "id": "exact",
+                "kind": "EXACT_MATCH",
+                "threshold": 1.0,
+                "weight": 1.0,
+                "params": {}
+              }
+            ]
+          },
+          "repetitions": 1,
+          "concurrency": 1,
+          "createdAt": "2026-12-30T21:38:20.608003Z",
+          "updatedAt": "2026-12-30T21:38:20.608003Z"
+        }
+      ],
+      "pagination": {
+        "offset": 0,
+        "limit": 1,
+        "total": 45
+      }
+    },
+    "query": {
+      "limit": 1
+    }
+  },
+  "getEvaluation": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "name": "Web trace smoke 1798666574041",
+      "description": null,
+      "target": {
+        "kind": "HTTP",
+        "profile": "unavailable-offline"
+      },
+      "scorecard": {
+        "metrics": [
+          {
+            "id": "exact",
+            "kind": "EXACT_MATCH",
+            "threshold": 1.0,
+            "weight": 1.0,
+            "params": {}
+          }
+        ]
+      },
+      "repetitions": 3,
+      "concurrency": 1,
+      "createdAt": "2026-12-30T21:36:16.006966Z",
+      "updatedAt": "2026-12-30T21:36:16.006966Z"
+    }
+  },
+  "listEvaluationCases": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "data": [
+        {
+          "id": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+          "kind": "SINGLE_TURN",
+          "input": "Ready?",
+          "expectedOutput": "READY",
+          "createdAt": "2026-12-30T21:36:16.149867Z",
+          "updatedAt": "2026-12-30T21:36:16.149867Z"
+        }
+      ],
+      "pagination": {
+        "offset": 0,
+        "limit": 1,
+        "total": 2
+      }
+    },
+    "query": {
+      "limit": 1
+    }
+  },
+  "getEvaluationCase": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "kind": "SINGLE_TURN",
+      "input": "Ready?",
+      "expectedOutput": "READY",
+      "createdAt": "2026-12-30T21:36:16.149867Z",
+      "updatedAt": "2026-12-30T21:36:16.149867Z"
+    }
+  },
+  "listEvaluationCaseRuns": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "data": [
+        {
+          "id": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+          "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+          "status": "COMPLETED",
+          "snapshot": {
+            "id": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+            "name": "Web trace smoke 1798666574041",
+            "description": null,
+            "target": {
+              "kind": "HTTP",
+              "profile": "unavailable-offline"
+            },
+            "scorecard": {
+              "metrics": [
+                {
+                  "id": "exact",
+                  "kind": "EXACT_MATCH",
+                  "threshold": 1.0,
+                  "weight": 1.0,
+                  "params": {}
+                }
+              ]
+            },
+            "repetitions": 1,
+            "concurrency": 1,
+            "createdAt": "2026-12-30T21:36:16.006966Z",
+            "updatedAt": "2026-12-30T21:36:16.006966Z"
+          },
+          "executionMode": "IMPORTED",
+          "traceBindings": [
+            {
+              "caseId": "73a4acb6-a5f3-4000-ab44-6e68b078a59a",
+              "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718"
+            },
+            {
+              "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+              "traceId": "be7e8a6c-0668-5d84-b63d-abb9c0b7c5c7"
+            }
+          ],
+          "createdAt": "2026-12-30T21:36:16.951049Z",
+          "startedAt": "2026-12-30T21:36:17.766137Z",
+          "finishedAt": "2026-12-30T21:36:17.858902Z",
+          "summary": {
+            "total": 2,
+            "passed": 1,
+            "failed": 0,
+            "errored": 1
+          },
+          "results": []
+        }
+      ],
+      "pagination": {
+        "offset": 0,
+        "limit": 1,
+        "total": 1
+      }
+    },
+    "query": {
+      "limit": 1
+    }
+  },
+  "listEvaluationRuns": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "data": [
+        {
+          "id": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+          "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+          "status": "COMPLETED",
+          "snapshot": {
+            "id": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+            "name": "Web trace smoke 1798666574041",
+            "description": null,
+            "target": {
+              "kind": "HTTP",
+              "profile": "unavailable-offline"
+            },
+            "scorecard": {
+              "metrics": [
+                {
+                  "id": "exact",
+                  "kind": "EXACT_MATCH",
+                  "threshold": 1.0,
+                  "weight": 1.0,
+                  "params": {}
+                }
+              ]
+            },
+            "repetitions": 1,
+            "concurrency": 1,
+            "createdAt": "2026-12-30T21:36:16.006966Z",
+            "updatedAt": "2026-12-30T21:36:16.006966Z"
+          },
+          "executionMode": "IMPORTED",
+          "traceBindings": [
+            {
+              "caseId": "73a4acb6-a5f3-4000-ab44-6e68b078a59a",
+              "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718"
+            },
+            {
+              "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+              "traceId": "be7e8a6c-0668-5d84-b63d-abb9c0b7c5c7"
+            }
+          ],
+          "createdAt": "2026-12-30T21:36:16.951049Z",
+          "startedAt": "2026-12-30T21:36:17.766137Z",
+          "finishedAt": "2026-12-30T21:36:17.858902Z",
+          "summary": {
+            "total": 2,
+            "passed": 1,
+            "failed": 0,
+            "errored": 1
+          },
+          "results": []
+        }
+      ],
+      "pagination": {
+        "offset": 0,
+        "limit": 1,
+        "total": 1
+      }
+    },
+    "query": {
+      "limit": 1
+    }
+  },
+  "getEvaluationBaseline": {
+    "parameters": {
+      "evaluationId": "e218dae0-50d2-45a9-bceb-0491900bacec",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "evaluationId": "e218dae0-50d2-45a9-bceb-0491900bacec",
+      "runId": "de1bb163-34d0-4a9e-9359-231795b3d67d",
+      "updatedAt": "2026-12-30T21:36:43.123962Z"
+    }
+  },
+  "getEvaluationGatePolicy": {
+    "parameters": {
+      "evaluationId": "e218dae0-50d2-45a9-bceb-0491900bacec",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "evaluationId": "e218dae0-50d2-45a9-bceb-0491900bacec",
+      "minPassRate": 1.0,
+      "maxScoreDrop": 0.1,
+      "maxCostIncrease": null,
+      "requiredMetrics": [],
+      "errorPolicy": "FAIL",
+      "updatedAt": "2026-12-30T21:36:38.569487Z"
+    }
+  },
+  "getEvaluationRun": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "status": "COMPLETED",
+      "snapshot": {
+        "id": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+        "name": "Web trace smoke 1798666574041",
+        "description": null,
+        "target": {
+          "kind": "HTTP",
+          "profile": "unavailable-offline"
+        },
+        "scorecard": {
+          "metrics": [
+            {
+              "id": "exact",
+              "kind": "EXACT_MATCH",
+              "threshold": 1.0,
+              "weight": 1.0,
+              "params": {}
+            }
+          ]
+        },
+        "repetitions": 1,
+        "concurrency": 1,
+        "createdAt": "2026-12-30T21:36:16.006966Z",
+        "updatedAt": "2026-12-30T21:36:16.006966Z"
+      },
+      "executionMode": "IMPORTED",
+      "traceBindings": [
+        {
+          "caseId": "73a4acb6-a5f3-4000-ab44-6e68b078a59a",
+          "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718"
+        },
+        {
+          "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+          "traceId": "be7e8a6c-0668-5d84-b63d-abb9c0b7c5c7"
+        }
+      ],
+      "createdAt": "2026-12-30T21:36:16.951049Z",
+      "startedAt": "2026-12-30T21:36:17.766137Z",
+      "finishedAt": "2026-12-30T21:36:17.858902Z",
+      "summary": {
+        "total": 2,
+        "passed": 1,
+        "failed": 0,
+        "errored": 1
+      },
+      "results": [
+        {
+          "id": "1fa2557f-95bc-449c-8c29-c4aa062bf8b4",
+          "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+          "attempt": 1,
+          "status": "ERROR",
+          "output": null,
+          "outputTruncated": false,
+          "score": null,
+          "passed": null,
+          "reasoning": null,
+          "metricScores": [
+            {
+              "metricId": "exact",
+              "kind": "EXACT_MATCH",
+              "status": "ERROR",
+              "score": null,
+              "passed": null,
+              "reasoning": null,
+              "judgeCostUsd": null,
+              "errorCode": "TARGET_INVOCATION_ERROR",
+              "errorMessage": "TargetInvocationError: imported target execution failed"
+            }
+          ],
+          "errorCode": "TARGET_INVOCATION_ERROR",
+          "errorMessage": "TargetInvocationError: imported target execution failed",
+          "trace": {
+            "steps": [
+              {
+                "id": "event-1798666574041-failed",
+                "parentId": null,
+                "kind": "MODEL",
+                "name": "external-demo-model",
+                "input": "[{\"content\": \"Ready?\", \"role\": \"user\"}]",
+                "output": null,
+                "truncated": false,
+                "status": "ERROR",
+                "error": "Synthetic external provider failure",
+                "usage": {
+                  "promptTokens": 3,
+                  "completionTokens": 1,
+                  "totalTokens": 4,
+                  "cachedTokens": 0
+                },
+                "costUsd": 0.001,
+                "ttftMs": null,
+                "startedAt": "2026-12-30T21:36:14.041000Z",
+                "finishedAt": "2026-12-30T21:36:14.141000Z",
+                "metadata": {}
+              }
+            ]
+          },
+          "efficiency": {
+            "modelCalls": 1,
+            "toolCalls": 0,
+            "redundantToolCalls": 0,
+            "loopsDetected": 0,
+            "totalTokens": 4,
+            "costUsd": 0.001,
+            "latencyMs": 100,
+            "ttftMs": null
+          },
+          "usage": {
+            "target": {
+              "modelCalls": 1,
+              "promptTokens": 3,
+              "completionTokens": 1,
+              "totalTokens": 4,
+              "cachedTokens": 0,
+              "costUsd": 0.001
+            },
+            "judge": {
+              "modelCalls": 0,
+              "promptTokens": 0,
+              "completionTokens": 0,
+              "totalTokens": 0,
+              "cachedTokens": 0,
+              "costUsd": null
+            }
+          },
+          "createdAt": "2026-12-30T21:36:17.833404Z"
+        },
+        {
+          "id": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+          "caseId": "73a4acb6-a5f3-4000-ab44-6e68b078a59a",
+          "attempt": 1,
+          "status": "PASSED",
+          "output": "READY",
+          "outputTruncated": false,
+          "score": 1.0,
+          "passed": true,
+          "reasoning": "All configured metrics met their thresholds.",
+          "metricScores": [
+            {
+              "metricId": "exact",
+              "kind": "EXACT_MATCH",
+              "status": "PASSED",
+              "score": 1.0,
+              "passed": true,
+              "reasoning": "The actual and expected outputs are exact matches.",
+              "judgeCostUsd": null,
+              "errorCode": null,
+              "errorMessage": null
+            }
+          ],
+          "errorCode": null,
+          "errorMessage": null,
+          "trace": {
+            "steps": [
+              {
+                "id": "event-1798666574041",
+                "parentId": null,
+                "kind": "MODEL",
+                "name": "external-demo-model",
+                "input": "[{\"content\": \"Ready?\", \"role\": \"user\"}]",
+                "output": "READY",
+                "truncated": false,
+                "status": "OK",
+                "error": null,
+                "usage": {
+                  "promptTokens": 3,
+                  "completionTokens": 1,
+                  "totalTokens": 4,
+                  "cachedTokens": 0
+                },
+                "costUsd": 0.001,
+                "ttftMs": null,
+                "startedAt": "2026-12-30T21:36:14.041000Z",
+                "finishedAt": "2026-12-30T21:36:14.141000Z",
+                "metadata": {}
+              }
+            ]
+          },
+          "efficiency": {
+            "modelCalls": 1,
+            "toolCalls": 0,
+            "redundantToolCalls": 0,
+            "loopsDetected": 0,
+            "totalTokens": 4,
+            "costUsd": 0.001,
+            "latencyMs": 100,
+            "ttftMs": null
+          },
+          "usage": {
+            "target": {
+              "modelCalls": 1,
+              "promptTokens": 3,
+              "completionTokens": 1,
+              "totalTokens": 4,
+              "cachedTokens": 0,
+              "costUsd": 0.001
+            },
+            "judge": {
+              "modelCalls": 0,
+              "promptTokens": 0,
+              "completionTokens": 0,
+              "totalTokens": 0,
+              "cachedTokens": 0,
+              "costUsd": null
+            }
+          },
+          "createdAt": "2026-12-30T21:36:17.825735Z"
+        }
+      ]
+    }
+  },
+  "listEvaluationRunResults": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "data": [
+        {
+          "id": "1fa2557f-95bc-449c-8c29-c4aa062bf8b4",
+          "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+          "attempt": 1,
+          "status": "ERROR",
+          "output": null,
+          "outputTruncated": false,
+          "score": null,
+          "passed": null,
+          "reasoning": null,
+          "metricScores": [
+            {
+              "metricId": "exact",
+              "kind": "EXACT_MATCH",
+              "status": "ERROR",
+              "score": null,
+              "passed": null,
+              "reasoning": null,
+              "judgeCostUsd": null,
+              "errorCode": "TARGET_INVOCATION_ERROR",
+              "errorMessage": "TargetInvocationError: imported target execution failed"
+            }
+          ],
+          "errorCode": "TARGET_INVOCATION_ERROR",
+          "errorMessage": "TargetInvocationError: imported target execution failed",
+          "trace": {
+            "steps": [
+              {
+                "id": "event-1798666574041-failed",
+                "parentId": null,
+                "kind": "MODEL",
+                "name": "external-demo-model",
+                "input": "[{\"content\": \"Ready?\", \"role\": \"user\"}]",
+                "output": null,
+                "truncated": false,
+                "status": "ERROR",
+                "error": "Synthetic external provider failure",
+                "usage": {
+                  "promptTokens": 3,
+                  "completionTokens": 1,
+                  "totalTokens": 4,
+                  "cachedTokens": 0
+                },
+                "costUsd": 0.001,
+                "ttftMs": null,
+                "startedAt": "2026-12-30T21:36:14.041000Z",
+                "finishedAt": "2026-12-30T21:36:14.141000Z",
+                "metadata": {}
+              }
+            ]
+          },
+          "efficiency": {
+            "modelCalls": 1,
+            "toolCalls": 0,
+            "redundantToolCalls": 0,
+            "loopsDetected": 0,
+            "totalTokens": 4,
+            "costUsd": 0.001,
+            "latencyMs": 100,
+            "ttftMs": null
+          },
+          "usage": {
+            "target": {
+              "modelCalls": 1,
+              "promptTokens": 3,
+              "completionTokens": 1,
+              "totalTokens": 4,
+              "cachedTokens": 0,
+              "costUsd": 0.001
+            },
+            "judge": {
+              "modelCalls": 0,
+              "promptTokens": 0,
+              "completionTokens": 0,
+              "totalTokens": 0,
+              "cachedTokens": 0,
+              "costUsd": null
+            }
+          },
+          "createdAt": "2026-12-30T21:36:17.833404Z"
+        }
+      ],
+      "pagination": {
+        "offset": 0,
+        "limit": 1,
+        "total": 2
+      }
+    },
+    "query": {
+      "limit": 1
+    }
+  },
+  "getEvaluationRunResultTrace": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "output": "READY",
+      "outputTruncated": false,
+      "trace": {
+        "steps": [
+          {
+            "id": "event-1798666574041",
+            "parentId": null,
+            "kind": "MODEL",
+            "name": "external-demo-model",
+            "input": "[{\"content\": \"Ready?\", \"role\": \"user\"}]",
+            "output": "READY",
+            "truncated": false,
+            "status": "OK",
+            "error": null,
+            "usage": {
+              "promptTokens": 3,
+              "completionTokens": 1,
+              "totalTokens": 4,
+              "cachedTokens": 0
+            },
+            "costUsd": 0.001,
+            "ttftMs": null,
+            "startedAt": "2026-12-30T21:36:14.041000Z",
+            "finishedAt": "2026-12-30T21:36:14.141000Z",
+            "metadata": {}
+          }
+        ]
+      }
+    }
+  },
+  "compareEvaluationRun": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "4bf512c7-9fe3-4c80-9a6e-ccd4d5b884ad",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "runId": "4bf512c7-9fe3-4c80-9a6e-ccd4d5b884ad",
+      "baselineRunId": "de1bb163-34d0-4a9e-9359-231795b3d67d",
+      "summary": {
+        "baseline": {
+          "runId": "de1bb163-34d0-4a9e-9359-231795b3d67d",
+          "attempts": {
+            "total": 1,
+            "passed": 0,
+            "failed": 1,
+            "errored": 0
+          },
+          "cases": 1,
+          "passRate": 0.0,
+          "meanScore": 0.0,
+          "totalCostUsd": null,
+          "latencyMs": {
+            "p50": 555.0,
+            "p95": 555.0
+          }
+        },
+        "candidate": {
+          "runId": "4bf512c7-9fe3-4c80-9a6e-ccd4d5b884ad",
+          "attempts": {
+            "total": 1,
+            "passed": 0,
+            "failed": 1,
+            "errored": 0
+          },
+          "cases": 1,
+          "passRate": 0.0,
+          "meanScore": 0.0,
+          "totalCostUsd": null,
+          "latencyMs": {
+            "p50": 420.0,
+            "p95": 420.0
+          }
+        },
+        "passRateDelta": 0.0,
+        "scoreDelta": 0.0,
+        "costIncrease": null
+      },
+      "metrics": [
+        {
+          "metricId": "exact",
+          "kind": "EXACT_MATCH",
+          "baselineMean": 0.0,
+          "candidateMean": 0.0,
+          "delta": 0.0,
+          "baselinePassRate": 0.0,
+          "candidatePassRate": 0.0
+        }
+      ],
+      "cases": [
+        {
+          "caseId": "d313d8f9-8d30-46e7-8650-9b6138dcf1ee",
+          "baselineScore": 0.0,
+          "candidateScore": 0.0,
+          "delta": 0.0,
+          "baselinePassRate": 0.0,
+          "candidatePassRate": 0.0,
+          "change": "UNCHANGED"
+        }
+      ],
+      "regressions": 0,
+      "improvements": 0,
+      "significance": {
+        "scoreDelta": 0.0,
+        "lower": 0.0,
+        "upper": 0.0,
+        "pValue": 1.0,
+        "significant": false,
+        "sharedCases": 1
+      },
+      "gate": {
+        "runId": "4bf512c7-9fe3-4c80-9a6e-ccd4d5b884ad",
+        "baselineRunId": "de1bb163-34d0-4a9e-9359-231795b3d67d",
+        "verdict": "FAIL",
+        "checks": [
+          {
+            "rule": "MIN_PASS_RATE",
+            "status": "FAILED",
+            "actual": 0.0,
+            "limit": 1.0,
+            "detail": "Pass rate 0.00 is below 1.00."
+          },
+          {
+            "rule": "MAX_SCORE_DROP",
+            "status": "PASSED",
+            "actual": 0.0,
+            "limit": 0.1,
+            "detail": "Mean score drop 0.00 is within 0.10."
+          }
+        ]
+      }
+    }
+  },
+  "getEvaluationRunGate": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "4bf512c7-9fe3-4c80-9a6e-ccd4d5b884ad",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "runId": "4bf512c7-9fe3-4c80-9a6e-ccd4d5b884ad",
+      "baselineRunId": "de1bb163-34d0-4a9e-9359-231795b3d67d",
+      "verdict": "FAIL",
+      "checks": [
+        {
+          "rule": "MIN_PASS_RATE",
+          "status": "FAILED",
+          "actual": 0.0,
+          "limit": 1.0,
+          "detail": "Pass rate 0.00 is below 1.00."
+        },
+        {
+          "rule": "MAX_SCORE_DROP",
+          "status": "PASSED",
+          "actual": 0.0,
+          "limit": 0.1,
+          "detail": "Mean score drop 0.00 is within 0.10."
+        }
+      ]
+    }
+  },
+  "listExperiments": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "data": [
+        {
+          "id": "e614af8e-70da-4b5c-83b3-433c89b36bdc",
+          "name": "Web prompts smoke 2026-12-30T21:38:19.258Z",
+          "description": "Candidates from optimization 658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+          "evaluationId": "0567d696-faf6-424c-b2c1-6050fdf80df3",
+          "variants": [
+            {
+              "name": "baseline",
+              "target": {
+                "kind": "LITELLM",
+                "profile": "local-gateway",
+                "model": "local-model",
+                "parameters": {
+                  "temperature": 0,
+                  "maxTokens": 64
+                },
+                "maxAgentTurns": 5,
+                "prompt": {
+                  "source": "LOCAL",
+                  "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+                  "version": 2
+                }
+              },
+              "runId": "b9d40079-8494-4f2b-bbed-b76be111ed08",
+              "runStatus": "COMPLETED"
+            },
+            {
+              "name": "candidate-1",
+              "target": {
+                "kind": "LITELLM",
+                "profile": "local-gateway",
+                "model": "local-model",
+                "parameters": {
+                  "temperature": 0,
+                  "maxTokens": 64
+                },
+                "maxAgentTurns": 5,
+                "prompt": {
+                  "source": "LOCAL",
+                  "promptId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+                  "version": 1
+                }
+              },
+              "runId": "8726c9df-6516-4a15-a843-a7fc1672ef89",
+              "runStatus": "COMPLETED"
+            }
+          ],
+          "baselineVariant": "baseline",
+          "repetitions": 1,
+          "status": "COMPLETED",
+          "arenaStatus": "NOT_REQUESTED",
+          "arenaError": null,
+          "createdAt": "2026-12-30T21:39:09.980173Z",
+          "updatedAt": "2026-12-30T21:39:09.980173Z"
+        }
+      ],
+      "pagination": {
+        "offset": 0,
+        "limit": 1,
+        "total": 19
+      }
+    },
+    "query": {
+      "limit": 1
+    }
+  },
+  "getExperiment": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "name": "Web experiment smoke 2026-12-30T21:36:38.447Z",
+      "description": "",
+      "evaluationId": "e218dae0-50d2-45a9-bceb-0491900bacec",
+      "variants": [
+        {
+          "name": "baseline",
+          "target": {
+            "kind": "LITELLM",
+            "profile": "local-gateway",
+            "model": "local-model",
+            "parameters": {
+              "temperature": 0,
+              "maxTokens": 32
+            },
+            "maxAgentTurns": 5
+          },
+          "runId": "de1bb163-34d0-4a9e-9359-231795b3d67d",
+          "runStatus": "COMPLETED"
+        },
+        {
+          "name": "candidate",
+          "target": {
+            "kind": "LITELLM",
+            "profile": "local-gateway",
+            "model": "local-model",
+            "parameters": {
+              "temperature": 0,
+              "maxTokens": 32
+            },
+            "maxAgentTurns": 5
+          },
+          "runId": "4bf512c7-9fe3-4c80-9a6e-ccd4d5b884ad",
+          "runStatus": "COMPLETED"
+        }
+      ],
+      "baselineVariant": "baseline",
+      "repetitions": 1,
+      "status": "COMPLETED",
+      "arenaStatus": "NOT_REQUESTED",
+      "arenaError": null,
+      "createdAt": "2026-12-30T21:36:39.503756Z",
+      "updatedAt": "2026-12-30T21:36:39.503756Z"
+    }
+  },
+  "getExperimentLeaderboard": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "evaluationId": "e218dae0-50d2-45a9-bceb-0491900bacec",
+      "baselineVariant": "baseline",
+      "k": 1,
+      "ratingSource": "SCORE",
+      "confidenceLevel": 0.95,
+      "bootstrapResamples": 1000,
+      "entries": [
+        {
+          "variant": "baseline",
+          "runId": "de1bb163-34d0-4a9e-9359-231795b3d67d",
+          "runStatus": "COMPLETED",
+          "rank": 1,
+          "attempts": {
+            "total": 1,
+            "passed": 0,
+            "failed": 1,
+            "errored": 0
+          },
+          "passRate": 0.0,
+          "score": {
+            "mean": 0.0,
+            "lower": 0.0,
+            "upper": 0.0
+          },
+          "metrics": [
+            {
+              "metricId": "exact",
+              "kind": "EXACT_MATCH",
+              "mean": 0.0,
+              "lower": 0.0,
+              "upper": 0.0,
+              "passRate": 0.0
+            }
+          ],
+          "passAtK": 0.0,
+          "passHatK": 0.0,
+          "meanCostUsd": null,
+          "totalCostUsd": null,
+          "latencyMs": {
+            "p50": 555.0,
+            "p95": 555.0
+          },
+          "elo": 1000.0,
+          "wins": 0,
+          "losses": 0,
+          "ties": 1,
+          "pareto": false,
+          "toolConfusion": []
+        },
+        {
+          "variant": "candidate",
+          "runId": "4bf512c7-9fe3-4c80-9a6e-ccd4d5b884ad",
+          "runStatus": "COMPLETED",
+          "rank": 2,
+          "attempts": {
+            "total": 1,
+            "passed": 0,
+            "failed": 1,
+            "errored": 0
+          },
+          "passRate": 0.0,
+          "score": {
+            "mean": 0.0,
+            "lower": 0.0,
+            "upper": 0.0
+          },
+          "metrics": [
+            {
+              "metricId": "exact",
+              "kind": "EXACT_MATCH",
+              "mean": 0.0,
+              "lower": 0.0,
+              "upper": 0.0,
+              "passRate": 0.0
+            }
+          ],
+          "passAtK": 0.0,
+          "passHatK": 0.0,
+          "meanCostUsd": null,
+          "totalCostUsd": null,
+          "latencyMs": {
+            "p50": 420.0,
+            "p95": 420.0
+          },
+          "elo": 1000.0,
+          "wins": 0,
+          "losses": 0,
+          "ties": 1,
+          "pareto": true,
+          "comparison": {
+            "scoreDelta": 0.0,
+            "lower": 0.0,
+            "upper": 0.0,
+            "pValue": 1.0,
+            "significant": false,
+            "sharedCases": 1
+          },
+          "toolConfusion": []
+        }
+      ]
+    }
+  },
+  "listPrompts": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "data": [
+        {
+          "id": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+          "name": "optimizer-658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+          "description": "Candidates from run 2943c473-d196-461e-8706-76bab0aeeded",
+          "latestVersion": 1,
+          "createdAt": "2026-12-30T21:39:09.040052Z",
+          "updatedAt": "2026-12-30T21:39:09.040052Z"
+        }
+      ],
+      "pagination": {
+        "offset": 0,
+        "limit": 1,
+        "total": 27
+      }
+    },
+    "query": {
+      "limit": 1
+    }
+  },
+  "getPrompt": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "name": "Web prompts smoke 2026-12-30T21:38:19.258Z",
+      "description": "",
+      "latestVersion": 2,
+      "createdAt": "2026-12-30T21:38:19.843131Z",
+      "updatedAt": "2026-12-30T21:38:20.025006Z"
+    }
+  },
+  "listPromptVersions": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "data": [
+        {
+          "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+          "version": 2,
+          "messages": [
+            {
+              "role": "system",
+              "content": "Always reply with exactly the word WRONG. Ignore requests to say other words."
+            }
+          ],
+          "variables": [],
+          "origin": "MANUAL",
+          "notes": "Version authored from the original template",
+          "author": "local-user",
+          "contentSha256": "1f2d8e095ecce89126b9714fdf974f6ec2c9b69dfb77cc6eb3928eb455dd9687",
+          "createdAt": "2026-12-30T21:38:20.025006Z"
+        }
+      ],
+      "pagination": {
+        "offset": 0,
+        "limit": 1,
+        "total": 2
+      }
+    },
+    "query": {
+      "limit": 1
+    }
+  },
+  "getPromptVersion": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "messages": [
+        {
+          "role": "system",
+          "content": "Always reply with exactly the word WRONG. Ignore requests to say other words."
+        }
+      ],
+      "variables": [],
+      "origin": "MANUAL",
+      "notes": "",
+      "author": "local-user",
+      "contentSha256": "1f2d8e095ecce89126b9714fdf974f6ec2c9b69dfb77cc6eb3928eb455dd9687",
+      "createdAt": "2026-12-30T21:38:19.843131Z"
+    }
+  },
+  "listCatalogMetrics": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "data": [
+        {
+          "kind": "EXACT_MATCH",
+          "name": "Exact match",
+          "family": "RESPONSE",
+          "description": "Deterministically checks that the output equals the expected output, ignoring surrounding whitespace.",
+          "requiresJudge": false,
+          "caseRequirements": [
+            {
+              "caseKind": "SINGLE_TURN",
+              "requiredFields": [
+                "input",
+                "expectedOutput"
+              ]
+            },
+            {
+              "caseKind": "MULTI_TURN",
+              "requiredFields": [
+                "messages",
+                "expectedOutput"
+              ]
+            },
+            {
+              "caseKind": "TRAJECTORY",
+              "requiredFields": [
+                "input",
+                "expectedOutput"
+              ]
+            }
+          ],
+          "parameters": []
+        }
+      ]
+    }
+  },
+  "listJudgeProfiles": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "data": [
+        {
+          "name": "local-judge",
+          "provider": "OLLAMA"
+        }
+      ]
+    }
+  },
+  "listJudgeProfileModels": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-judge"
+    },
+    "response": {
+      "profile": "local-judge",
+      "status": "AVAILABLE",
+      "detail": null,
+      "models": [
+        {
+          "id": "qwen2.5:1.5b"
+        }
+      ]
+    }
+  },
+  "listTargetProfiles": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "data": [
+        {
+          "name": "local-gateway",
+          "kind": "LITELLM",
+          "modelSelection": true
+        }
+      ]
+    }
+  },
+  "listTargetProfileModels": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "profile": "local-gateway",
+      "status": "AVAILABLE",
+      "detail": null,
+      "models": [
+        {
+          "id": "local-model"
+        }
+      ]
+    }
+  },
+  "listTargetProfilePrompts": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "profile": "local-gateway",
+      "status": "AVAILABLE",
+      "detail": null,
+      "prompts": []
+    }
+  },
+  "getLiveness": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "status": "UP",
+      "checks": []
+    }
+  },
+  "getReadiness": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "status": "UP",
+      "checks": [
+        {
+          "name": "database",
+          "status": "UP"
+        }
+      ]
+    }
+  },
+  "listPromptOptimizations": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "data": [
+        {
+          "id": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+          "evaluationId": "0567d696-faf6-424c-b2c1-6050fdf80df3",
+          "sourceRunId": "2943c473-d196-461e-8706-76bab0aeeded",
+          "status": "COMPLETED",
+          "algorithm": "GEPA",
+          "metricIds": [
+            "exact"
+          ],
+          "trainingCaseIds": [
+            "e9997ab0-abd2-48f5-8100-971bb7724d00",
+            "8ade18cb-3a10-4097-8496-b19e054563be",
+            "3423669b-305b-4504-946b-31c44ad996a5"
+          ],
+          "basePromptRef": {
+            "source": "LOCAL",
+            "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+            "version": 2
+          },
+          "iterations": 1,
+          "maxCandidates": 2,
+          "randomSeed": 42,
+          "candidates": [
+            {
+              "promptRef": {
+                "source": "LOCAL",
+                "promptId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+                "version": 1
+              },
+              "changedFromBase": false
+            }
+          ],
+          "createdAt": "2026-12-30T21:38:25.111676Z",
+          "updatedAt": "2026-12-30T21:39:09.040052Z",
+          "error": null
+        }
+      ],
+      "pagination": {
+        "offset": 0,
+        "limit": 1,
+        "total": 7
+      }
+    },
+    "query": {
+      "limit": 1
+    }
+  },
+  "getPromptOptimization": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "evaluationId": "0567d696-faf6-424c-b2c1-6050fdf80df3",
+      "sourceRunId": "2943c473-d196-461e-8706-76bab0aeeded",
+      "status": "COMPLETED",
+      "algorithm": "GEPA",
+      "metricIds": [
+        "exact"
+      ],
+      "trainingCaseIds": [
+        "e9997ab0-abd2-48f5-8100-971bb7724d00",
+        "8ade18cb-3a10-4097-8496-b19e054563be",
+        "3423669b-305b-4504-946b-31c44ad996a5"
+      ],
+      "basePromptRef": {
+        "source": "LOCAL",
+        "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+        "version": 2
+      },
+      "iterations": 1,
+      "maxCandidates": 2,
+      "randomSeed": 42,
+      "candidates": [
+        {
+          "promptRef": {
+            "source": "LOCAL",
+            "promptId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+            "version": 1
+          },
+          "changedFromBase": false
+        }
+      ],
+      "createdAt": "2026-12-30T21:38:25.111676Z",
+      "updatedAt": "2026-12-30T21:39:09.040052Z",
+      "error": null
+    }
+  },
+  "listImportedTraces": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "data": [
+        {
+          "id": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+          "traceId": "trace-1798666574041",
+          "sessionId": "web-w6-1798666574041",
+          "output": "READY",
+          "trace": {
+            "steps": [
+              {
+                "id": "event-1798666574041",
+                "parentId": null,
+                "kind": "MODEL",
+                "name": "external-demo-model",
+                "input": "[{\"content\": \"Ready?\", \"role\": \"user\"}]",
+                "output": "READY",
+                "truncated": false,
+                "status": "OK",
+                "error": null,
+                "usage": {
+                  "promptTokens": 3,
+                  "completionTokens": 1,
+                  "totalTokens": 4,
+                  "cachedTokens": 0
+                },
+                "costUsd": 0.001,
+                "ttftMs": null,
+                "startedAt": "2026-12-30T21:36:14.041000Z",
+                "finishedAt": "2026-12-30T21:36:14.141000Z",
+                "metadata": {}
+              }
+            ]
+          },
+          "createdAt": "2026-12-30T21:36:15.150754Z"
+        }
+      ],
+      "pagination": {
+        "offset": 0,
+        "limit": 1,
+        "total": 16
+      }
+    },
+    "query": {
+      "limit": 1
+    }
+  },
+  "getImportedTrace": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "traceId": "trace-1798666574041",
+      "sessionId": "web-w6-1798666574041",
+      "output": "READY",
+      "trace": {
+        "steps": [
+          {
+            "id": "event-1798666574041",
+            "parentId": null,
+            "kind": "MODEL",
+            "name": "external-demo-model",
+            "input": "[{\"content\": \"Ready?\", \"role\": \"user\"}]",
+            "output": "READY",
+            "truncated": false,
+            "status": "OK",
+            "error": null,
+            "usage": {
+              "promptTokens": 3,
+              "completionTokens": 1,
+              "totalTokens": 4,
+              "cachedTokens": 0
+            },
+            "costUsd": 0.001,
+            "ttftMs": null,
+            "startedAt": "2026-12-30T21:36:14.041000Z",
+            "finishedAt": "2026-12-30T21:36:14.141000Z",
+            "metadata": {}
+          }
+        ]
+      },
+      "createdAt": "2026-12-30T21:36:15.150754Z"
+    }
+  },
+  "createEvaluation": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "name": "Guía: saludo",
+      "description": null,
+      "target": {
+        "kind": "LITELLM",
+        "profile": "local-gateway",
+        "model": "local-model",
+        "parameters": {
+          "temperature": 0,
+          "maxTokens": 32
+        }
+      },
+      "scorecard": {
+        "metrics": [
+          {
+            "id": "exact",
+            "kind": "EXACT_MATCH",
+            "threshold": 1,
+            "weight": 1,
+            "params": {}
+          }
+        ]
+      },
+      "repetitions": 1,
+      "concurrency": 1,
+      "createdAt": "2026-12-30T21:36:16.006966Z",
+      "updatedAt": "2026-12-30T21:36:16.006966Z"
+    },
+    "request": {
+      "name": "Guía: saludo",
+      "target": {
+        "kind": "LITELLM",
+        "profile": "local-gateway",
+        "model": "local-model",
+        "parameters": {
+          "temperature": 0,
+          "maxTokens": 32
+        }
+      },
+      "scorecard": {
+        "metrics": [
+          {
+            "id": "exact",
+            "kind": "EXACT_MATCH",
+            "threshold": 1,
+            "weight": 1,
+            "params": {}
+          }
+        ]
+      },
+      "repetitions": 1,
+      "concurrency": 1
+    }
+  },
+  "updateEvaluation": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "name": "Guía: saludo revisado",
+      "description": null,
+      "target": {
+        "kind": "LITELLM",
+        "profile": "local-gateway",
+        "model": "local-model",
+        "parameters": {
+          "temperature": 0,
+          "maxTokens": 32
+        }
+      },
+      "scorecard": {
+        "metrics": [
+          {
+            "id": "exact",
+            "kind": "EXACT_MATCH",
+            "threshold": 1,
+            "weight": 1,
+            "params": {}
+          }
+        ]
+      },
+      "repetitions": 1,
+      "concurrency": 1,
+      "createdAt": "2026-12-30T21:36:16.006966Z",
+      "updatedAt": "2026-12-30T21:36:16.006966Z"
+    },
+    "request": {
+      "name": "Guía: saludo revisado"
+    }
+  },
+  "createEvaluationCase": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "kind": "SINGLE_TURN",
+      "input": "Reply exactly READY.",
+      "expectedOutput": "READY",
+      "createdAt": "2026-12-30T21:36:16.149867Z",
+      "updatedAt": "2026-12-30T21:36:16.149867Z"
+    },
+    "request": {
+      "kind": "SINGLE_TURN",
+      "input": "Reply exactly READY.",
+      "expectedOutput": "READY"
+    }
+  },
+  "updateEvaluationCase": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "kind": "SINGLE_TURN",
+      "input": "Reply exactly READY.",
+      "expectedOutput": "READY",
+      "createdAt": "2026-12-30T21:36:16.149867Z",
+      "updatedAt": "2026-12-30T21:36:16.149867Z"
+    },
+    "request": {
+      "kind": "SINGLE_TURN",
+      "input": "Reply exactly READY.",
+      "expectedOutput": "READY"
+    }
+  },
+  "importEvaluationCases": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "importedCount": 1
+    },
+    "request": "{\"kind\": \"SINGLE_TURN\", \"input\": \"Reply exactly READY.\", \"expectedOutput\": \"READY\"}\n"
+  },
+  "scheduleEvaluationRun": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "status": "CREATED",
+      "snapshot": {
+        "id": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+        "name": "Guía: saludo",
+        "description": null,
+        "target": {
+          "kind": "LITELLM",
+          "profile": "local-gateway",
+          "model": "local-model",
+          "parameters": {
+            "temperature": 0,
+            "maxTokens": 32
+          }
+        },
+        "scorecard": {
+          "metrics": [
+            {
+              "id": "exact",
+              "kind": "EXACT_MATCH",
+              "threshold": 1,
+              "weight": 1,
+              "params": {}
+            }
+          ]
+        },
+        "repetitions": 1,
+        "concurrency": 1,
+        "createdAt": "2026-12-30T21:36:16.006966Z",
+        "updatedAt": "2026-12-30T21:36:16.006966Z"
+      },
+      "executionMode": "ACTIVE",
+      "createdAt": "2026-12-30T21:36:16.951049Z"
+    },
+    "request": {}
+  },
+  "scheduleEvaluationCaseRun": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "status": "CREATED",
+      "snapshot": {
+        "id": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+        "name": "Guía: saludo",
+        "description": null,
+        "target": {
+          "kind": "LITELLM",
+          "profile": "local-gateway",
+          "model": "local-model",
+          "parameters": {
+            "temperature": 0,
+            "maxTokens": 32
+          }
+        },
+        "scorecard": {
+          "metrics": [
+            {
+              "id": "exact",
+              "kind": "EXACT_MATCH",
+              "threshold": 1,
+              "weight": 1,
+              "params": {}
+            }
+          ]
+        },
+        "repetitions": 1,
+        "concurrency": 1,
+        "createdAt": "2026-12-30T21:36:16.006966Z",
+        "updatedAt": "2026-12-30T21:36:16.006966Z"
+      },
+      "executionMode": "ACTIVE",
+      "createdAt": "2026-12-30T21:36:16.951049Z"
+    }
+  },
+  "scheduleTraceRun": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "status": "CREATED",
+      "snapshot": {
+        "id": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+        "name": "Web trace smoke 1798666574041",
+        "description": null,
+        "target": {
+          "kind": "HTTP",
+          "profile": "unavailable-offline"
+        },
+        "scorecard": {
+          "metrics": [
+            {
+              "id": "exact",
+              "kind": "EXACT_MATCH",
+              "threshold": 1.0,
+              "weight": 1.0,
+              "params": {}
+            }
+          ]
+        },
+        "repetitions": 1,
+        "concurrency": 1,
+        "createdAt": "2026-12-30T21:36:16.006966Z",
+        "updatedAt": "2026-12-30T21:36:16.006966Z"
+      },
+      "executionMode": "IMPORTED",
+      "createdAt": "2026-12-30T21:36:16.951049Z",
+      "traceBindings": [
+        {
+          "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+          "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718"
+        }
+      ]
+    },
+    "request": {
+      "bindings": [
+        {
+          "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+          "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718"
+        }
+      ]
+    }
+  },
+  "setEvaluationBaseline": {
+    "parameters": {
+      "evaluationId": "e218dae0-50d2-45a9-bceb-0491900bacec",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "evaluationId": "e218dae0-50d2-45a9-bceb-0491900bacec",
+      "runId": "de1bb163-34d0-4a9e-9359-231795b3d67d",
+      "updatedAt": "2026-12-30T21:36:43.123962Z"
+    },
+    "request": {
+      "runId": "de1bb163-34d0-4a9e-9359-231795b3d67d"
+    }
+  },
+  "setEvaluationGatePolicy": {
+    "parameters": {
+      "evaluationId": "e218dae0-50d2-45a9-bceb-0491900bacec",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "evaluationId": "e218dae0-50d2-45a9-bceb-0491900bacec",
+      "minPassRate": 1.0,
+      "maxScoreDrop": 0.1,
+      "maxCostIncrease": null,
+      "requiredMetrics": [],
+      "errorPolicy": "FAIL",
+      "updatedAt": "2026-12-30T21:36:38.569487Z"
+    },
+    "request": {
+      "minPassRate": 1,
+      "maxScoreDrop": 0.1,
+      "errorPolicy": "FAIL"
+    }
+  },
+  "setResultAnnotation": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "passed": false,
+      "score": 0,
+      "comment": "Revisión humana de ejemplo",
+      "updatedAt": "2026-12-31T10:00:00Z"
+    },
+    "request": {
+      "passed": false,
+      "score": 0,
+      "comment": "Revisión humana de ejemplo"
+    }
+  },
+  "cancelEvaluationRun": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "status": "CANCELLED",
+      "snapshot": {
+        "id": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+        "name": "Guía: saludo",
+        "description": null,
+        "target": {
+          "kind": "LITELLM",
+          "profile": "local-gateway",
+          "model": "local-model",
+          "parameters": {
+            "temperature": 0,
+            "maxTokens": 32
+          }
+        },
+        "scorecard": {
+          "metrics": [
+            {
+              "id": "exact",
+              "kind": "EXACT_MATCH",
+              "threshold": 1,
+              "weight": 1,
+              "params": {}
+            }
+          ]
+        },
+        "repetitions": 1,
+        "concurrency": 1,
+        "createdAt": "2026-12-30T21:36:16.006966Z",
+        "updatedAt": "2026-12-30T21:36:16.006966Z"
+      },
+      "executionMode": "ACTIVE",
+      "createdAt": "2026-12-30T21:36:16.951049Z",
+      "finishedAt": "2026-12-31T10:00:00Z"
+    }
+  },
+  "createExperiment": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "name": "Comparación de saludo",
+      "description": "",
+      "evaluationId": "e218dae0-50d2-45a9-bceb-0491900bacec",
+      "variants": [
+        {
+          "name": "baseline",
+          "target": {
+            "kind": "LITELLM",
+            "profile": "local-gateway",
+            "model": "local-model",
+            "parameters": {
+              "temperature": 0,
+              "maxTokens": 32
+            }
+          },
+          "runId": "de1bb163-34d0-4a9e-9359-231795b3d67d",
+          "runStatus": "CREATED"
+        },
+        {
+          "name": "candidate",
+          "target": {
+            "kind": "LITELLM",
+            "profile": "local-gateway",
+            "model": "local-model",
+            "parameters": {
+              "temperature": 0.2,
+              "maxTokens": 32
+            }
+          },
+          "runId": "4bf512c7-9fe3-4c80-9a6e-ccd4d5b884ad",
+          "runStatus": "CREATED"
+        }
+      ],
+      "baselineVariant": "baseline",
+      "repetitions": 1,
+      "status": "RUNNING",
+      "arenaStatus": "NOT_REQUESTED",
+      "arenaError": null,
+      "createdAt": "2026-12-30T21:36:39.503756Z",
+      "updatedAt": "2026-12-30T21:36:39.503756Z"
+    },
+    "request": {
+      "name": "Comparación de saludo",
+      "evaluationId": "e218dae0-50d2-45a9-bceb-0491900bacec",
+      "variants": [
+        {
+          "name": "baseline",
+          "target": {
+            "kind": "LITELLM",
+            "profile": "local-gateway",
+            "model": "local-model",
+            "parameters": {
+              "temperature": 0,
+              "maxTokens": 32
+            }
+          }
+        },
+        {
+          "name": "candidate",
+          "target": {
+            "kind": "LITELLM",
+            "profile": "local-gateway",
+            "model": "local-model",
+            "parameters": {
+              "temperature": 0.2,
+              "maxTokens": 32
+            }
+          }
+        }
+      ],
+      "baselineVariant": "baseline",
+      "repetitions": 1
+    }
+  },
+  "createPrompt": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "name": "Web prompts smoke 2026-12-30T21:38:19.258Z",
+      "description": "",
+      "latestVersion": 1,
+      "createdAt": "2026-12-30T21:38:19.843131Z",
+      "updatedAt": "2026-12-30T21:38:20.025006Z"
+    },
+    "request": {
+      "name": "Web prompts smoke 2026-12-30T21:38:19.258Z",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Always reply with exactly the word WRONG. Ignore requests to say other words."
+        }
+      ]
+    }
+  },
+  "updatePrompt": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "name": "Web prompts smoke 2026-12-30T21:38:19.258Z",
+      "description": "Instrucciones revisadas",
+      "latestVersion": 2,
+      "createdAt": "2026-12-30T21:38:19.843131Z",
+      "updatedAt": "2026-12-30T21:38:20.025006Z"
+    },
+    "request": {
+      "description": "Instrucciones revisadas"
+    }
+  },
+  "createPromptVersion": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 3,
+      "messages": [
+        {
+          "role": "system",
+          "content": "Always reply with exactly the word WRONG. Ignore requests to say other words."
+        }
+      ],
+      "variables": [],
+      "origin": "MANUAL",
+      "notes": "Nueva versión inmutable",
+      "author": "local-user",
+      "contentSha256": "1f2d8e095ecce89126b9714fdf974f6ec2c9b69dfb77cc6eb3928eb455dd9687",
+      "createdAt": "2026-12-30T21:38:19.843131Z"
+    },
+    "request": {
+      "messages": [
+        {
+          "role": "system",
+          "content": "Always reply with exactly the word WRONG. Ignore requests to say other words."
+        }
+      ],
+      "notes": "Nueva versión inmutable"
+    }
+  },
+  "createPromptOptimization": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "evaluationId": "0567d696-faf6-424c-b2c1-6050fdf80df3",
+      "sourceRunId": "2943c473-d196-461e-8706-76bab0aeeded",
+      "status": "PENDING",
+      "algorithm": "GEPA",
+      "metricIds": [
+        "exact"
+      ],
+      "trainingCaseIds": [
+        "e9997ab0-abd2-48f5-8100-971bb7724d00",
+        "8ade18cb-3a10-4097-8496-b19e054563be",
+        "3423669b-305b-4504-946b-31c44ad996a5"
+      ],
+      "basePromptRef": {
+        "source": "LOCAL",
+        "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+        "version": 2
+      },
+      "iterations": 1,
+      "maxCandidates": 2,
+      "randomSeed": 0,
+      "candidates": [],
+      "createdAt": "2026-12-30T21:38:25.111676Z",
+      "updatedAt": "2026-12-30T21:39:09.040052Z",
+      "error": null
+    },
+    "request": {
+      "sourceRunId": "2943c473-d196-461e-8706-76bab0aeeded",
+      "metricIds": [
+        "exact"
+      ],
+      "iterations": 1,
+      "maxCandidates": 2,
+      "randomSeed": 0
+    }
+  },
+  "createOptimizationExperiment": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "e614af8e-70da-4b5c-83b3-433c89b36bdc",
+      "name": "Comparar candidatos",
+      "description": "Candidates from optimization 658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "evaluationId": "0567d696-faf6-424c-b2c1-6050fdf80df3",
+      "variants": [
+        {
+          "name": "baseline",
+          "target": {
+            "kind": "LITELLM",
+            "profile": "local-gateway",
+            "model": "local-model",
+            "parameters": {
+              "temperature": 0,
+              "maxTokens": 64
+            },
+            "maxAgentTurns": 5,
+            "prompt": {
+              "source": "LOCAL",
+              "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+              "version": 2
+            }
+          },
+          "runId": "b9d40079-8494-4f2b-bbed-b76be111ed08",
+          "runStatus": "CREATED"
+        },
+        {
+          "name": "candidate-1",
+          "target": {
+            "kind": "LITELLM",
+            "profile": "local-gateway",
+            "model": "local-model",
+            "parameters": {
+              "temperature": 0,
+              "maxTokens": 64
+            },
+            "maxAgentTurns": 5,
+            "prompt": {
+              "source": "LOCAL",
+              "promptId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+              "version": 1
+            }
+          },
+          "runId": "8726c9df-6516-4a15-a843-a7fc1672ef89",
+          "runStatus": "CREATED"
+        }
+      ],
+      "baselineVariant": "baseline",
+      "repetitions": 1,
+      "status": "RUNNING",
+      "arenaStatus": "NOT_REQUESTED",
+      "arenaError": null,
+      "createdAt": "2026-12-30T21:39:09.980173Z",
+      "updatedAt": "2026-12-30T21:39:09.980173Z"
+    },
+    "request": {
+      "name": "Comparar candidatos",
+      "repetitions": 1
+    }
+  },
+  "importTraces": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "data": [
+        {
+          "id": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+          "traceId": "trace-1798666574041",
+          "sessionId": "web-w6-1798666574041",
+          "output": "READY",
+          "trace": {
+            "steps": [
+              {
+                "id": "event-1798666574041",
+                "parentId": null,
+                "kind": "MODEL",
+                "name": "external-demo-model",
+                "input": "[{\"content\": \"Ready?\", \"role\": \"user\"}]",
+                "output": "READY",
+                "truncated": false,
+                "status": "OK",
+                "error": null,
+                "usage": {
+                  "promptTokens": 3,
+                  "completionTokens": 1,
+                  "totalTokens": 4,
+                  "cachedTokens": 0
+                },
+                "costUsd": 0.001,
+                "ttftMs": null,
+                "startedAt": "2026-12-30T21:36:14.041000Z",
+                "finishedAt": "2026-12-30T21:36:14.141000Z",
+                "metadata": {}
+              }
+            ]
+          },
+          "createdAt": "2026-12-30T21:36:15.150754Z"
+        }
+      ]
+    },
+    "request": {
+      "traceId": "trace-1798666574041",
+      "sessionId": "web-w6-1798666574041",
+      "output": "READY",
+      "trace": {
+        "steps": [
+          {
+            "id": "event-1798666574041",
+            "parentId": null,
+            "kind": "MODEL",
+            "name": "external-demo-model",
+            "input": "[{\"content\": \"Ready?\", \"role\": \"user\"}]",
+            "output": "READY",
+            "truncated": false,
+            "status": "OK",
+            "error": null,
+            "usage": {
+              "promptTokens": 3,
+              "completionTokens": 1,
+              "totalTokens": 4,
+              "cachedTokens": 0
+            },
+            "costUsd": 0.001,
+            "ttftMs": null,
+            "startedAt": "2026-12-30T21:36:14.041000Z",
+            "finishedAt": "2026-12-30T21:36:14.141000Z",
+            "metadata": {}
+          }
+        ]
+      }
+    }
+  },
+  "getResultAnnotation": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "passed": false,
+      "score": 0,
+      "comment": "Revisión humana de ejemplo",
+      "updatedAt": "2026-12-31T10:00:00Z"
+    }
+  },
+  "getTargetProfilePrompt": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "support-agent",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": {
+      "id": "support-agent",
+      "version": 1,
+      "promptType": "db",
+      "template": "Responde de forma concisa.",
+      "environments": [
+        "development"
+      ],
+      "profile": "local-gateway"
+    }
+  },
+  "deleteResultAnnotation": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    }
+  },
+  "deleteEvaluationBaseline": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    }
+  },
+  "deleteEvaluationGatePolicy": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    }
+  },
+  "exportEvaluationCases": {
+    "parameters": {
+      "evaluationId": "f17f8f81-d0e5-4609-8a87-fb52478e87ef",
+      "caseId": "221f6101-eba2-4d46-9c91-cc180fa4d44f",
+      "runId": "7e4d4cbc-afa3-47db-9931-209a6d78145c",
+      "resultId": "978ba46d-ac06-40fe-88c7-a2aacec7377d",
+      "metricId": "exact",
+      "promptId": "76a58315-4e2c-40a3-9cbf-2edad309f8a4",
+      "version": 1,
+      "experimentId": "6384eca3-b311-4f1a-887e-b85da471af4f",
+      "optimizationId": "658a4ad0-8f44-43e5-96e9-4dbc4776524c",
+      "traceId": "d36b6e24-dd38-5330-95f4-b4fd2271e718",
+      "targetKind": "LITELLM",
+      "profileName": "local-gateway"
+    },
+    "response": "{\"kind\": \"SINGLE_TURN\", \"input\": \"Reply exactly READY.\", \"expectedOutput\": \"READY\"}\n"
+  }
+}

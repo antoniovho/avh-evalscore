@@ -367,9 +367,14 @@ td {
 :where(tr:last-child) td {
   border-bottom: none;
 }
-td:first-child {
+.evaluation-table td:first-child {
   width: 52%;
   min-width: 200px;
+}
+.trace-table :is(th, td):first-child {
+  width: 1%;
+  padding-inline: 12px;
+  white-space: nowrap;
 }
 td small {
   display: block;

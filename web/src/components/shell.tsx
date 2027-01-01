@@ -48,6 +48,10 @@ export function Shell() {
         </Link>
         <span className="nav-caption">WORKSPACE</span>
         <nav aria-label="Main navigation">
+          <Link to="/traces" onClick={() => setMenuOpen(false)}>
+            <Activity size={18} />
+            Imported traces
+          </Link>
           <Link to="/" activeOptions={{ exact: true }} onClick={() => setMenuOpen(false)}>
             <LayoutDashboard size={18} />
             Overview
